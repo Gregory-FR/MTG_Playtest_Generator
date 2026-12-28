@@ -9,7 +9,7 @@ All app code is written for this project. Nothing is copied from other proxy too
 
 | Folder | What it holds |
 | --- | --- |
-| `src/Playtest.Core` | Card sizes, sheet layout and other rules. Knows nothing about screens or files |
+| `src/Playtest.Core` | Card sizes, sheet layout, projects, undo and other rules. Knows nothing about screens or files |
 | `src/Playtest.Services` | Files on disk and image safety checks |
 | `src/Playtest.ImageWorker` | A small separate program that opens untrusted images and redraws them |
 | `tests` | Unit tests, one project per source project |
@@ -35,3 +35,9 @@ Every image from outside goes through `IImageSanitizer` before anything else may
 4. Only that new PNG is stored. The original is thrown away.
 
 The separate process has limits but not its own locked-down Windows account.
+
+## Saved files
+
+Projects are JSON files, one each, in a `Projects` folder. `settings.json` holds what every
+project shares, including the art sources. `recovery.json` holds unsaved changes after a crash.
+Each file records a format version, and an older app refuses a newer file rather than guess.
