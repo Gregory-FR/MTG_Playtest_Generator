@@ -1,0 +1,287 @@
+@* The card itself is the form: each part is edited where it is drawn. *@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="cc-card" @ref="_card">
+    @if (Picture is not null)
+    {
+        <img class="cc-picture" src="@Picture" alt="" draggable="false" />
+    }
+    @if (Drawn?.AreaOf(CardPart.Art) is { } art)
+    {
+        @if (Face.ArtKey is null)
+        {
+            <label class="cc-part cc-art empty" style="@Place(art)">
+                <span>Add art<small>Click, or drop a picture here</small></span>
+                <InputFile OnChange="OnArtFile" accept="image/png,image/jpeg,image/webp" aria-label="Add art" />
+            </label>
+        }
+        else
+        {
+            <div class="cc-part cc-art" style="@Place(art)" tabindex="0" role="group" @ref="_art"
+                 aria-label="Art. Drag it or use the arrow keys to move it. Use the wheel, plus or minus to zoom."
+                 @onpointerdown="StartDrag" @onpointermove="WhileDragging" @onpointerup="EndDrag" @onpointercancel="EndDrag"
+                 @onwheel="Wheel" @onkeydown="ArtKey">
+                <span class="cc-tip">Drag to move, wheel to zoom</span>
+            </div>
+        }
+    }
+    @foreach (var region in Regions)
+    {
+        var part = region.Part;
+        @if (_editing == part)
+        {
+            <div class="cc-edit cc-@part.ToString().ToLowerInvariant()" @key="part" @ref="_editor" style="@Place(Roomy(region))"
+                 @onkeydown="EditKey" @onkeydown:stopPropagation @onfocusin="() => _focusChange++" @onfocusout="LostFocus">
+                @if (part == CardPart.Text)
+                {
+                    <label>Rules text
+                        <textarea class="rules" maxlength="@CustomFace.MaxTextLength" @bind="_draft" @bind:event="oninput" @bind:after="Changed"></textarea>
+                    </label>
+                    <label>Flavour text
+                        <textarea class="flavor" maxlength="@CustomFace.MaxTextLength" @bind="_flavor" @bind:event="oninput" @bind:after="Changed"></textarea>
+                    </label>
+                }
+                else
+                {
+                    <input aria-label="@Label(part)" placeholder="@Hint(part)" maxlength="@CustomFace.MaxLineLength"
+                           @bind="_draft" @bind:event="oninput" @bind:after="Changed" />
+                }
+            </div>
+        }
+        else
+        {
+            <button type="button" class="cc-part cc-on-@part.ToString().ToLowerInvariant() @(IsEmpty(part) ? "empty" : "")" @key="part" style="@Place(region.Area)"
+                    aria-label="@Label(part): @(IsEmpty(part) ? "empty" : Value(part))" @onclick="() => Edit(part)">
+                @if (IsEmpty(part))
+                {
+                    <span>@Hint(part)</span>
+                }
+            </button>
+        }
+    }
+</div>
+
+@code {
+    private const double Width = 63, Height = 88;
+    private static readonly CardPart[] TabOrder =
+        [CardPart.Title, CardPart.RealName, CardPart.ManaCost, CardPart.TypeLine, CardPart.Text, CardPart.Stats, CardPart.Artist];
+
+    private ElementReference _card, _art, _editor;
+    private IJSObjectReference? _script;
+
+    private CardPart? _editing, _focusNext;
+    private CustomFace? _before;
+    private StatsKind _statsKind;
+    private string _draft = "", _flavor = "";
+    private bool _focusInput;
+    private int _focusChange;
+
+    // Symbols from the helper go wherever they were last being typed.
+    private CardPart _symbolPart = CardPart.Text;
+    private string? _insert;
+
+    private (double X, double Y, ArtCrop Crop, PlacedArt Art)? _drag;
+    private double _millimetresPerPixel;
+
+    [Parameter, EditorRequired] public CustomFace Face { get; set; } = null!;
+    [Parameter] public EventCallback<CustomFace> FaceChanged { get; set; }
+    [Parameter] public DrawnCard? Drawn { get; set; }
+    [Parameter] public string? Picture { get; set; }
+    [Parameter] public EventCallback<InputFileChangeEventArgs> OnArtFile { get; set; }
+
+    private IEnumerable<CardRegion> Regions =>
+        TabOrder.Select(p => Drawn?.Regions.FirstOrDefault(r => r.Part == p)).OfType<CardRegion>();
+
+    /// <summary>Opens a part for typing.</summary>
+    public void Edit(CardPart part)
+    {
+        (_editing, _before, _statsKind) = (part, Face, Face.StatsKind);
+        (_draft, _flavor) = (Value(part), Face.FlavorText);
+        _focusInput = true;
+        _focusChange++;
+        if (part is CardPart.Text or CardPart.ManaCost)
+            _symbolPart = part;
+        StateHasChanged();
+    }
+
+    /// <summary>Closes any open box, for when the window moves on to a different face.</summary>
+    public void Stop() => _editing = null;
+
+    public void InsertSymbol(string code)
+    {
+        if (_editing is not (CardPart.Text or CardPart.ManaCost))
+            Edit(_symbolPart);
+        _insert = $"{{{code}}}";
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/creator.js");
+        if (_script is null) return;
+
+        // Each is cleared before waiting, because other renders happen meanwhile.
+        if (_focusInput)
+        {
+            _focusInput = false;
+            await _script.InvokeVoidAsync("focus", _card, ".cc-edit input, .cc-edit textarea");
+        }
+        if (_insert is { } symbol)
+        {
+            _insert = null;
+            await _script.InvokeVoidAsync("insert", _editor, symbol);
+        }
+        if (_focusNext is { } part)
+        {
+            _focusNext = null;
+            await _script.InvokeVoidAsync("focus", _card, $".cc-on-{part.ToString().ToLowerInvariant()}");
+        }
+    }
+
+    private Task Changed() => _editing is null ? Task.CompletedTask : FaceChanged.InvokeAsync(_editing switch
+    {
+        CardPart.Title when Face.Nickname is not null => Face with { Nickname = _draft },
+        CardPart.Title or CardPart.RealName => Face with { Name = _draft },
+        CardPart.ManaCost => Face with { ManaCost = _draft },
+        CardPart.TypeLine => Face with { TypeLine = _draft },
+        CardPart.Text => Face with { RulesText = _draft, FlavorText = _flavor },
+        CardPart.Stats => Face.WithStats(_statsKind, _draft),
+        CardPart.Artist => Face with { Artist = _draft },
+        _ => Face,
+    });
+
+    private async Task EditKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            var before = _before;
+            (_focusNext, _editing) = (_editing, null);
+            if (before is not null && before != Face)
+                await FaceChanged.InvokeAsync(before);
+        }
+        else if (e.Key == "Enter" && (_editing != CardPart.Text || e.CtrlKey))
+        {
+            (_focusNext, _editing) = (_editing, null);
+        }
+    }
+
+    /// <summary>Closes the box, unless the focus only moved to its other field.</summary>
+    private async Task LostFocus()
+    {
+        var change = ++_focusChange;
+        await Task.Delay(120);
+        if (change == _focusChange)
+            _editing = null;
+    }
+
+    private string Value(CardPart part) => part switch
+    {
+        CardPart.Title => Face.Nickname ?? Face.Name,
+        CardPart.RealName => Face.Name,
+        CardPart.ManaCost => Face.ManaCost,
+        CardPart.TypeLine => Face.TypeLine,
+        CardPart.Text => Face.RulesText,
+        CardPart.Stats => Face.Stats,
+        CardPart.Artist => Face.Artist,
+        _ => "",
+    };
+
+    private bool IsEmpty(CardPart part) =>
+        string.IsNullOrWhiteSpace(Value(part)) && (part != CardPart.Text || string.IsNullOrWhiteSpace(Face.FlavorText));
+
+    private string Label(CardPart part) => part switch
+    {
+        CardPart.Title => Face.Nickname is null ? "Card name" : "Nickname",
+        CardPart.RealName => "Real card name",
+        CardPart.ManaCost => "Mana cost",
+        CardPart.TypeLine => "Type line",
+        CardPart.Text => "Rules and flavour text",
+        CardPart.Stats => Face.StatsKind switch { StatsKind.Loyalty => "Loyalty", StatsKind.Defense => "Defense", _ => "Power and toughness" },
+        _ => "Artist",
+    };
+
+    private string Hint(CardPart part) => part switch
+    {
+        CardPart.ManaCost => "Cost",
+        CardPart.Stats => Face.StatsKind switch { StatsKind.Loyalty => "Loyalty", StatsKind.Defense => "Defense", _ => "0/0" },
+        CardPart.RealName => "Real name",
+        CardPart.Text => "Rules text",
+        _ => Label(part),
+    };
+
+    /// <summary>A little more room to type than the printed part has, growing upwards so the corner stays in reach.</summary>
+    private static RectMm Roomy(CardRegion region)
+    {
+        var a = region.Area;
+        var (width, height) = region.Part switch
+        {
+            CardPart.ManaCost => (30, a.Height),
+            CardPart.RealName => (40, 5),
+            CardPart.Stats => (20, a.Height),
+            CardPart.Artist => (40, 4.5),
+            CardPart.Text => (a.Width, Math.Max(a.Height, 27)),
+            _ => (a.Width, a.Height),
+        };
+        width = Math.Max(width, a.Width);
+        return new RectMm(Math.Clamp(a.X, 1, Width - 1 - width), Math.Min(a.Y, a.Bottom - height), width, height);
+    }
+
+    private static string Place(RectMm a) =>
+        $"left:{Text.Svg(a.X / Width * 100)}%;top:{Text.Svg(a.Y / Height * 100)}%;width:{Text.Svg(a.Width / Width * 100)}%;height:{Text.Svg(a.Height / Height * 100)}%";
+
+    // Watching the pointer only during a drag saves redrawing the window for every movement over the art.
+    private EventCallback<PointerEventArgs> WhileDragging =>
+        _drag is null ? default : EventCallback.Factory.Create<PointerEventArgs>(this, Move);
+
+    private async Task StartDrag(PointerEventArgs e)
+    {
+        if (e.Button != 0 || Drawn?.Art is not { } art || _script is null) return;
+        _millimetresPerPixel = 0;
+        _drag = (e.ClientX, e.ClientY, Face.Crop, art);
+        var width = await _script.InvokeAsync<double>("startDrag", _art, _card, e.PointerId);
+        _millimetresPerPixel = width > 0 ? Width / width : 0;
+    }
+
+    private Task Move(PointerEventArgs e)
+    {
+        if (_drag is not { } d || _millimetresPerPixel == 0) return Task.CompletedTask;
+        var crop = d.Crop.Drag((e.ClientX - d.X) * _millimetresPerPixel, (e.ClientY - d.Y) * _millimetresPerPixel, d.Art.Area, d.Art.Picture);
+        return FaceChanged.InvokeAsync(Face with { Crop = crop });
+    }
+
+    private void EndDrag() => _drag = null;
+
+    private Task Wheel(WheelEventArgs e) => e.DeltaY == 0 ? Task.CompletedTask : Zoom(e.DeltaY < 0 ? 1.08 : 1 / 1.08);
+
+    private Task Zoom(double factor) => FaceChanged.InvokeAsync(Face with { Crop = Face.Crop.ZoomBy(factor) });
+
+    private Task ArtKey(KeyboardEventArgs e)
+    {
+        var step = e.ShiftKey ? 5 : 1;
+        return e.Key switch
+        {
+            "ArrowLeft" => Nudge(-step, 0),
+            "ArrowRight" => Nudge(step, 0),
+            "ArrowUp" => Nudge(0, -step),
+            "ArrowDown" => Nudge(0, step),
+            "+" or "=" => Zoom(1.08),
+            "-" or "_" => Zoom(1 / 1.08),
+            _ => Task.CompletedTask,
+        };
+
+        Task Nudge(double x, double y) => Drawn?.Art is { } art
+            ? FaceChanged.InvokeAsync(Face with { Crop = Face.Crop.Drag(x, y, art.Area, art.Picture) })
+            : Task.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_script is not null) await _script.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { } // the window has already gone
+    }
+}

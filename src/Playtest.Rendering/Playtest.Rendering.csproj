@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Playtest.Rendering.Tests" />
     <ProjectReference Include="../Playtest.Core/Playtest.Core.csproj" />
     <InternalsVisibleTo Include="Playtest.Rendering.Tests" />
     <PackageReference Include="SkiaSharp" />

@@ -1,0 +1,123 @@
+@* The library of cards made in the app. *@
+@inject ICustomCardStore Store
+@inject ICustomCardRenderer Renderer
+@implements IDisposable
+
+@if (_problem is not null)
+{
+    <p class="warning" role="alert">@_problem</p>
+}
+@if (_cards is null)
+{
+    <p class="hint">Looking for cards…</p>
+}
+else if (_cards.Count == 0)
+{
+    <p class="hint">No saved cards yet. Save to library keeps a card here so you can change it later or use it in another project.</p>
+}
+else
+{
+    <ul class="cc-saved">
+        @foreach (var card in _cards)
+        {
+            <li @key="card.Id">
+                <span class="cc-thumb">
+                    @if (_pictures.TryGetValue(card.Id, out var picture))
+                    {
+                        <img src="@picture" alt="" />
+                    }
+                </span>
+                @if (_confirmDelete == card.Id)
+                {
+                    <span class="grow">Delete <strong>@card.Name</strong>? This can't be undone. Projects that use it keep their finished picture.</span>
+                    <button type="button" @onclick="() => _confirmDelete = null">Keep</button>
+                    <button type="button" class="danger" @onclick="() => Delete(card.Id)">Delete</button>
+                }
+                else
+                {
+                    <span class="grow cc-about">
+                        <strong>@card.Name</strong>
+                        <span class="hint">@(card.Problem ?? card.TypeLine)</span>
+                        <span class="cc-saved-actions">
+                            @if (card.Problem is null)
+                            {
+                                <button type="button" aria-label="Open @card.Name" @onclick="() => Open(card.Id, asCopy: false)">Open</button>
+                                <button type="button" aria-label="Start a copy of @card.Name" @onclick="() => Open(card.Id, asCopy: true)">Copy</button>
+                            }
+                            <button type="button" aria-label="Delete @card.Name" @onclick="() => _confirmDelete = card.Id">Delete</button>
+                        </span>
+                    </span>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private readonly Dictionary<Guid, string> _pictures = [];
+    private readonly CancellationTokenSource _closing = new();
+    private IReadOnlyList<CustomCardSummary>? _cards;
+    private Guid? _confirmDelete;
+    private string? _problem;
+
+    [Parameter] public EventCallback<(CustomCard Card, bool IsCopy)> OnOpen { get; set; }
+    [Parameter] public EventCallback<Guid> OnDeleted { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await List();
+        foreach (var card in (_cards ?? []).Where(c => c.Problem is null))
+        {
+            try
+            {
+                var drawn = await Renderer.DrawAsync((await Store.LoadAsync(card.Id, _closing.Token)).Front, 50, _closing.Token);
+                _pictures[card.Id] = CreateCardWindow.ImageAddress(drawn.Png);
+                StateHasChanged();
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception e) when (e is SavedFileException or IOException or InvalidDataException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private async Task List()
+    {
+        try
+        {
+            _cards = await Store.ListAsync();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            (_cards, _problem) = ([], "Your saved cards can't be listed right now.");
+        }
+    }
+
+    private async Task Open(Guid id, bool asCopy)
+    {
+        try
+        {
+            var card = await Store.LoadAsync(id);
+            await OnOpen.InvokeAsync((asCopy ? card with { Id = Guid.NewGuid() } : card, asCopy));
+        }
+        catch (SavedFileException e)
+        {
+            _problem = e.Message;
+        }
+    }
+
+    private async Task Delete(Guid id)
+    {
+        _confirmDelete = null;
+        try
+        {
+            await Store.DeleteAsync(id);
+            await OnDeleted.InvokeAsync(id);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _problem = "That card couldn't be deleted.";
+        }
+        await List();
+    }
+
+    public void Dispose() => _closing.Cancel();
+}

@@ -1,8 +1,603 @@
-<Dialog Title="Create a card" OnClose="OnClose">
-    <p class="hint">Not built yet.</p>
+@using Microsoft.Extensions.DependencyInjection
+@using Playtest.Core.Cards
+@using Playtest.Core.Images
+@inject ICustomCardRenderer Renderer
+@inject ICustomCardStore Store
+@inject IImageLibrary Library
+@inject IServiceProvider Services
+@implements IDisposable
+
+<Dialog Title="@(Start?.ReplaceCardId is null ? "Create a card" : "Make this card")" OnClose="AskToClose">
+    <div class="cc" tabindex="-1" @ref="_window">
+        <section class="cc-left" aria-label="The card">
+            <div class="cc-stage">
+                <CardEditor @ref="_editor" Face="Face" FaceChanged="Edit" Drawn="_drawn" Picture="@_picture" OnArtFile="AddArt" />
+            </div>
+            <div class="cc-under">
+                @if (_card.Back is null)
+                {
+                    <span class="hint">Click any part of the card to change it.</span>
+                    <button type="button" @onclick="AddSecondFace">Add a second face</button>
+                }
+                else
+                {
+                    <span class="hint">@(_isBack ? "Second face" : "Front")</span>
+                    <button type="button" @onclick="() => Flip(!_isBack)">Flip</button>
+                    <button type="button" @onclick="AskToRemoveSecondFace">Remove second face</button>
+                }
+            </div>
+        </section>
+
+        <section class="cc-side" aria-label="Options">
+            @if (_isLibraryOpen)
+            {
+                <div class="cc-heading"><h3>Card library</h3><button type="button" @onclick="() => _isLibraryOpen = false">Back to the card</button></div>
+                <SavedCards OnOpen="OpenSaved" OnDeleted="id => { if (id == _card.Id) _saved = null; }" />
+            }
+            else
+            {
+                <form class="cc-group" @onsubmit="LookUp">
+                    <h3>Start from a real card</h3>
+                    @if (_database is null)
+                    {
+                        <p class="hint">Looking up real cards isn't available in this version. Type the text on the card instead.</p>
+                    }
+                    else
+                    {
+                        <div class="row">
+                            <input class="grow" aria-label="Real card name" placeholder="Card name" maxlength="@CustomFace.MaxLineLength" @bind="_realName" @bind:event="oninput" />
+                            <button type="submit">Fill in</button>
+                        </div>
+                    }
+                    @if (_lookUpMessage is not null)
+                    {
+                        <p class="hint" role="status">@_lookUpMessage</p>
+                    }
+                </form>
+
+                <fieldset class="cc-group">
+                    <legend>Frame</legend>
+                    <div class="cc-styles">
+                        @foreach (var style in Renderer.Styles)
+                        {
+                            <label class="cc-style @(style.Id == Face.Style ? "on" : "")">
+                                <input type="radio" name="cc-style" checked="@(style.Id == Face.Style)" @onchange="() => Edit(Face with { Style = style.Id })" />
+                                <span class="cc-thumb">
+                                    @if (_stylePictures.GetValueOrDefault(style.Id) is { } picture)
+                                    {
+                                        <img src="@picture" alt="" />
+                                    }
+                                </span>
+                                @style.Name
+                            </label>
+                        }
+                    </div>
+                    <div class="cc-colours" role="group" aria-label="Frame colour">
+                        <button type="button" class="auto @(Face.Colour is null ? "on" : "")" aria-pressed="@Pressed(Face.Colour is null)"
+                                @onclick="() => Edit(Face with { Colour = null })">Match mana cost</button>
+                        @foreach (var colour in Enum.GetValues<CardColour>())
+                        {
+                            <button type="button" class="swatch @colour.ToString().ToLowerInvariant() @(Face.Colour == colour ? "on" : "")" title="@colour"
+                                    aria-label="@colour" aria-pressed="@Pressed(Face.Colour == colour)" @onclick="() => Edit(Face with { Colour = colour })"></button>
+                        }
+                    </div>
+                    <label class="tick">
+                        <input type="checkbox" checked="@(Face.Nickname is not null)" @onchange="SwitchNickname" />
+                        Nickname as the title, real name below it
+                    </label>
+                </fieldset>
+
+                <div class="cc-group">
+                    <h3>Art</h3>
+                    <div class="row">
+                        <label class="cc-file">@(Face.ArtKey is null ? "Choose a picture" : "Change picture")
+                            <InputFile OnChange="AddArt" accept="image/png,image/jpeg,image/webp" />
+                        </label>
+                        @if (Face.ArtKey is not null)
+                        {
+                            <label class="cc-zoom grow">Zoom
+                                <input type="range" min="@Percent(ArtCrop.MinZoom)" max="@Percent(ArtCrop.MaxZoom)" step="2" value="@Percent(Face.Crop.Zoom)" @oninput="ZoomArt" />
+                            </label>
+                            <button type="button" @onclick="() => Edit(Face with { Crop = ArtCrop.Default })">Centre</button>
+                        }
+                    </div>
+                    @if (_artMessage is not null)
+                    {
+                        <p class="@(_artFailed ? "warning" : "hint")" role="status">@_artMessage</p>
+                    }
+                </div>
+
+                <div class="cc-group">
+                    <h3>Symbols</h3>
+                    <div class="cc-symbols" role="group" aria-label="Add a symbol to the text or mana cost">
+                        @foreach (var (code, name) in Symbols)
+                        {
+                            @* Keeps the cursor where it was on the card. *@
+                            <button type="button" title="@name" aria-label="@name" @onmousedown:preventDefault @onclick="() => _editor?.InsertSymbol(code)">@($"{{{code}}}")</button>
+                        }
+                    </div>
+                    <p class="hint">Adds to the box you're typing in. You can also type them, such as {2} or {W/U}.</p>
+                </div>
+
+                <div class="cc-group" role="status">
+                    <h3>Print check</h3>
+                    @if (_drawn is null)
+                    {
+                        <p class="hint">@(_previewFailed ? "The preview couldn't be drawn." : "Drawing the card…")</p>
+                    }
+                    else if (Warnings.Count == 0)
+                    {
+                        <p class="hint">Looks good to print.</p>
+                    }
+                    else
+                    {
+                        <ul class="cc-warnings">
+                            @foreach (var warning in Warnings)
+                            {
+                                <li>@warning</li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
+        </section>
+
+        <footer class="cc-foot">
+            @if (_question is { } question)
+            {
+                <div class="cc-question" role="alertdialog" aria-label="@question.Text" tabindex="-1" @ref="_questionBox">
+                    <span class="grow">@question.Text</span>
+                    @foreach (var answer in question.Answers)
+                    {
+                        <button type="button" class="@answer.Look" @onclick="() => Reply(answer.Then)">@answer.Label</button>
+                    }
+                </div>
+            }
+            else
+            {
+                <button type="button" @onclick="SaveToLibrary">Save to library</button>
+                <button type="button" aria-pressed="@Pressed(_isLibraryOpen)" @onclick="() => _isLibraryOpen = !_isLibraryOpen">Open from library</button>
+                <span class="grow @(_failed ? "warning" : "hint")" role="status">@_message</span>
+                <form @onsubmit="AskToAdd">
+                    @if (Start?.ReplaceCardId is null)
+                    {
+                        <label>Copies <input type="number" class="short" min="1" max="@Project.MaxCopiesPerAdd" @bind="_copies" @bind:event="oninput" /></label>
+                    }
+                    <button type="submit" class="primary">@(Start?.ReplaceCardId is null ? "Add to sheet" : "Use this card")</button>
+                </form>
+            }
+        </footer>
+    </div>
 </Dialog>
 
 @code {
+    private static readonly (string Code, string Name)[] Symbols =
+    [
+        ("W", "White mana"), ("U", "Blue mana"), ("B", "Black mana"), ("R", "Red mana"), ("G", "Green mana"), ("C", "Colourless mana"),
+        ("1", "One mana of any kind"), ("2", "Two mana of any kind"), ("3", "Three mana of any kind"), ("X", "X mana"), ("T", "Tap"), ("Q", "Untap"),
+        ("W/U", "White or blue mana"), ("G/P", "Green mana or 2 life"), ("S", "Snow mana"), ("E", "Energy"),
+    ];
+
+    private sealed record Answer(string Label, Func<Task> Then, string Look = "");
+    private sealed record Question(string Text, params Answer[] Answers);
+
+    private readonly CancellationTokenSource _closing = new();
+    private readonly Dictionary<string, string> _stylePictures = [];
+    private CardEditor? _editor;
+    private CardPreview _preview = null!;
+    private ICardDatabase? _database;
+
+    private CustomCard _card = CustomCard.Create();
+    private CustomCard? _saved; // how the card was when it was last safe to close, or null if it never was
+    private bool _isBack;
+
+    private DrawnCard? _drawn;
+    private string? _picture;
+    private bool _previewFailed;
+    private (CardColour, string, string?)? _stylesDrawnFor;
+    private bool _isDrawingStyles;
+
+    // Art that so far has only a small copy, which is fine on screen but not in print.
+    private string? _smallArtKey;
+
+    private bool _isLibraryOpen, _isBusy;
+    private string _realName = "";
+    private int _copies = 1;
+    private string? _message, _lookUpMessage, _artMessage;
+    private bool _failed, _artFailed;
+    private Question? _question;
+    private ElementReference _window, _questionBox;
+    private bool _focusQuestion;
+
     [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
+    [Parameter] public CreateCardStart? Start { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
+
+    private CustomFace Face => _isBack ? _card.Back! : _card.Front;
+    private bool HasUnsavedEdits => _card != _saved;
+
+    private IReadOnlyList<string> Warnings =>
+    [
+        .. Face.ArtKey is not null && Face.ArtKey == _smallArtKey
+            ? new[] { "Only a small preview of this art is on this PC so far, so it will print blurry until the full-size art is pulled." } : [],
+        .. _drawn!.Warnings.Select(w => w.Message),
+    ];
+
+    internal static string ImageAddress(byte[] png) => $"data:image/png;base64,{Convert.ToBase64String(png)}";
+    private static string Pressed(bool isOn) => isOn ? "true" : "false";
+    private static string Percent(double share) => Text.Svg(Math.Round(share * 100));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _database = Services.GetService<ICardDatabase>();
+        _preview = new CardPreview(Renderer, ShowPreview);
+        if (Start is { } start)
+        {
+            if (start.Art is { LibraryKey: null, PreviewKey: { } small })
+                _smallArtKey = small;
+            _card = _card with
+            {
+                Front = _card.Front with
+                {
+                    Name = start.CardName ?? "",
+                    Nickname = start.Nickname,
+                    ArtKey = start.Art?.LibraryKey ?? start.Art?.PreviewKey,
+                },
+            };
+            _realName = start.RealCardName ?? "";
+        }
+        _saved = _card;
+        Redraw();
+        if (_realName.Length > 0 && _database is not null)
+        {
+            await FillIn();
+            _saved = _card; // nothing of the person's own is lost by closing now
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusQuestion) return;
+        _focusQuestion = false;
+        try
+        {
+            // Back to the window once answered, or keys such as Escape would go nowhere.
+            await (_question is null ? _window : _questionBox).FocusAsync();
+        }
+        catch (JSException) { } // it changed again meanwhile
+    }
+
+    public void Dispose()
+    {
+        _preview.Restart();
+        _closing.Cancel();
+    }
+
+    private void Edit(CustomFace face)
+    {
+        _card = _isBack ? _card with { Back = face } : _card with { Front = face };
+        _message = null;
+        Redraw();
+    }
+
+    private async Task StartTyping(CardPart part)
+    {
+        // The card has to hear about the latest edit first, which happens once this handler lets go.
+        StateHasChanged();
+        await Task.Yield();
+        _editor?.Edit(part);
+    }
+
+    private void Redraw()
+    {
+        _ = _preview.DrawAsync(Face);
+        _ = DrawStylesAsync();
+    }
+
+    private void ShowPreview(DrawnCard? drawn)
+    {
+        _previewFailed = drawn is null;
+        if (drawn is not null)
+            (_drawn, _picture) = (drawn, ImageAddress(drawn.Png));
+        StateHasChanged();
+    }
+
+    /// <summary>Small pictures of every frame style with this card's colour and art.</summary>
+    private async Task DrawStylesAsync()
+    {
+        if (_isDrawingStyles) return;
+        _isDrawingStyles = true;
+        try
+        {
+            while (_stylesDrawnFor != Look())
+            {
+                var look = Look();
+                _stylesDrawnFor = look;
+                foreach (var style in Renderer.Styles)
+                {
+                    var drawn = await Renderer.DrawAsync(Sample(style.Id) with { Colour = look.Colour, ManaCost = look.Letters, ArtKey = look.ArtKey }, 60, _closing.Token);
+                    _stylePictures[style.Id] = ImageAddress(drawn.Png);
+                    StateHasChanged();
+                }
+            }
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            // The names of the styles are enough to choose by.
+        }
+        finally
+        {
+            _isDrawingStyles = false;
+        }
+
+        (CardColour Colour, string Letters, string? ArtKey) Look() => (CardColours.For(Face), ManaText.ColoursIn(Face.ManaCost), Face.ArtKey);
+    }
+
+    private static CustomFace Sample(string style) => style switch
+    {
+        FrameStyleIds.Planeswalker => new() { Style = style, Name = "Name", TypeLine = "Planeswalker", RulesText = "+1: Rules text.\n−2: Rules text.\n−7: Rules text.", Loyalty = "4" },
+        FrameStyleIds.Saga => new() { Style = style, Name = "Name", TypeLine = "Saga", RulesText = "I — Rules text.\nII — Rules text.\nIII — Rules text." },
+        FrameStyleIds.Land => new() { Style = style, Name = "Name", TypeLine = "Land", RulesText = "{T}: Rules text." },
+        FrameStyleIds.Token => new() { Style = style, Name = "Name", TypeLine = "Token", Power = "1", Toughness = "1" },
+        _ => new() { Style = style, Name = "Name", TypeLine = "Type", RulesText = "Rules text goes here.", Power = "2", Toughness = "2" },
+    };
+
+    private void Say(string message, bool failed = false) => (_message, _failed) = (message, failed);
+
+    private void Ask(string text, params Answer[] answers) => (_question, _focusQuestion) = (new Question(text, answers), true);
+
+    private Task Reply(Func<Task> then)
+    {
+        (_question, _focusQuestion) = (null, true);
+        return then();
+    }
+
+    private static Task Nothing() => Task.CompletedTask;
+
+    private static Task Run(Action action)
+    {
+        action();
+        return Task.CompletedTask;
+    }
+
+    // Faces
+
+    private void AddSecondFace()
+    {
+        _card = _card with { Back = new CustomFace { Style = _card.Front.Style, Artist = _card.Front.Artist } };
+        Flip(true);
+    }
+
+    private void Flip(bool toBack)
+    {
+        _editor?.Stop();
+        _preview.Restart();
+        (_isBack, _message, _artMessage) = (toBack, null, null);
+        Redraw();
+    }
+
+    private void AskToRemoveSecondFace() =>
+        Ask("Remove the second face and everything on it?", new Answer("Keep it", Nothing), new Answer("Remove", () => Run(() =>
+        {
+            Flip(false);
+            _card = _card with { Back = null };
+        }), "danger"));
+
+    private async Task SwitchNickname(ChangeEventArgs e)
+    {
+        var isOn = e.Value is true;
+        Edit(Face with { Nickname = isOn ? "" : null });
+        if (isOn) await StartTyping(CardPart.Title);
+    }
+
+    // Real cards
+
+    private async Task LookUp()
+    {
+        if (string.IsNullOrWhiteSpace(_realName))
+        {
+            _lookUpMessage = "Enter the name of a real card.";
+            return;
+        }
+        var front = _card.Front;
+        if (front.RulesText.Length + front.FlavorText.Length + front.TypeLine.Length + front.ManaCost.Length > 0 && HasUnsavedEdits)
+            Ask("Replace the text on this card with the real card's text?", new Answer("Keep mine", Nothing), new Answer("Replace", FillIn, "primary"));
+        else
+            await FillIn();
+    }
+
+    private async Task FillIn()
+    {
+        var name = _realName.Trim();
+        _lookUpMessage = $"Looking for {name}…";
+        try
+        {
+            var found = await _database!.FindAsync([name], _closing.Token);
+            if (found.Found.Values.FirstOrDefault() is not { } real)
+            {
+                _lookUpMessage = $"No real card called {name} was found. Check the spelling.";
+                return;
+            }
+            _lookUpMessage = $"Filled in from {real.Name}. Everything can still be changed.";
+            _editor?.Stop();
+            _card = _card.StartFrom(real);
+            Flip(false);
+        }
+        catch (OperationCanceledException) { }
+        catch (OutsideServiceException e)
+        {
+            _lookUpMessage = e.Message;
+        }
+    }
+
+    // Art
+
+    private async Task AddArt(InputFileChangeEventArgs e)
+    {
+        var isBack = _isBack;
+        (_artMessage, _artFailed) = ("Checking the picture…", false);
+        try
+        {
+            if (e.File.Size > ImageLimits.Default.MaxFileBytes)
+                throw new ImageRejectedException(ImageRejection.FileTooLarge);
+            await using var file = e.File.OpenReadStream(ImageLimits.Default.MaxFileBytes, _closing.Token);
+            var key = await Library.AddAsync(file, _closing.Token);
+            _artMessage = null;
+
+            // The card may have been flipped while the picture was being checked.
+            if (isBack == _isBack)
+                Edit(Face with { ArtKey = key, Crop = ArtCrop.Default });
+            else if (isBack)
+                _card = _card with { Back = _card.Back is { } back ? back with { ArtKey = key, Crop = ArtCrop.Default } : null };
+            else
+                _card = _card with { Front = _card.Front with { ArtKey = key, Crop = ArtCrop.Default } };
+        }
+        catch (OperationCanceledException) { }
+        catch (ImageRejectedException rejected)
+        {
+            (_artMessage, _artFailed) = (rejected.Message, true);
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+        {
+            (_artMessage, _artFailed) = ("That picture couldn't be read or stored. Check that the disk isn't full and try again.", true);
+        }
+    }
+
+    private void ZoomArt(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var percent))
+            Edit(Face with { Crop = Face.Crop with { Zoom = percent / 100 } });
+    }
+
+    // Library
+
+    private async Task SaveToLibrary()
+    {
+        if (await TrySave())
+            Say($"Saved {_card.DisplayName} to your card library.");
+    }
+
+    private async Task<bool> TrySave()
+    {
+        var card = _card;
+        try
+        {
+            await Store.SaveAsync(card);
+            _saved = card;
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Say("The card couldn't be saved to your library. Check that the disk isn't full.", failed: true);
+            return false;
+        }
+    }
+
+    private Task OpenSaved((CustomCard Card, bool IsCopy) opened)
+    {
+        if (!HasUnsavedEdits) return Open();
+        Ask("Open another card? The changes to this one haven't been saved.",
+            new Answer("Keep editing", Nothing), new Answer("Don't save", Open, "danger"),
+            new Answer("Save and open", async () => { if (await TrySave()) await Open(); }, "primary"));
+        return Task.CompletedTask;
+
+        Task Open() => Run(() =>
+        {
+            (_card, _saved, _isLibraryOpen) = (opened.Card, opened.IsCopy ? null : opened.Card, false);
+            _drawn = null;
+            Flip(false);
+        });
+    }
+
+    // Finishing
+
+    private async Task AskToAdd()
+    {
+        if (_isBusy) return;
+        if (_card.Front.Title.Length == 0)
+        {
+            if (_isBack) Flip(false);
+            Say("Give the card a name first.", failed: true);
+            await StartTyping(CardPart.Title);
+        }
+        else if (_copies is < 1 or > Project.MaxCopiesPerAdd)
+        {
+            Say($"Copies must be between 1 and {Project.MaxCopiesPerAdd}.", failed: true);
+        }
+        else if (_card.Back is not null)
+        {
+            Ask("Projects print one shared back for now, so the second face can't go behind the first. Add it as a separate card too?",
+                new Answer("Cancel", Nothing), new Answer("Just the front", () => Finish(withBack: false)),
+                new Answer("Add both", () => Finish(withBack: true), "primary"));
+        }
+        else
+        {
+            await Finish(withBack: false);
+        }
+    }
+
+    private async Task Finish(bool withBack)
+    {
+        if (withBack && _card.Back!.Title.Length == 0)
+        {
+            Flip(true);
+            Say("Give the second face a name first.", failed: true);
+            await StartTyping(CardPart.Title);
+            return;
+        }
+
+        var card = _card;
+        _isBusy = true;
+        Say("Drawing it at print quality…");
+        StateHasChanged();
+        try
+        {
+            var front = await Draw(card.Id, card.Front, isSecond: false);
+            var second = withBack ? await Draw(card.Id, card.Back!, isSecond: true) : null;
+            _closing.Token.ThrowIfCancellationRequested();
+            await Workspace.EditAsync(p =>
+            {
+                if (Start?.ReplaceCardId is not { } old || p.Cards.All(c => c.Id != old))
+                    return p.AddFinished(second is null ? [front] : [front, second], _copies);
+                var replaced = p.ReplaceWithFinished(old, front);
+                return second is null ? replaced : replaced.AddFinished([second], 1);
+            });
+
+            // Kept in the library as well, or the text could never be changed again.
+            if (await TrySave())
+                await OnClose.InvokeAsync();
+            else
+                Say("The card is on the sheet, but it couldn't be saved to your card library.", failed: true);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e) when (e is ImageRejectedException or IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Say(e is ImageRejectedException ? e.Message : "The finished card couldn't be drawn or stored. Check that the disk isn't full and try again.", failed: true);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task<FinishedFace> Draw(Guid id, CustomFace face, bool isSecond)
+    {
+        var drawn = await Renderer.DrawAsync(face, ICustomCardRenderer.PrintDpi, _closing.Token);
+        using var png = new MemoryStream(drawn.Png);
+        return new FinishedFace(id, face, await Library.AddAsync(png, _closing.Token), isSecond);
+    }
+
+    private Task AskToClose()
+    {
+        if (_question is not null)
+        {
+            (_question, _focusQuestion) = (null, true); // Escape answers a question with "no"
+            return Task.CompletedTask;
+        }
+        if (!HasUnsavedEdits)
+            return OnClose.InvokeAsync();
+        Ask("Close without saving this card?", new Answer("Keep editing", Nothing), new Answer("Don't save", () => OnClose.InvokeAsync(), "danger"),
+            new Answer("Save to library", async () => { if (await TrySave()) await OnClose.InvokeAsync(); }, "primary"));
+        return Task.CompletedTask;
+    }
 }

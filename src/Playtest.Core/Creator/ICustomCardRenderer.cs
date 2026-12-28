@@ -1,0 +1,38 @@
+using Playtest.Core.Layout;
+
+namespace Playtest.Core.Creator;
+
+public sealed record FrameStyleInfo(string Id, string Name);
+
+/// <summary>A part of a card that can be edited where it is drawn.</summary>
+public enum CardPart { Art, Title, RealName, ManaCost, TypeLine, Text, Stats, Artist }
+
+/// <summary>Where a part was drawn, in millimetres from the card's cut corner.</summary>
+public sealed record CardRegion(CardPart Part, RectMm Area);
+
+/// <summary>Something worth fixing before printing. The message is written for the person using the app.</summary>
+public sealed record CardWarning(CardPart Part, string Message);
+
+/// <summary>Where the art went: the area it fills and the whole picture behind that area.</summary>
+public sealed record PlacedArt(RectMm Area, RectMm Picture);
+
+public sealed record DrawnCard(byte[] Png, IReadOnlyList<CardRegion> Regions, IReadOnlyList<CardWarning> Warnings)
+{
+    /// <summary>Null when there is no art.</summary>
+    public PlacedArt? Art { get; init; }
+
+    public RectMm? AreaOf(CardPart part) => Regions.FirstOrDefault(r => r.Part == part)?.Area;
+}
+
+/// <summary>Draws cards made in the app. The preview and the finished picture come from the same code.</summary>
+public interface ICustomCardRenderer
+{
+    /// <summary>Sharpness of the finished picture.</summary>
+    const double PrintDpi = 800;
+
+    /// <summary>Every frame style, in the order to offer them.</summary>
+    IReadOnlyList<FrameStyleInfo> Styles { get; }
+
+    /// <summary>A PNG with <see cref="ArtGeometry.MpcBleedMm"/> of bleed on all sides, and what was drawn where.</summary>
+    Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default);
+}

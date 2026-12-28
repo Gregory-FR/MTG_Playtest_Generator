@@ -1,0 +1,38 @@
+using Playtest.Core.Projects;
+
+namespace Playtest.Core.Creator;
+
+/// <summary>One finished face, ready for a project.</summary>
+/// <param name="LibraryKey">The finished picture in the image library.</param>
+public sealed record FinishedFace(Guid CardId, CustomFace Face, string LibraryKey, bool IsSecondFace = false)
+{
+    public ArtRef Art => new(ArtKind.Custom, IsSecondFace ? $"{CardId:D}/2" : $"{CardId:D}", $"Made here: {Face.Title}", LibraryKey);
+
+    internal CardEntry ApplyTo(CardEntry entry) => entry with
+    {
+        Name = string.IsNullOrWhiteSpace(Face.Name) ? Face.Title : Face.Name.Trim(), // a card made up from scratch may only have a nickname
+        Nickname = Face.HasNickname ? Face.Nickname!.Trim() : null,
+        Art = Art,
+    };
+}
+
+public static class CustomCardsInProject
+{
+    public static Project AddFinished(this Project project, IEnumerable<FinishedFace> faces, int copies)
+    {
+        if (copies is < 1 or > Project.MaxCopiesPerAdd)
+            throw new ArgumentOutOfRangeException(nameof(copies), $"Copies must be between 1 and {Project.MaxCopiesPerAdd}.");
+        return project with
+        {
+            Cards = project.Cards.AddRange(faces.SelectMany(f =>
+                Enumerable.Range(0, copies).Select(_ => f.ApplyTo(new CardEntry(Guid.NewGuid(), f.Face.Name))))),
+        };
+    }
+
+    /// <summary>Puts a finished card in an existing card's place. A card that has since been removed changes nothing.</summary>
+    public static Project ReplaceWithFinished(this Project project, Guid entryId, FinishedFace face)
+    {
+        var index = project.Cards.FindIndex(c => c.Id == entryId);
+        return index < 0 ? project : project with { Cards = project.Cards.SetItem(index, face.ApplyTo(project.Cards[index])) };
+    }
+}

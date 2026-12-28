@@ -1,0 +1,66 @@
+using Playtest.Core.Creator;
+using Playtest.Core.Layout;
+using SkiaSharp;
+
+namespace Playtest.Rendering.Creator;
+
+/// <summary>
+/// One look for a card. A style says where things go and draws the frame; the text, symbols
+/// and art are drawn the same way for all of them. Register another to add it to the app.
+/// </summary>
+public interface IFrameStyle
+{
+    FrameStyleInfo Info { get; }
+
+    FrameLayout Layout(CustomFace face, FramePalette colours);
+
+    /// <summary>Draws everything behind the art, out to the edge of the bleed.</summary>
+    void DrawBehindArt(SKCanvas canvas, FrameLayout layout, FramePalette colours);
+
+    /// <summary>Draws the boxes the text goes in, over the art.</summary>
+    void DrawOverArt(SKCanvas canvas, FrameLayout layout, FramePalette colours);
+}
+
+public enum BadgeKind { None, Loyalty, Chapter }
+
+/// <summary>Where the parts of a card go, in millimetres from its cut corner.</summary>
+public sealed record FrameLayout
+{
+    /// <summary>Boxes as drawn. Text is kept a little way inside them.</summary>
+    public required RectMm Title { get; init; }
+    public required RectMm RealName { get; init; }
+    public required RectMm Type { get; init; }
+    public required RectMm Text { get; init; }
+    public required RectMm Stats { get; init; }
+    public required RectMm SmallPrint { get; init; }
+    public required RectMm Art { get; init; }
+
+    /// <summary>How much of each corner of the art is cut off.</summary>
+    public double ArtCorner { get; init; }
+
+    public required SKColor BoxInk { get; init; }
+    public required SKColor SmallPrintInk { get; init; }
+    public bool CentreTitle { get; init; }
+    public BadgeKind Badges { get; init; }
+    public double MaxTextSize { get; init; } = 3.1;
+
+    /// <summary>With art behind the text, a short text gets a smaller box so more of the art shows.</summary>
+    public double? ShrinkTextTo { get; init; }
+
+    /// <summary>True when there is a text box to draw.</summary>
+    public bool HasText { get; init; } = true;
+
+    /// <summary>A large mana symbol for basic lands.</summary>
+    public (string Code, RectMm Area)? Emblem { get; init; }
+
+    /// <summary>The same layout with a text box this high. The type line stays on top of it.</summary>
+    public FrameLayout WithTextHeight(double height)
+    {
+        var drop = Text.Height - Math.Clamp(height, ShrinkTextTo ?? Text.Height, Text.Height);
+        return this with
+        {
+            Text = Text with { Y = Text.Y + drop, Height = Text.Height - drop },
+            Type = Type with { Y = Type.Y + drop },
+        };
+    }
+}
