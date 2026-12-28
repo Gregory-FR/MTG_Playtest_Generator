@@ -3,9 +3,7 @@ using System.Windows;
 using Microsoft.AspNetCore.Components.WebView;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
-using Playtest.Core.Projects;
-using Playtest.Core.Settings;
-using Playtest.Services.Storage;
+using Playtest.Services.Registration;
 using Playtest.UI;
 
 namespace Playtest.Desktop;
@@ -21,9 +19,8 @@ public partial class MainWindow : Window
 
         var services = new ServiceCollection();
         services.AddWpfBlazorWebView();
-        services.AddSingleton<IProjectStore>(new JsonProjectStore(DataFolder));
-        services.AddSingleton<ISettingsStore>(new JsonSettingsStore(DataFolder));
-        services.AddScoped<Workspace>();
+        services.AddPlaytest(DataFolder);
+        services.AddPlaytestUi();
         Web.Services = services.BuildServiceProvider();
 
         Web.BlazorWebViewInitializing += (_, e) => e.UserDataFolder = Path.Combine(DataFolder, "WebView");

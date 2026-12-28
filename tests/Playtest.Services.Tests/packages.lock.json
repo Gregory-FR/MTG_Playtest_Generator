@@ -166,12 +166,28 @@
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.159.0, )"
         }
       },
-      "playtest.services": {
+      "playtest.rendering": {
         "type": "Project",
         "dependencies": {
           "Playtest.Core": "[1.0.0, )",
-          "Playtest.ImageWorker": "[1.0.0, )"
+          "SkiaSharp": "[4.159.0, )",
+          "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.159.0, )"
         }
+      },
+      "playtest.services": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
+          "Playtest.Core": "[1.0.0, )",
+          "Playtest.ImageWorker": "[1.0.0, )",
+          "Playtest.Rendering": "[1.0.0, )"
+        }
+      },
+      "Microsoft.Extensions.DependencyInjection.Abstractions": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "kKh8j78Ec09QGH5Vp82pHxlPIa6U1svZPpGDdKSLK9/3sj02Ot93CDLGZQe8rX8T0ga8dGmD4cOJM302qwMzxw=="
       }
     }
   }

@@ -9,6 +9,7 @@
     <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebView" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebView.Wpf" Version="10.0.130" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
     <!-- Not used directly. Replaces a version with a known vulnerability. -->
     <PackageVersion Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <PackageVersion Include="SkiaSharp" Version="4.159.0" />

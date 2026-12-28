@@ -2,6 +2,7 @@ using System.Globalization;
 using AngleSharp.Dom;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Playtest.Core.Images;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
 using Playtest.Core.Settings;
@@ -13,6 +14,7 @@ public sealed class MainScreenTests : BunitContext
 {
     private readonly FakeProjects _projects = new();
     private readonly FakeSettings _settings = new();
+    private readonly FakeRenderer _renderer = new();
 
     public MainScreenTests()
     {
@@ -20,7 +22,8 @@ public sealed class MainScreenTests : BunitContext
         JSInterop.SetupModule("./_content/Playtest.UI/shortcuts.js").Mode = JSRuntimeMode.Loose;
         Services.AddSingleton<IProjectStore>(_projects);
         Services.AddSingleton<ISettingsStore>(_settings);
-        Services.AddScoped<Workspace>();
+        Services.AddSingleton<ICardRenderer>(_renderer);
+        Services.AddPlaytestUi();
     }
 
     private Workspace Workspace => Services.GetRequiredService<Workspace>();
@@ -50,6 +53,22 @@ public sealed class MainScreenTests : BunitContext
         Assert.Equal(10, screen.FindAll(".card").Count);
         Assert.Equal(8, screen.FindAll(".empty").Count);
         Assert.Contains("10 cards, unsaved changes", screen.Find(".title").TextContent);
+    }
+
+    [Fact]
+    public void Art_fills_the_whole_bleed_area_and_is_drawn_once_for_all_copies()
+    {
+        var screen = Render<MainScreen>();
+        Add(screen, "Forest", 4);
+        _renderer.Drawn.Clear();
+        var art = new ArtRef(ArtKind.Upload, "k", "Mine", new string('a', 64));
+
+        screen.InvokeAsync(() => Workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, art, allCopies: true)));
+
+        screen.WaitForAssertion(() => Assert.Equal(4, screen.FindAll("svg image").Count));
+        Assert.Equal("66", screen.Find("svg image").GetAttribute("width"));
+        Assert.Equal("91", screen.Find("svg image").GetAttribute("height"));
+        Assert.Single(_renderer.Drawn);
     }
 
     [Fact]

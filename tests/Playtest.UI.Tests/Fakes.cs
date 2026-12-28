@@ -1,3 +1,5 @@
+using Playtest.Core.Images;
+using Playtest.Core.Layout;
 using Playtest.Core.Projects;
 using Playtest.Core.Settings;
 
@@ -74,5 +76,17 @@ internal sealed class FakeSettings : ISettingsStore
     {
         (Settings, Saves) = (settings, Saves + 1);
         return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeRenderer : ICardRenderer
+{
+    public List<ArtRef?> Drawn { get; } = [];
+
+    public Task<byte[]> RenderAsync(
+        ArtRef? art, string name, CardFormat card, double bleedMm, double dpi, CancellationToken cancel = default)
+    {
+        Drawn.Add(art);
+        return Task.FromResult(new byte[] { 1, 2, 3 });
     }
 }

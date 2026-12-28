@@ -29,11 +29,20 @@
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.159.0, )"
         }
       },
+      "playtest.rendering": {
+        "type": "Project",
+        "dependencies": {
+          "Playtest.Core": "[1.0.0, )",
+          "SkiaSharp": "[4.159.0, )",
+          "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.159.0, )"
+        }
+      },
       "playtest.services": {
         "type": "Project",
         "dependencies": {
           "Playtest.Core": "[1.0.0, )",
-          "Playtest.ImageWorker": "[1.0.0, )"
+          "Playtest.ImageWorker": "[1.0.0, )",
+          "Playtest.Rendering": "[1.0.0, )"
         }
       },
       "playtest.ui": {

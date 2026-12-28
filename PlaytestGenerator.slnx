@@ -3,11 +3,13 @@
     <Project Path="src/Playtest.Core/Playtest.Core.csproj" />
     <Project Path="src/Playtest.Desktop/Playtest.Desktop.csproj" />
     <Project Path="src/Playtest.ImageWorker/Playtest.ImageWorker.csproj" />
+    <Project Path="src/Playtest.Rendering/Playtest.Rendering.csproj" />
     <Project Path="src/Playtest.Services/Playtest.Services.csproj" />
     <Project Path="src/Playtest.UI/Playtest.UI.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Playtest.Core.Tests/Playtest.Core.Tests.csproj" />
+    <Project Path="tests/Playtest.Rendering.Tests/Playtest.Rendering.Tests.csproj" />
     <Project Path="tests/Playtest.Services.Tests/Playtest.Services.Tests.csproj" />
     <Project Path="tests/Playtest.UI.Tests/Playtest.UI.Tests.csproj" />
   </Folder>

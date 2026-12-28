@@ -1,0 +1,20 @@
+@* One card face on its own, cut to size. *@
+@inject CardPictures Pictures
+@implements IDisposable
+
+@if (Pictures.For(Art, Name, Card, 0) is { } picture)
+{
+    <img class="picture" src="@picture" alt="@Name" />
+}
+
+@code {
+    [Parameter, EditorRequired] public ArtRef Art { get; set; } = null!;
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public CardFormat Card { get; set; } = CardFormat.Standard;
+
+    protected override void OnInitialized() => Pictures.Changed += OnPicturesChanged;
+
+    public void Dispose() => Pictures.Changed -= OnPicturesChanged;
+
+    private void OnPicturesChanged() => InvokeAsync(StateHasChanged);
+}

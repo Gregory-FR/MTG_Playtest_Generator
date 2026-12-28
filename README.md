@@ -10,6 +10,7 @@ All app code is written for this project. Nothing is copied from other proxy too
 | Folder | What it holds |
 | --- | --- |
 | `src/Playtest.Core` | Card sizes, sheet layout, projects, undo and other rules. Knows nothing about screens or files |
+| `src/Playtest.Rendering` | Draws finished cards. The screen, the PDF and the MPC files all use it |
 | `src/Playtest.Services` | Files on disk and image safety checks |
 | `src/Playtest.ImageWorker` | A small separate program that opens untrusted images and redraws them |
 | `src/Playtest.UI` | The screens: Blazor components and CSS |
@@ -59,3 +60,8 @@ The separate process has limits but not its own locked-down Windows account.
 Projects are JSON files, one each, in a `Projects` folder. `settings.json` holds what every
 project shares, including the art sources. `recovery.json` holds unsaved changes after a crash.
 Each file records a format version, and an older app refuses a newer file rather than guess.
+
+## Internet access
+
+`AllowedHttp` is the only way out. Each feature names the exact hosts it needs; anything else,
+including a redirect elsewhere, is refused. Tests use made-up answers and never go online.

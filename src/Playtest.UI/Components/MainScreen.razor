@@ -26,10 +26,10 @@
         <button type="button" disabled="@(!Workspace.CanRedo)" @onclick="Workspace.RedoAsync">Redo</button>
         <span class="grow"></span>
         <button type="button" class="primary" @onclick="() => Show(Window.AddCards)">Add cards</button>
-        <button type="button" disabled title="@NotBuilt">Create card</button>
-        <button type="button" disabled title="@NotBuilt">Drives</button>
-        <button type="button" disabled title="@NotBuilt">MPC export</button>
-        <button type="button" disabled title="@NotBuilt">Print PDF</button>
+        <button type="button" @onclick="() => Show(Window.CreateCard)">Create card</button>
+        <button type="button" @onclick="() => Show(Window.Drives)">Drives</button>
+        <button type="button" @onclick="() => Show(Window.MpcExport)">MPC export</button>
+        <button type="button" @onclick="() => Show(Window.PrintPdf)">Print PDF</button>
     </header>
 
     @if (Workspace.Problem is { } problem)
@@ -50,7 +50,7 @@
 
     <main>
         <aside>
-            <div class="back" aria-hidden="true"><div></div></div>
+            <div class="back" aria-hidden="true"><CardPicture Art="Workspace.Project.Back" Name="Card back" Card="Workspace.Project.Cutter.Card" /></div>
             <strong>Card back</strong>
             <span class="hint">@Workspace.Project.Back.Label, same on every card</span>
             <button type="button" @onclick="() => Show(Window.PrintSetup)">Print setup</button>
@@ -88,6 +88,18 @@
         case Window.PrintSetup:
             <PrintSetupDialog Paper="Workspace.Project.Paper" Cutter="Workspace.Project.Cutter" OnConfirm="SetPrintSetup" OnClose="Close" />
             break;
+        case Window.CreateCard:
+            <CreateCardWindow Workspace="Workspace" OnClose="Close" />
+            break;
+        case Window.Drives:
+            <DrivesWindow Workspace="Workspace" OnClose="Close" />
+            break;
+        case Window.MpcExport:
+            <MpcExportWindow Workspace="Workspace" OnClose="Close" />
+            break;
+        case Window.PrintPdf:
+            <PrintWindow Workspace="Workspace" OnClose="Close" />
+            break;
         case Window.UnsavedChanges:
             <Dialog Title="Save your changes?" OnClose="Close">
                 <p>@Workspace.Project.Name has changes that haven't been saved.</p>
@@ -102,10 +114,9 @@
 </div>
 
 @code {
-    private const string NotBuilt = "Not built yet";
     private const int MinZoom = 40, MaxZoom = 300, ZoomStep = 20;
 
-    private enum Window { None, AddCards, Open, SaveAs, Rename, PrintSetup, UnsavedChanges }
+    private enum Window { None, AddCards, Open, SaveAs, Rename, PrintSetup, UnsavedChanges, CreateCard, Drives, MpcExport, PrintPdf }
 
     private Window _window;
     private bool _menuOpen;

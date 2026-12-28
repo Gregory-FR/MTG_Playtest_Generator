@@ -1,4 +1,6 @@
 @* One page drawn to scale. SVG units are millimetres, so it uses the same numbers as the print. *@
+@inject CardPictures Pictures
+@implements IDisposable
 <figure class="sheet">
     <svg viewBox="0 0 @S(Layout.Paper.WidthMm) @S(Layout.Paper.HeightMm)" style="width: @S(Layout.Paper.WidthMm * Zoom)mm"
          role="group" aria-label="Sheet @Number">
@@ -10,13 +12,20 @@
             {
                 <g class="card" @key="card.Id">
                     <rect class="bleed" x="@S(slot.Bleed.X)" y="@S(slot.Bleed.Y)" width="@S(slot.Bleed.Width)" height="@S(slot.Bleed.Height)" />
-                    <rect class="face" x="@S(slot.Card.X + 4)" y="@S(slot.Card.Y + 4)" width="@S(slot.Card.Width - 8)" height="@S(slot.Card.Height - 8)" rx="2" />
-                    @{ var lines = Text.Wrap(card.Nickname ?? card.Name, 18, 4); }
-                    @for (var i = 0; i < lines.Count; i++)
+                    @if (card.Art is { } art && Pictures.For(art, card.Name, Layout.Profile.Card, Layout.Profile.BleedMm) is { } picture)
                     {
-                        @((MarkupString)$"<text class=\"name\" x=\"{S(slot.Card.CentreX)}\" y=\"{S(slot.Card.CentreY + (i - (lines.Count - 1) / 2.0) * 6)}\">{System.Net.WebUtility.HtmlEncode(lines[i])}</text>")
+                        <image href="@picture" x="@S(slot.Bleed.X)" y="@S(slot.Bleed.Y)" width="@S(slot.Bleed.Width)" height="@S(slot.Bleed.Height)" preserveAspectRatio="none" />
                     }
-                    @((MarkupString)$"<text class=\"note\" x=\"{S(slot.Card.CentreX)}\" y=\"{S(slot.Card.Bottom - 9)}\">{System.Net.WebUtility.HtmlEncode(card.Art?.Label ?? "No art yet")}</text>")
+                    else
+                    {
+                        <rect class="face" x="@S(slot.Card.X + 4)" y="@S(slot.Card.Y + 4)" width="@S(slot.Card.Width - 8)" height="@S(slot.Card.Height - 8)" rx="2" />
+                        var lines = Text.Wrap(card.Nickname ?? card.Name, 18, 4);
+                        @for (var i = 0; i < lines.Count; i++)
+                        {
+                            @((MarkupString)$"<text class=\"name\" x=\"{S(slot.Card.CentreX)}\" y=\"{S(slot.Card.CentreY + (i - (lines.Count - 1) / 2.0) * 6)}\">{System.Net.WebUtility.HtmlEncode(lines[i])}</text>")
+                        }
+                        @((MarkupString)$"<text class=\"note\" x=\"{S(slot.Card.CentreX)}\" y=\"{S(slot.Card.Bottom - 9)}\">{System.Net.WebUtility.HtmlEncode(card.Art?.Label ?? "No art yet")}</text>")
+                    }
                     <g class="remove" role="button" tabindex="0" aria-label="Remove @card.Name"
                        @onclick="() => OnRemove.InvokeAsync(card.Id)" @onkeydown="e => OnKey(e, card.Id)">
                         <circle cx="@S(slot.Card.Right - 8)" cy="@S(slot.Card.Y + 8)" r="4" />
@@ -57,6 +66,12 @@
     [Parameter] public int Total { get; set; } = 1;
     [Parameter] public double Zoom { get; set; } = 1;
     [Parameter] public EventCallback<Guid> OnRemove { get; set; }
+
+    protected override void OnInitialized() => Pictures.Changed += OnPicturesChanged;
+
+    public void Dispose() => Pictures.Changed -= OnPicturesChanged;
+
+    private void OnPicturesChanged() => InvokeAsync(StateHasChanged);
 
     private Task OnKey(KeyboardEventArgs e, Guid id) =>
         e.Key is "Enter" or " " or "Delete" ? OnRemove.InvokeAsync(id) : Task.CompletedTask;

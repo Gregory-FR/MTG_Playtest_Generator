@@ -1,7 +1,5 @@
-using Playtest.Core.Projects;
-using Playtest.Core.Settings;
 using Playtest.Preview;
-using Playtest.Services.Storage;
+using Playtest.Services.Registration;
 using Playtest.UI;
 
 // Shows the app's screens in a browser on this computer, for development only.
@@ -13,9 +11,8 @@ builder.WebHost.ConfigureKestrel(k => k.ListenLocalhost(5199));
 
 var data = builder.Configuration["data"] ?? Path.Combine(builder.Environment.ContentRootPath, "../../data");
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-builder.Services.AddSingleton<IProjectStore>(new JsonProjectStore(data));
-builder.Services.AddSingleton<ISettingsStore>(new JsonSettingsStore(data));
-builder.Services.AddScoped<Workspace>();
+builder.Services.AddPlaytest(data);
+builder.Services.AddPlaytestUi();
 
 var app = builder.Build();
 app.Use((context, next) =>
