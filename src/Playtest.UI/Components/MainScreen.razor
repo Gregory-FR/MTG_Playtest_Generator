@@ -50,9 +50,12 @@
 
     <main>
         <aside>
-            <div class="back" aria-hidden="true"><CardPicture Art="Workspace.Project.Back" Name="Card back" Card="Workspace.Project.Cutter.Card" /></div>
+            <button type="button" class="back" title="Change the card back" aria-label="Change the card back" @onclick="() => Show(Window.CardBack)">
+                <CardPicture Art="Workspace.Project.Back" Name="Card back" Card="Workspace.Project.Cutter.Card" />
+            </button>
             <strong>Card back</strong>
             <span class="hint">@Workspace.Project.Back.Label, same on every card</span>
+            <button type="button" class="change-back" @onclick="() => Show(Window.CardBack)">Change</button>
             <button type="button" @onclick="() => Show(Window.PrintSetup)">Print setup</button>
             <span class="hint">@Workspace.Project.Paper.Name, @(Workspace.Project.Cutter.BleedMm) mm bleed</span>
         </aside>
@@ -88,6 +91,9 @@
         case Window.PrintSetup:
             <PrintSetupDialog Paper="Workspace.Project.Paper" Cutter="Workspace.Project.Cutter" OnConfirm="SetPrintSetup" OnClose="Close" />
             break;
+        case Window.CardBack:
+            <CardBackWindow Workspace="Workspace" OnClose="Close" />
+            break;
         case Window.CreateCard:
             <CreateCardWindow Workspace="Workspace" OnClose="Close" />
             break;
@@ -116,7 +122,7 @@
 @code {
     private const int MinZoom = 40, MaxZoom = 300, ZoomStep = 20;
 
-    private enum Window { None, AddCards, Open, SaveAs, Rename, PrintSetup, UnsavedChanges, CreateCard, Drives, MpcExport, PrintPdf }
+    private enum Window { None, AddCards, Open, SaveAs, Rename, PrintSetup, CardBack, UnsavedChanges, CreateCard, Drives, MpcExport, PrintPdf }
 
     private Window _window;
     private bool _menuOpen;

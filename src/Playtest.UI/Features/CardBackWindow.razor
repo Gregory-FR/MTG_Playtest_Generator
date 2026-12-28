@@ -1,0 +1,144 @@
+@* Chooses the one back shared by every card in the project. *@
+@using Microsoft.AspNetCore.Components.Forms
+@using Playtest.Core.Images
+@inject IImageLibrary Library
+@implements IDisposable
+
+<Dialog Title="Card back" Wide OnClose="OnClose">
+    <div class="stack">
+        <p class="hint">Every card in this project gets this back, and new projects will start with it too.</p>
+        <div class="backs" role="group" aria-label="Card backs">
+            @foreach (var back in Choices)
+            {
+                <button type="button" class="back-choice" aria-pressed="@(back == Current ? "true" : "false")" @key="back" @onclick="() => Choose(back)">
+                    <span class="back-picture" aria-hidden="true"><CardPicture Art="back" Name="@back.Label" Card="Card" /></span>
+                    <span class="back-label">@back.Label</span>
+                </button>
+            }
+        </div>
+        <label>Use a picture of your own
+            <InputFile OnChange="Upload" accept=".png,.jpg,.jpeg,.webp" />
+        </label>
+        <div role="status">
+            @if (_isChecking)
+            {
+                <p>Checking the picture…</p>
+            }
+            else if (_problem is not null)
+            {
+                <p class="warning">@_problem</p>
+            }
+            @foreach (var warning in _warnings)
+            {
+                <p class="warning">@warning</p>
+            }
+        </div>
+        <p class="hint">@Core.Export.MpcOrder.BackNote</p>
+        <div class="actions">
+            <button type="button" class="primary" @onclick="OnClose">Done</button>
+        </div>
+    </div>
+</Dialog>
+
+@code {
+    private const int MaxLabelLength = 60;
+
+    private readonly CancellationTokenSource _closed = new();
+    private bool _isChecking;
+    private string? _problem;
+    private IReadOnlyList<string> _warnings = [];
+
+    [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private ArtRef Current => Workspace.Project.Back;
+
+    private CardFormat Card => Workspace.Project.Cutter.Card;
+
+    // A project can use a back that isn't in the list, such as one uploaded long ago.
+    private IEnumerable<ArtRef> Choices =>
+        CardBacks.BuiltIn.Concat(Workspace.Settings.UploadedBacks.Where(b => Library.Contains(b.LibraryKey ?? ""))).Append(Current).Distinct();
+
+    protected override void OnInitialized() => _warnings = WarningsFor(Current);
+
+    private async Task Choose(ArtRef back)
+    {
+        _problem = null;
+        await Workspace.SetBackAsync(back);
+        _warnings = WarningsFor(back);
+    }
+
+    private async Task Upload(InputFileChangeEventArgs e)
+    {
+        if (_isChecking) return;
+        (_isChecking, _problem) = (true, null);
+        try
+        {
+            if (e.File.Size > ImageLimits.Default.MaxFileBytes)
+                throw new ImageRejectedException(ImageRejection.FileTooLarge);
+            await using var stream = e.File.OpenReadStream(ImageLimits.Default.MaxFileBytes, _closed.Token);
+            var key = await Library.AddAsync(stream, _closed.Token);
+            if (_closed.IsCancellationRequested) return;
+
+            // The same picture again keeps the entry it already has.
+            await Choose(Workspace.Settings.UploadedBacks.Find(b => b.LibraryKey == key)
+                ?? new ArtRef(ArtKind.Upload, key, LabelFor(e.File.Name), key));
+        }
+        catch (ImageRejectedException rejected)
+        {
+            _problem = rejected.Message;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JSException)
+        {
+            _problem = "The picture couldn't be read or saved. Check that the disk isn't full, then try again.";
+        }
+        catch (OperationCanceledException) when (_closed.IsCancellationRequested) { } // the window was closed
+        catch (OperationCanceledException)
+        {
+            _problem = "The picture took too long to read. Try again.";
+        }
+        finally
+        {
+            _isChecking = false;
+        }
+    }
+
+    private static string LabelFor(string fileName)
+    {
+        var name = Path.GetFileNameWithoutExtension(fileName).Trim();
+        return name.Length == 0 ? "My back" : name.Length <= MaxLabelLength ? name : name[..MaxLabelLength];
+    }
+
+    private string[] WarningsFor(ArtRef back)
+    {
+        if (back.Kind == ArtKind.BuiltIn)
+            return [];
+        if (back.LibraryKey is not { } key || !Library.Contains(key))
+            return ["This picture can't be found on this computer. Choose another back or add the picture again."];
+        try
+        {
+            using var stream = Library.OpenRead(key);
+            var start = new byte[64];
+            var length = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
+            if (ImageHeader.TryRead(start.AsSpan(0, length)) is not { } image)
+                return [];
+            var fit = PrintFit.Of(image.Width, image.Height, Card);
+            var warnings = new List<string>();
+            if (fit.IsLowQuality)
+                warnings.Add($"This picture is only about {fit.Dpi:0} dots per inch at card size. Below {PrintFit.GoodDpi:0} it may look blurry when printed.");
+            if (fit.IsStretched)
+                warnings.Add($"This picture isn't the same shape as a card, so it will be stretched to fit. A card is {Card.WidthMm} × {Card.HeightMm} mm.");
+            return [.. warnings];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return ["This picture can't be opened. Choose another back or add the picture again."];
+        }
+    }
+
+    public void Dispose()
+    {
+        _closed.Cancel();
+        _closed.Dispose();
+    }
+}

@@ -30,6 +30,29 @@ public sealed class JsonSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Settings_from_before_backs_could_be_uploaded_still_load()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_folder.Path, "settings.json"), """
+            {
+              "version": 1,
+              "content": {
+                "sources": [{ "driveFolderId": "folder-1", "name": "First", "kind": "FinishedCards" }],
+                "defaultBack": { "kind": "BuiltIn", "key": "plain-back", "label": "Plain back" }
+              }
+            }
+            """, Cancel);
+        var store = new JsonSettingsStore(_folder.Path);
+
+        var loaded = await store.LoadAsync(Cancel);
+        Assert.Empty(loaded.UploadedBacks);
+        Assert.Equal("First", Assert.Single(loaded.Sources).Name);
+
+        var back = new ArtRef(ArtKind.Upload, "k", "Mine", new string('a', 64));
+        await store.SaveAsync(loaded with { UploadedBacks = [back] }, Cancel);
+        Assert.Equal([back], (await store.LoadAsync(Cancel)).UploadedBacks);
+    }
+
+    [Fact]
     public async Task First_run_uses_defaults() =>
         Assert.Equal(new AppSettings(), await new JsonSettingsStore(_folder.Path).LoadAsync(Cancel));
 

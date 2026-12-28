@@ -7,12 +7,13 @@ using Playtest.UI;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseStaticWebAssets();
-builder.WebHost.ConfigureKestrel(k => k.ListenLocalhost(5199));
+builder.WebHost.ConfigureKestrel(k => k.ListenLocalhost(builder.Configuration.GetValue("port", 5199)));
 
 var data = builder.Configuration["data"] ?? Path.Combine(builder.Environment.ContentRootPath, "../../data");
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddPlaytest(data);
 builder.Services.AddPlaytestUi();
+builder.Services.AddSingleton<Playtest.Core.Storage.IFolderPicker>(new PreviewFolderPicker(data));
 
 var app = builder.Build();
 app.Use((context, next) =>

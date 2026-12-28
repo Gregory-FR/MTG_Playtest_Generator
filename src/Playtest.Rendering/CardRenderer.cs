@@ -35,9 +35,7 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
         var key = art?.LibraryKey ?? art?.PreviewKey;
         if (key is not null && library.Contains(key))
             DrawArt(canvas, key, card, bleedMm);
-        else if (art == ArtRef.PlainBack)
-            DrawPlainBack(canvas, card);
-        else
+        else if (art is null || !BuiltInBacks.TryDraw(canvas, art, card))
             DrawPlaceholder(canvas, name, card);
     }
 
@@ -74,25 +72,6 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
         return image.ReadPixels(info, target.GetPixels(), info.RowBytes, Math.Min(2, image.Width - 1), image.Height / 2)
             ? target.GetPixel(0, 0).WithAlpha(255)
             : SKColors.Black;
-    }
-
-    private static void DrawPlainBack(SKCanvas canvas, CardFormat card)
-    {
-        canvas.Clear(new SKColor(0x0F, 0x11, 0x13));
-        var panel = new SKRect(4, 4, (float)card.WidthMm - 4, (float)card.HeightMm - 4);
-        using var fill = new SKPaint { Color = new SKColor(0x24, 0x31, 0x3F), IsAntialias = true };
-        canvas.DrawRoundRect(panel, 2, 2, fill);
-
-        canvas.Save();
-        using (var clip = new SKRoundRect(panel, 2, 2))
-            canvas.ClipRoundRect(clip, antialias: true);
-        using var stripe = new SKPaint { Color = new SKColor(0x2B, 0x3A, 0x4C), StrokeWidth = 2.5f, IsAntialias = true };
-        for (var x = -(float)card.HeightMm; x < card.WidthMm; x += 7)
-            canvas.DrawLine(x, (float)card.HeightMm, x + (float)card.HeightMm, 0, stripe);
-        canvas.Restore();
-
-        using var line = new SKPaint { Color = new SKColor(0xA3, 0xAB, 0xB5), Style = SKPaintStyle.Stroke, StrokeWidth = .4f, IsAntialias = true };
-        canvas.DrawRoundRect(panel, 2, 2, line);
     }
 
     private static void DrawPlaceholder(SKCanvas canvas, string name, CardFormat card)

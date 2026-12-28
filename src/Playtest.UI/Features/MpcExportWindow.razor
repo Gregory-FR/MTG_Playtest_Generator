@@ -1,8 +1,170 @@
-<Dialog Title="Export for MakePlayingCards" OnClose="OnClose">
-    <p class="hint">Not built yet.</p>
+@* Makes the folder of pictures to upload to MakePlayingCards. Ordering is done by hand on their site. *@
+@using Playtest.Core.Export
+@using Playtest.Core.Storage
+@inject IMpcExporter Exporter
+@inject IFolderPicker Folders
+@implements IDisposable
+
+<Dialog Title="Export for MakePlayingCards" Wide OnClose="Close">
+    <div class="stack">
+        @if (_finished is { } finished)
+        {
+            <p role="status">Done. @Text.Cards(finished.Sum(f => f.CardCount)) ready to upload.</p>
+            @foreach (var folder in finished)
+            {
+                <div>
+                    <strong>@Path.GetFileName(folder.Path)</strong>
+                    <span class="hint">@Text.Cards(folder.CardCount)</span>
+                    <code class="path">@folder.Path</code>
+                </div>
+            }
+            @if (finished.Count > 1)
+            {
+                <p>Each folder is a separate order. Follow these steps once for each, using that folder's number of cards.</p>
+            }
+            <ol class="steps">
+                @foreach (var step in MpcOrder.Steps(finished[0].CardCount))
+                {
+                    <li>@step</li>
+                }
+            </ol>
+            <p class="hint">@MpcOrder.WordingNote These steps are also in Checklist.txt.</p>
+            <div class="actions"><button type="button" class="primary" @onclick="OnClose">Close</button></div>
+        }
+        else if (_cancel is { } running)
+        {
+            <p role="status">@(_isChoosing ? "Choose where to put the new folder." : running.IsCancellationRequested ? "Stopping…" : "Making the card pictures. This can take a few minutes.")</p>
+            @if (!_isChoosing)
+            {
+                <progress max="@_progress.Total" value="@_progress.Done" aria-label="Card pictures made"></progress>
+                <p class="hint">@_progress.Done of @_progress.Total</p>
+                <div class="actions"><button type="button" @onclick="running.Cancel">Cancel export</button></div>
+            }
+        }
+        else if (Count == 0)
+        {
+            <p>There are no cards in this project yet. Add some cards first.</p>
+            <div class="actions"><button type="button" @onclick="OnClose">Close</button></div>
+        }
+        else
+        {
+            <form @onsubmit="Export">
+                @if (_problems.Count > 0)
+                {
+                    <section class="problems" aria-label="Cards to fix first">
+                        <strong class="warning">Some of this won't print well</strong>
+                        <ul>
+                            @foreach (var problem in _problems)
+                            {
+                                <li>@problem.Count × @problem.Name: @problem.Describe()</li>
+                            }
+                        </ul>
+                        <label class="tick"><input type="checkbox" @bind="_exportAnyway" /> Export anyway</label>
+                    </section>
+                }
+                <p>
+                    This makes a new folder with <strong>@(Count == 1 ? "1 front" : $"{Count} fronts")</strong>, one shared back
+                    (@Workspace.Project.Back.Label) and a checklist. You then upload them on the MakePlayingCards website yourself.
+                </p>
+                @if (Orders > 1)
+                {
+                    <div>
+                        <p class="warning">MakePlayingCards takes up to @MpcOrder.MaxCards cards in one order, so this needs @Orders separate orders.</p>
+                        <label class="tick"><input type="checkbox" @bind="_split" /> Split it into @Orders numbered parts</label>
+                    </div>
+                }
+                <label>Picture quality
+                    <select @bind="_dpi">
+                        @foreach (var dpi in MpcOrder.DpiChoices.Reverse())
+                        {
+                            <option value="@dpi">@Describe(dpi)</option>
+                        }
+                    </select>
+                </label>
+                @if (_message is not null)
+                {
+                    <p class="warning" role="status">@_message</p>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="OnClose">Cancel</button>
+                    <button type="submit" class="primary">Choose folder and export</button>
+                </div>
+            </form>
+        }
+    </div>
 </Dialog>
 
 @code {
+    private IReadOnlyList<MpcProblem> _problems = [];
+    private bool _exportAnyway, _split, _isChoosing;
+    private int _dpi = MpcOrder.DefaultDpi;
+    private string? _message;
+    private MpcProgress _progress;
+    private CancellationTokenSource? _cancel; // set while busy
+    private IReadOnlyList<MpcFolder>? _finished;
+
     [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
     [Parameter] public EventCallback OnClose { get; set; }
+
+    private int Count => Workspace.Project.Cards.Count;
+
+    private int Orders => MpcOrder.OrdersNeeded(Count);
+
+    protected override void OnInitialized() => _problems = Exporter.Check(Workspace.Project);
+
+    private static string Describe(int dpi) => dpi switch
+    {
+        800 => "800 DPI, sharpest (largest files)",
+        300 => "300 DPI, the least MakePlayingCards asks for (smallest files)",
+        _ => $"{dpi} DPI",
+    };
+
+    private async Task Export()
+    {
+        if (_cancel is not null) return;
+        _message = _problems.Count > 0 && !_exportAnyway ? "Fix the art listed above, or tick \"Export anyway\"."
+            : Orders > 1 && !_split ? $"Tick the box to split this into {Orders} parts first."
+            : null;
+        if (_message is not null) return;
+
+        using var cancel = _cancel = new CancellationTokenSource();
+        try
+        {
+            _isChoosing = true;
+            var folder = await Folders.PickAsync("Choose where to put the MakePlayingCards folder", cancel.Token);
+            _isChoosing = false;
+            if (folder is null) return;
+
+            _progress = new MpcProgress(0, Count);
+            StateHasChanged();
+            var progress = new Progress<MpcProgress>(p =>
+            {
+                _progress = p;
+                StateHasChanged();
+            });
+            _finished = await Exporter.ExportAsync(
+                new MpcExportRequest(Workspace.Project, folder, _dpi, _split), progress, cancel.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            _message = "Export cancelled. No files were left behind.";
+        }
+        catch (MpcExportException e)
+        {
+            _message = e.Message;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _message = "That folder can't be used. Choose another one.";
+        }
+        finally
+        {
+            (_cancel, _isChoosing) = (null, false);
+        }
+    }
+
+    // A stray click outside the window must not throw away several minutes of work.
+    private Task Close() => _cancel is null ? OnClose.InvokeAsync() : Task.CompletedTask;
+
+    public void Dispose() => _cancel?.Cancel();
 }

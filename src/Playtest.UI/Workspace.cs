@@ -159,6 +159,20 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
         Notify();
     }
 
+    /// <summary>Changes the card back here, and for new projects from now on.</summary>
+    public async Task SetBackAsync(ArtRef back)
+    {
+        const int maxRemembered = 12;
+        await EditAsync(p => p.Back == back ? p : p with { Back = back });
+        var uploaded = Settings.UploadedBacks;
+        if (back.Kind == ArtKind.Upload && uploaded.All(b => b.LibraryKey != back.LibraryKey))
+            uploaded = [back, .. uploaded.Take(maxRemembered - 1)];
+        Settings = Settings with { DefaultBack = back, UploadedBacks = uploaded };
+        if (!_settingsAreDamaged) // never overwrite a file that might still be rescued
+            await TryAsync(() => settingsStore.SaveAsync(Settings), "Your settings couldn't be saved.");
+        Notify();
+    }
+
     public void DismissProblem()
     {
         Problem = null;

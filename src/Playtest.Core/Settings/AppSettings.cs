@@ -15,6 +15,9 @@ public sealed record AppSettings
     /// <summary>In the order their art is listed. A source stays until it is removed.</summary>
     public ImmutableList<ArtSource> Sources { get; init; } = [];
 
+    /// <summary>Card backs the person has uploaded, newest first, so they can be used again.</summary>
+    public ImmutableList<ArtRef> UploadedBacks { get; init; } = [];
+
     // What a new project starts with.
     public ArtRef DefaultBack { get; init; } = ArtRef.PlainBack;
     public PaperSize DefaultPaper { get; init; } = PaperSize.Letter;

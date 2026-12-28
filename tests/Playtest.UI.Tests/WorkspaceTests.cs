@@ -96,7 +96,9 @@ public class WorkspaceTests
 
         await workspace.SetPrintSetupAsync(PaperSize.A4, CutterProfile.Default);
 
-        Assert.Equal(PaperSize.A4, workspace.Project.Paper);
+        await workspace.SetBackAsync(CardBacks.Star);
+
+        Assert.Equal((PaperSize.A4, CardBacks.Star), (workspace.Project.Paper, workspace.Project.Back));
         Assert.Equal(0, _settings.Saves);
     }
 
@@ -121,6 +123,28 @@ public class WorkspaceTests
 
         Assert.Equal((PaperSize.A4, 2), (workspace.Project.Paper, workspace.Project.Cutter.BleedMm));
         Assert.False(workspace.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task A_new_back_can_be_undone_carries_over_to_new_projects_and_is_remembered()
+    {
+        var workspace = await Start();
+        var mine = new ArtRef(ArtKind.Upload, "a", "Mine", "a");
+        await workspace.SetBackAsync(mine);
+        await workspace.SetBackAsync(CardBacks.Star);
+        await workspace.SetBackAsync(mine);
+
+        await workspace.UndoAsync();
+        Assert.Equal(CardBacks.Star, workspace.Project.Back);
+
+        await workspace.NewAsync();
+        Assert.Equal(mine, workspace.Project.Back);
+        Assert.Equal([mine], _settings.Settings.UploadedBacks);
+
+        for (var i = 0; i < 20; i++)
+            await workspace.SetBackAsync(new ArtRef(ArtKind.Upload, $"{i}", "x", $"{i}"));
+        Assert.Equal(12, _settings.Settings.UploadedBacks.Count);
+        Assert.Equal("19", _settings.Settings.UploadedBacks[0].Key);
     }
 
     [Fact]
