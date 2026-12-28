@@ -249,14 +249,50 @@ public sealed class ArtChooserTests : BunitContext
     [Fact]
     public async Task A_single_copy_changes_without_a_question_and_bare_art_is_handed_on_for_a_frame()
     {
-        (Guid CardId, ArtOption Option)? handed = null;
-        var screen = Start(1, p => p.Add(m => m.OnNeedsFrame, choice => handed = choice));
+        AddCreator();
+        var screen = Start(1);
         await Open(screen);
         screen.Find(".art-count").Click();
         screen.FindAll(".art-tile")[2].Click();
 
         Assert.Equal("bare", Keys[0]);
-        Assert.Equal((Workspace.Project.Cards[0].Id, "bare"), (handed!.Value.CardId, handed.Value.Option.Art.Key));
+        var start = screen.WaitForElement(".cc-picture") is not null ? screen.FindComponent<CreateCardWindow>().Instance.Start! : null!;
+        Assert.Equal((Workspace.Project.Cards[0].Id, false, "bare", CardName(0)), (start.ReplaceCardId, start.ReplaceAllCopies, start.Art!.Key, start.CardName));
+        screen.Find(".dialog [aria-label=Close]").Click(); // the plain art stays
+        Assert.Equal("bare", Keys[0]);
+    }
+
+    [Fact]
+    public async Task Framing_from_the_popup_with_all_copies_ticked_frames_them_all_with_full_size_art()
+    {
+        AddCreator();
+        var screen = Start(3);
+        await Open(screen);
+        await screen.InvokeAsync(() => screen.FindComponent<ArtChooser>().Instance.Step(-1)); // wraps to the last one, from the web
+        while (Keys[0] != "bare") await screen.InvokeAsync(() => screen.FindComponent<ArtChooser>().Instance.Step(-1));
+        screen.Find(".art-popup input[type=checkbox]").Change(true);
+        Button(screen, "Add a frame").Click();
+        screen.WaitForElement(".cc-picture");
+
+        await screen.InvokeAsync(() => Button(screen, "Pull full-size art").Click());
+        screen.WaitForAssertion(() => Assert.DoesNotContain("Only a small preview", screen.Markup));
+        Assert.Equal(["bare"], _drive.Pulls);
+        await screen.InvokeAsync(() => screen.Find(".cc-foot form").Submit());
+
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll(".cc")));
+        Assert.All(Workspace.Project.Cards.Take(3), c => Assert.Equal(ArtKind.Custom, c.Art!.Kind));
+        Assert.Single(Workspace.Project.Cards.Take(3).Select(c => c.Art!.LibraryKey).Distinct());
+        Assert.NotEqual(ArtKind.Custom, Workspace.Project.Cards[3].Art?.Kind);
+    }
+
+    private string CardName(int index) => Workspace.Project.Cards[index].Name;
+
+    private void AddCreator()
+    {
+        JSInterop.SetupModule("./_content/Playtest.UI/creator.js").Mode = JSRuntimeMode.Loose;
+        Services.AddSingleton<Playtest.Core.Creator.ICustomCardRenderer>(new Creator.FakeCreatorRenderer());
+        Services.AddSingleton<Playtest.Core.Creator.ICustomCardStore>(new Creator.FakeCards());
+        Services.AddSingleton<IImageLibrary>(new Creator.FakeImages());
     }
 
     [Fact]

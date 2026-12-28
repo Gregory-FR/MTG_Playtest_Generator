@@ -29,10 +29,12 @@ public static class CustomCardsInProject
         };
     }
 
-    /// <summary>Puts a finished card in an existing card's place. A card that has since been removed changes nothing.</summary>
-    public static Project ReplaceWithFinished(this Project project, Guid entryId, FinishedFace face)
+    /// <summary>Puts a finished card in an existing card's place, and in its copies' places if asked. A card that has since been removed changes nothing.</summary>
+    public static Project ReplaceWithFinished(this Project project, Guid entryId, FinishedFace face, bool allCopies = false)
     {
-        var index = project.Cards.FindIndex(c => c.Id == entryId);
-        return index < 0 ? project : project with { Cards = project.Cards.SetItem(index, face.ApplyTo(project.Cards[index])) };
+        var replaced = allCopies ? project.CopiesOf(entryId).Select(c => c.Id).ToHashSet() : [entryId];
+        return project.Cards.Exists(c => c.Id == entryId)
+            ? project with { Cards = [.. project.Cards.Select(c => replaced.Contains(c.Id) ? face.ApplyTo(c) : c)] }
+            : project;
     }
 }

@@ -16,4 +16,7 @@ public sealed record CreateCardStart
 
     /// <summary>A card in the project that the finished card takes the place of.</summary>
     public Guid? ReplaceCardId { get; init; }
+
+    /// <summary>Every copy of that card is replaced too.</summary>
+    public bool ReplaceAllCopies { get; init; }
 }

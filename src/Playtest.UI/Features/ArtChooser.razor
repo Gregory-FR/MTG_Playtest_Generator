@@ -41,7 +41,7 @@
     [Parameter] public bool IsBlocked { get; set; }
 
     /// <summary>Art without a frame was chosen. It is already on the card as plain art.</summary>
-    [Parameter] public EventCallback<(Guid CardId, ArtOption Option)> OnNeedsFrame { get; set; }
+    [Parameter] public EventCallback<(Guid CardId, ArtOption Option, bool AllCopies)> OnNeedsFrame { get; set; }
 
     public bool IsGalleryOpen => _isGalleryOpen && _search is not null;
 
@@ -133,13 +133,13 @@
         await UseAsync(choice.Option.Art, choice.AllCopies, mergeKey: null);
         await CloseGalleryAsync();
         if (choice.Option.NeedsFrame)
-            await OnNeedsFrame.InvokeAsync((_cardId, choice.Option));
+            await OnNeedsFrame.InvokeAsync((_cardId, choice.Option, choice.AllCopies));
     }
 
     private Task FrameAsync(ArtOption option)
     {
         Forget();
-        return OnNeedsFrame.InvokeAsync((_cardId, option));
+        return OnNeedsFrame.InvokeAsync((_cardId, option, _allCopies));
     }
 
     private Task UseAsync(ArtRef art, bool allCopies, string? mergeKey)

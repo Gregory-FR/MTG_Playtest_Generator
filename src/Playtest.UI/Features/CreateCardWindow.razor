@@ -5,6 +5,8 @@
 @inject ICustomCardStore Store
 @inject IImageLibrary Library
 @inject IServiceProvider Services
+@inject IEnumerable<IArtFinder> Finders
+@inject ArtPreviews Previews
 @implements IDisposable
 
 <Dialog Title="@(Start?.ReplaceCardId is null ? "Create a card" : "Make this card")" OnClose="AskToClose">
@@ -101,6 +103,10 @@
                             <button type="button" @onclick="() => Edit(Face with { Crop = ArtCrop.Default })">Centre</button>
                         }
                     </div>
+                    @if (NeedsFullArt && SmallArtFinder is not null)
+                    {
+                        <button type="button" class="primary" disabled="@_isPulling" @onclick="PullArt">Pull full-size art</button>
+                    }
                     @if (_artMessage is not null)
                     {
                         <p class="@(_artFailed ? "warning" : "hint")" role="status">@_artMessage</p>
@@ -199,6 +205,7 @@
 
     // Art that so far has only a small copy, which is fine on screen but not in print.
     private string? _smallArtKey;
+    private bool _isPulling, _isFullArtHere;
 
     private bool _isLibraryOpen, _isBusy;
     private string _realName = "";
@@ -219,7 +226,7 @@
     private IReadOnlyList<string> Warnings =>
     [
         .. Face.ArtKey is not null && Face.ArtKey == _smallArtKey
-            ? new[] { "Only a small preview of this art is on this PC so far, so it will print blurry until the full-size art is pulled." } : [],
+            ? new[] { "Only a small preview of this art is on this PC so far, so it will print blurry. Choose \"Pull full-size art\" first." } : [],
         .. _drawn!.Warnings.Select(w => w.Message),
     ];
 
@@ -248,6 +255,8 @@
         }
         _saved = _card;
         Redraw();
+        if (Start?.Art is { LibraryKey: null, PreviewKey: null } unseen)
+            _ = ShowPreviewOf(unseen);
         if (_realName.Length > 0 && _database is not null)
         {
             await FillIn();
@@ -463,6 +472,56 @@
         }
     }
 
+    /// <summary>True while this face shows the chosen art, but only a preview of it, or nothing if even that didn't arrive.</summary>
+    private bool NeedsFullArt => Start?.Art is { LibraryKey: null } && !_isFullArtHere && Face.ArtKey == _smallArtKey;
+
+    private IArtFinder? SmallArtFinder => Start?.Art is { } art ? Finders.FirstOrDefault(f => f.Handles(art)) : null;
+
+    /// <summary>For art chosen before its preview had arrived.</summary>
+    private async Task ShowPreviewOf(ArtRef art)
+    {
+        try
+        {
+            if ((await Previews.GetAsync(art, _closing.Token)).Art.PreviewKey is not { } small || _isFullArtHere || _card.Front.ArtKey is not null)
+                return;
+            var wasUnsaved = HasUnsavedEdits;
+            _smallArtKey = small;
+            _card = _card with { Front = _card.Front with { ArtKey = small } };
+            if (!wasUnsaved) _saved = _card;
+            Redraw();
+            StateHasChanged();
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task PullArt()
+    {
+        if (_isPulling || SmallArtFinder is not { } finder ) return;
+        _isPulling = true;
+        (_artMessage, _artFailed) = ("Pulling the full-size art…", false);
+        try
+        {
+            var full = (await finder.PullFullSizeAsync(Start!.Art!, _closing.Token)).LibraryKey!;
+            var wasUnsaved = HasUnsavedEdits;
+            // Other edits may have been made meanwhile, so only the picture is swapped, wherever it is still used.
+            _card = _card with { Front = Swap(_card.Front), Back = _card.Back is { ArtKey: not null } back ? Swap(back) : _card.Back };
+            if (!wasUnsaved) _saved = _card;
+            (_isFullArtHere, _artMessage) = (true, null);
+            Redraw();
+
+            CustomFace Swap(CustomFace face) => face.ArtKey == _smallArtKey ? face with { ArtKey = full } : face;
+        }
+        catch (OperationCanceledException) when (_closing.IsCancellationRequested) { }
+        catch (Exception problem)
+        {
+            (_artMessage, _artFailed) = (ArtProblem.Describe(problem), true);
+        }
+        finally
+        {
+            _isPulling = false;
+        }
+    }
+
     private void ZoomArt(ChangeEventArgs e)
     {
         if (double.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var percent))
@@ -559,7 +618,7 @@
             {
                 if (Start?.ReplaceCardId is not { } old || p.Cards.All(c => c.Id != old))
                     return p.AddFinished(second is null ? [front] : [front, second], _copies);
-                var replaced = p.ReplaceWithFinished(old, front);
+                var replaced = p.ReplaceWithFinished(old, front, Start.ReplaceAllCopies);
                 return second is null ? replaced : replaced.AddFinished([second], 1);
             });
 

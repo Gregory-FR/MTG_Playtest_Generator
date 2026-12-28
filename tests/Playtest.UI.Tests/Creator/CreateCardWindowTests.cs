@@ -247,6 +247,18 @@ public sealed class CreateCardWindowTests : BunitContext
     }
 
     [Fact]
+    public void Art_chosen_before_its_preview_arrived_is_fetched_by_the_window()
+    {
+        var finder = new FakeFinder(ArtKind.Drive);
+        Services.AddSingleton<IArtFinder>(finder);
+        var window = Open(new CreateCardStart { CardName = "Forest", Art = new ArtRef(ArtKind.Drive, "d", "Art") });
+
+        window.WaitForAssertion(() => Assert.Contains("Only a small preview", Settled(window).Markup));
+        Assert.Equal(["d"], finder.Previews);
+        Assert.Empty(finder.Pulls); // full size only when asked for
+    }
+
+    [Fact]
     public void Without_a_card_database_the_real_card_box_is_explained()
     {
         Assert.Contains("isn't available in this version", Open().Markup);
