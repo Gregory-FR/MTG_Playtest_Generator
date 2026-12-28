@@ -1,0 +1,46 @@
+<Dialog Title="Add cards" OnClose="OnClose" ContentTakesFocus>
+    <form @onsubmit="Submit">
+        <div class="row">
+            <label class="grow">Card name
+                <input @ref="_input" @bind="_name" @bind:event="oninput" maxlength="200" />
+            </label>
+            <label>Copies
+                <input type="number" class="short" min="1" max="@Project.MaxCopiesPerAdd" @bind="_copies" @bind:event="oninput" />
+            </label>
+        </div>
+        <p class="hint" role="status">@(_message ?? "Names aren't checked against real cards yet. Pasting a whole decklist comes with the Sheets feature.")</p>
+        <div class="actions">
+            <button type="button" @onclick="OnClose">Done</button>
+            <button type="submit" class="primary">Add</button>
+        </div>
+    </form>
+</Dialog>
+
+@code {
+    private ElementReference _input;
+    private string _name = "";
+    private int _copies = 1;
+    private string? _message;
+
+    [Parameter] public EventCallback<(string Name, int Copies)> OnAdd { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await _input.FocusAsync();
+    }
+
+    private async Task Submit()
+    {
+        // Said here rather than by disabling the button, which would ignore a quick press of Enter.
+        if (string.IsNullOrWhiteSpace(_name) || _copies is < 1 or > Project.MaxCopiesPerAdd)
+        {
+            _message = $"Enter a card name, and between 1 and {Project.MaxCopiesPerAdd} copies.";
+            return;
+        }
+        await OnAdd.InvokeAsync((_name.Trim(), _copies));
+        _message = $"Added {_copies} × {_name.Trim()}.";
+        (_name, _copies) = ("", 1);
+        await _input.FocusAsync();
+    }
+}

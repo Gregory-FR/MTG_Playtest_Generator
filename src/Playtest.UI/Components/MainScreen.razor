@@ -1,0 +1,238 @@
+@inject Workspace Workspace
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="app">
+    <header class="top-bar">
+        <div class="title">
+            <strong>@Workspace.Project.Name</strong>
+            <span class="hint">@Text.Cards(Workspace.Project.Cards.Count), @Status</span>
+        </div>
+        <button type="button" @onclick="Save">Save</button>
+        <div class="menu">
+            <button type="button" aria-haspopup="true" aria-expanded="@(_menuOpen ? "true" : "false")" @onclick="() => _menuOpen = !_menuOpen">File</button>
+            @if (_menuOpen)
+            {
+                <div class="menu-shade" @onclick="() => _menuOpen = false"></div>
+                <div class="menu-items" role="menu">
+                    <button type="button" role="menuitem" @onclick="() => LeaveProject(Workspace.NewAsync)">New</button>
+                    <button type="button" role="menuitem" @onclick="() => Show(Window.Open)">Open…</button>
+                    <button type="button" role="menuitem" @onclick="() => Show(Window.SaveAs)">Save as…</button>
+                    <button type="button" role="menuitem" @onclick="() => Show(Window.Rename)">Rename…</button>
+                </div>
+            }
+        </div>
+        <button type="button" disabled="@(!Workspace.CanUndo)" @onclick="Workspace.UndoAsync">Undo</button>
+        <button type="button" disabled="@(!Workspace.CanRedo)" @onclick="Workspace.RedoAsync">Redo</button>
+        <span class="grow"></span>
+        <button type="button" class="primary" @onclick="() => Show(Window.AddCards)">Add cards</button>
+        <button type="button" disabled title="@NotBuilt">Create card</button>
+        <button type="button" disabled title="@NotBuilt">Drives</button>
+        <button type="button" disabled title="@NotBuilt">MPC export</button>
+        <button type="button" disabled title="@NotBuilt">Print PDF</button>
+    </header>
+
+    @if (Workspace.Problem is { } problem)
+    {
+        <div class="banner warning" role="alert">
+            <span class="grow">@problem</span>
+            <button type="button" @onclick="Workspace.DismissProblem">OK</button>
+        </div>
+    }
+    @if (Workspace.Recovered is { } recovered)
+    {
+        <div class="banner" role="alert">
+            <span class="grow">Unsaved changes to <strong>@recovered.Name</strong> were kept from last time.</span>
+            <button type="button" @onclick="Workspace.DiscardRecoveredAsync">Discard</button>
+            <button type="button" class="primary" @onclick="Workspace.RestoreRecoveredAsync">Restore</button>
+        </div>
+    }
+
+    <main>
+        <aside>
+            <div class="back" aria-hidden="true"><div></div></div>
+            <strong>Card back</strong>
+            <span class="hint">@Workspace.Project.Back.Label, same on every card</span>
+            <button type="button" @onclick="() => Show(Window.PrintSetup)">Print setup</button>
+            <span class="hint">@Workspace.Project.Paper.Name, @(Workspace.Project.Cutter.BleedMm) mm bleed</span>
+        </aside>
+        <div class="sheets">
+            @for (var i = 0; i < SheetTotal; i++)
+            {
+                var number = i + 1;
+                <SheetView @key="number" Layout="_layout" Number="number" Total="SheetTotal" Zoom="_zoom / 100.0" OnRemove="Remove"
+                           Cards="Workspace.Project.Cards.Skip(i * SheetLayout.CardsPerSheet).Take(SheetLayout.CardsPerSheet).ToArray()" />
+            }
+        </div>
+        <div class="zoom">
+            <button type="button" aria-label="Zoom out" disabled="@(_zoom <= MinZoom)" @onclick="() => _zoom -= ZoomStep">−</button>
+            <button type="button" title="Back to actual size" @onclick="() => _zoom = 100">@_zoom%</button>
+            <button type="button" aria-label="Zoom in" disabled="@(_zoom >= MaxZoom)" @onclick="() => _zoom += ZoomStep">+</button>
+        </div>
+    </main>
+
+    @switch (_window)
+    {
+        case Window.AddCards:
+            <AddCardsDialog OnAdd="c => Workspace.EditAsync(p => p.AddCards(c.Name, c.Copies))" OnClose="Close" />
+            break;
+        case Window.Open:
+            <OpenDialog Workspace="Workspace" OnOpen="id => LeaveProject(() => Workspace.OpenAsync(id))" OnClose="Close" />
+            break;
+        case Window.SaveAs:
+            <NameDialog Title="Save project" Confirm="Save" Name="@Workspace.Project.Name" OnConfirm="SaveAs" OnClose="Close" />
+            break;
+        case Window.Rename:
+            <NameDialog Title="Rename project" Confirm="Rename" Name="@Workspace.Project.Name" OnConfirm="Rename" OnClose="Close" />
+            break;
+        case Window.PrintSetup:
+            <PrintSetupDialog Paper="Workspace.Project.Paper" Cutter="Workspace.Project.Cutter" OnConfirm="SetPrintSetup" OnClose="Close" />
+            break;
+        case Window.UnsavedChanges:
+            <Dialog Title="Save your changes?" OnClose="Close">
+                <p>@Workspace.Project.Name has changes that haven't been saved.</p>
+                <div class="actions">
+                    <button type="button" @onclick="Close">Cancel</button>
+                    <button type="button" class="danger" @onclick="Leave">Don't save</button>
+                    <button type="button" class="primary" @onclick="SaveThenLeave">Save</button>
+                </div>
+            </Dialog>
+            break;
+    }
+</div>
+
+@code {
+    private const string NotBuilt = "Not built yet";
+    private const int MinZoom = 40, MaxZoom = 300, ZoomStep = 20;
+
+    private enum Window { None, AddCards, Open, SaveAs, Rename, PrintSetup, UnsavedChanges }
+
+    private Window _window;
+    private bool _menuOpen;
+    private int _zoom = 100;
+    private SheetLayout _layout = SheetLayout.Create(PaperSize.Letter, CutterProfile.Default);
+
+    // What to do once unsaved changes have been dealt with.
+    private Func<Task>? _leave;
+
+    private IJSObjectReference? _shortcuts;
+    private DotNetObjectReference<MainScreen>? _self;
+
+    private int SheetTotal => Math.Max(1, Workspace.Project.SheetCount);
+
+    private string Status => Workspace.HasUnsavedChanges ? "unsaved changes" : Workspace.HasBeenSaved ? "saved" : "not saved yet";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Workspace.Changed += OnWorkspaceChanged;
+        if (!Workspace.IsReady)
+            await Workspace.StartAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _self = DotNetObjectReference.Create(this);
+        _shortcuts = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/shortcuts.js");
+        await _shortcuts.InvokeVoidAsync("start", _self);
+    }
+
+    /// <summary>Called by shortcuts.js.</summary>
+    [JSInvokable]
+    public async Task OnShortcut(string action)
+    {
+        if (_window != Window.None) return;
+        await (action switch
+        {
+            "save" => Save(),
+            "undo" => Workspace.UndoAsync(),
+            "redo" => Workspace.RedoAsync(),
+            _ => Task.CompletedTask,
+        });
+        StateHasChanged();
+    }
+
+    private void OnWorkspaceChanged() => InvokeAsync(() =>
+    {
+        if (_layout.Paper != Workspace.Project.Paper || _layout.Profile != Workspace.Project.Cutter)
+            _layout = SheetLayout.Create(Workspace.Project.Paper, Workspace.Project.Cutter);
+        StateHasChanged();
+    });
+
+    private void Show(Window window) => (_window, _menuOpen) = (window, false);
+
+    private void Close() => (_window, _leave) = (Window.None, null);
+
+    /// <summary>The first save asks for a name. Later ones just save.</summary>
+    private async Task Save()
+    {
+        if (Workspace.HasBeenSaved)
+            await Workspace.SaveAsync();
+        else
+            Show(Window.SaveAs);
+    }
+
+    private async Task SaveAs(string name)
+    {
+        var leave = _leave;
+        Close();
+        if (await Workspace.SaveAsAsync(name) && leave is not null)
+            await leave();
+    }
+
+    private async Task Rename(string name)
+    {
+        Close();
+        await Workspace.EditAsync(p => p.Rename(name));
+    }
+
+    private async Task SetPrintSetup((PaperSize Paper, CutterProfile Cutter) setup)
+    {
+        Close();
+        await Workspace.SetPrintSetupAsync(setup.Paper, setup.Cutter);
+    }
+
+    private Task Remove(Guid id) => Workspace.EditAsync(p => p.RemoveCard(id));
+
+    private async Task LeaveProject(Func<Task> leave)
+    {
+        Close();
+        _menuOpen = false;
+        if (Workspace.HasUnsavedChanges)
+            (_window, _leave) = (Window.UnsavedChanges, leave);
+        else
+            await leave();
+    }
+
+    private async Task Leave()
+    {
+        var leave = _leave;
+        Close();
+        if (leave is not null) await leave();
+    }
+
+    private async Task SaveThenLeave()
+    {
+        if (!Workspace.HasBeenSaved)
+            _window = Window.SaveAs; // keeps _leave, so naming it carries on to the next project
+        else if (await Workspace.SaveAsync())
+            await Leave();
+        else
+            Close();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Workspace.Changed -= OnWorkspaceChanged;
+        try
+        {
+            if (_shortcuts is not null)
+            {
+                await _shortcuts.InvokeVoidAsync("stop");
+                await _shortcuts.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { } // the window has already gone
+        _self?.Dispose();
+    }
+}

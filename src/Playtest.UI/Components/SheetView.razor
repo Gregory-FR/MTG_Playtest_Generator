@@ -1,0 +1,74 @@
+@* One page drawn to scale. SVG units are millimetres, so it uses the same numbers as the print. *@
+<figure class="sheet">
+    <svg viewBox="0 0 @S(Layout.Paper.WidthMm) @S(Layout.Paper.HeightMm)" style="width: @S(Layout.Paper.WidthMm * Zoom)mm"
+         role="group" aria-label="Sheet @Number">
+        <rect class="paper" width="100%" height="100%" />
+        @foreach (var slot in Layout.Slots)
+        {
+            var card = Cards.ElementAtOrDefault(slot.Index);
+            if (card is not null)
+            {
+                <g class="card" @key="card.Id">
+                    <rect class="bleed" x="@S(slot.Bleed.X)" y="@S(slot.Bleed.Y)" width="@S(slot.Bleed.Width)" height="@S(slot.Bleed.Height)" />
+                    <rect class="face" x="@S(slot.Card.X + 4)" y="@S(slot.Card.Y + 4)" width="@S(slot.Card.Width - 8)" height="@S(slot.Card.Height - 8)" rx="2" />
+                    @{ var lines = Text.Wrap(card.Nickname ?? card.Name, 18, 4); }
+                    @for (var i = 0; i < lines.Count; i++)
+                    {
+                        @((MarkupString)$"<text class=\"name\" x=\"{S(slot.Card.CentreX)}\" y=\"{S(slot.Card.CentreY + (i - (lines.Count - 1) / 2.0) * 6)}\">{System.Net.WebUtility.HtmlEncode(lines[i])}</text>")
+                    }
+                    @((MarkupString)$"<text class=\"note\" x=\"{S(slot.Card.CentreX)}\" y=\"{S(slot.Card.Bottom - 9)}\">{System.Net.WebUtility.HtmlEncode(card.Art?.Label ?? "No art yet")}</text>")
+                    <g class="remove" role="button" tabindex="0" aria-label="Remove @card.Name"
+                       @onclick="() => OnRemove.InvokeAsync(card.Id)" @onkeydown="e => OnKey(e, card.Id)">
+                        <circle cx="@S(slot.Card.Right - 8)" cy="@S(slot.Card.Y + 8)" r="4" />
+                        <path d="M@(S(slot.Card.Right - 9.4)) @(S(slot.Card.Y + 6.6))l2.8 2.8m0 -2.8l-2.8 2.8" />
+                    </g>
+                </g>
+            }
+            else
+            {
+                <rect class="empty" x="@S(slot.Card.X)" y="@S(slot.Card.Y)" width="@S(slot.Card.Width)" height="@S(slot.Card.Height)" rx="@S(Layout.Profile.Card.CornerRadiusMm)" />
+            }
+            <path class="die" d="@Corners(slot.Card)" />
+        }
+        @if (Layout.Profile.PrintGuillotineMarks)
+        {
+            @foreach (var y in Layout.GuillotineCutsYMm)
+            {
+                <path class="cut" d="M0 @S(y)H@(S(Layout.SideMarginMm - 1))M@(S(Layout.Block.Right + 1)) @S(y)H@(S(Layout.Paper.WidthMm))" />
+            }
+        }
+        @if (Layout.Profile.PrintCentreMarks)
+        {
+            @foreach (var slot in Layout.Slots)
+            {
+                <path class="cut" d="M@(S(slot.Card.CentreX)) @S(slot.Bleed.Y)V@(S(slot.Card.Y))M@(S(slot.Card.CentreX)) @S(slot.Card.Bottom)V@(S(slot.Bleed.Bottom))" />
+            }
+        }
+    </svg>
+    <figcaption>Sheet @Number of @Total</figcaption>
+</figure>
+
+@code {
+    private const double CornerLengthMm = 5;
+
+    [Parameter, EditorRequired] public SheetLayout Layout { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<CardEntry> Cards { get; set; } = [];
+    [Parameter] public int Number { get; set; } = 1;
+    [Parameter] public int Total { get; set; } = 1;
+    [Parameter] public double Zoom { get; set; } = 1;
+    [Parameter] public EventCallback<Guid> OnRemove { get; set; }
+
+    private Task OnKey(KeyboardEventArgs e, Guid id) =>
+        e.Key is "Enter" or " " or "Delete" ? OnRemove.InvokeAsync(id) : Task.CompletedTask;
+
+    private static string S(double value) => Text.Svg(value);
+
+    private static string Corners(RectMm r)
+    {
+        var l = S(CornerLengthMm);
+        return $"M{S(r.X)} {S(r.Y + CornerLengthMm)}v-{l}h{l}" +
+               $"M{S(r.Right - CornerLengthMm)} {S(r.Y)}h{l}v{l}" +
+               $"M{S(r.Right)} {S(r.Bottom - CornerLengthMm)}v{l}h-{l}" +
+               $"M{S(r.X + CornerLengthMm)} {S(r.Bottom)}h-{l}v-{l}";
+    }
+}

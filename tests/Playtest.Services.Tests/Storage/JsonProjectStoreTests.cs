@@ -77,6 +77,23 @@ public sealed class JsonProjectStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Duplicating_keeps_the_original_and_any_unsaved_work()
+    {
+        var project = FullProject();
+        await _store.SaveAsync(project, Cancel);
+        await _store.SaveRecoveryAsync(project, Cancel);
+
+        await _store.SaveCopyAsync(project, "Second deck", Cancel);
+
+        var list = await _store.ListAsync(Cancel);
+        Assert.Equal(2, list.Count);
+        AssertSame(project, await _store.LoadAsync(project.Id, Cancel));
+        var copy = await _store.LoadAsync(list.Single(p => p.Name == "Second deck").Id, Cancel);
+        Assert.Equal(project.Cards, copy.Cards);
+        Assert.NotNull(await _store.LoadRecoveryAsync(Cancel));
+    }
+
+    [Fact]
     public async Task The_list_is_newest_first_and_shows_damaged_files()
     {
         var older = Project.Create("Older");

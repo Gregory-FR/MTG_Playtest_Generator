@@ -12,6 +12,9 @@ All app code is written for this project. Nothing is copied from other proxy too
 | `src/Playtest.Core` | Card sizes, sheet layout, projects, undo and other rules. Knows nothing about screens or files |
 | `src/Playtest.Services` | Files on disk and image safety checks |
 | `src/Playtest.ImageWorker` | A small separate program that opens untrusted images and redraws them |
+| `src/Playtest.UI` | The screens: Blazor components and CSS |
+| `src/Playtest.Desktop` | The Windows app, a thin window around those screens |
+| `tools/Playtest.Preview` | Shows the same screens in a local browser, for development |
 | `tests` | Unit tests, one project per source project |
 
 ## Build and test
@@ -20,6 +23,21 @@ Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```
 dotnet test
+```
+
+Run the Windows app:
+
+```
+dotnet run --project src/Playtest.Desktop
+```
+
+It saves to `%LOCALAPPDATA%\MTG Playtest Generator`. The app needs Microsoft's WebView2
+runtime, which is part of Windows 11. Its window loads only the app's own pages.
+
+Preview the screens in a browser on Windows, Mac or Linux at <http://localhost:5199>:
+
+```
+dotnet run --project tools/Playtest.Preview
 ```
 
 Packages come from nuget.org only, with exact versions in `Directory.Packages.props` and

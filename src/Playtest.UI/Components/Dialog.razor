@@ -1,0 +1,30 @@
+@* A window over the sheet. Escape or the backdrop closes it. *@
+<div class="backdrop" @onclick="OnClose"></div>
+<div class="dialog @(Wide ? "wide" : "")" role="dialog" aria-modal="true" aria-label="@Title" tabindex="-1"
+     @ref="_element" @onkeydown="OnKey">
+    <header>
+        <h2>@Title</h2>
+        <button type="button" class="icon" aria-label="Close" @onclick="OnClose">×</button>
+    </header>
+    @ChildContent
+</div>
+
+@code {
+    private ElementReference _element;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public bool Wide { get; set; }
+
+    /// <summary>Set when a field inside takes the focus itself.</summary>
+    [Parameter] public bool ContentTakesFocus { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !ContentTakesFocus)
+            await _element.FocusAsync();
+    }
+
+    private Task OnKey(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+}

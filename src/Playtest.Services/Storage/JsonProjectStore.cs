@@ -44,6 +44,12 @@ public sealed class JsonProjectStore(string folder) : IProjectStore
         File.Delete(_recovery);
     }, cancel);
 
+    public Task SaveCopyAsync(Project original, string name, CancellationToken cancel = default) => Locked(() =>
+    {
+        var copy = original.CopyAs(name);
+        return VersionedJson.WriteAsync(PathFor(copy.Id), copy, cancel);
+    }, cancel);
+
     public Task DeleteAsync(Guid id, CancellationToken cancel = default) => Locked(() =>
     {
         if (File.Exists(PathFor(id)))

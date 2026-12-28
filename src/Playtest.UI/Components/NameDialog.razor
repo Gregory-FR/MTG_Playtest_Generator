@@ -1,0 +1,40 @@
+<Dialog Title="@Title" OnClose="OnClose" ContentTakesFocus>
+    <form @onsubmit="Submit">
+        <label>Project name
+            <input @ref="_input" @bind="_name" @bind:event="oninput" maxlength="@Project.MaxNameLength" />
+        </label>
+        @if (_isMissing)
+        {
+            <p class="warning" role="status">Enter a name first.</p>
+        }
+        <div class="actions">
+            <button type="button" @onclick="OnClose">Cancel</button>
+            <button type="submit" class="primary">@Confirm</button>
+        </div>
+    </form>
+</Dialog>
+
+@code {
+    private ElementReference _input;
+    private string _name = "";
+    private bool _isMissing;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Confirm { get; set; } = "";
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public EventCallback<string> OnConfirm { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override void OnInitialized() => _name = Name;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await _input.FocusAsync();
+    }
+
+    private Task Submit()
+    {
+        _isMissing = string.IsNullOrWhiteSpace(_name);
+        return _isMissing ? Task.CompletedTask : OnConfirm.InvokeAsync(_name);
+    }
+}

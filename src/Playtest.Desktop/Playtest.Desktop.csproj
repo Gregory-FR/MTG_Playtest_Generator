@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Lets the project compile on Linux. It still only runs on Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>MtgPlaytestGenerator</AssemblyName>
+    <RootNamespace>Playtest.Desktop</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" />
+    <ProjectReference Include="../Playtest.UI/Playtest.UI.csproj" />
+    <ProjectReference Include="../Playtest.Services/Playtest.Services.csproj" />
+  </ItemGroup>
+</Project>

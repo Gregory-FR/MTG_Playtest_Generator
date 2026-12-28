@@ -1,0 +1,59 @@
+<Dialog Title="Open a project" OnClose="OnClose" Wide>
+    @if (_projects is null)
+    {
+        <p class="hint">Looking for projects…</p>
+    }
+    else if (_projects.Count == 0)
+    {
+        <p class="hint">No saved projects yet.</p>
+    }
+    else
+    {
+        <ul class="projects">
+            @foreach (var project in _projects)
+            {
+                <li @key="project.Id">
+                    @if (_confirmDelete == project.Id)
+                    {
+                        <span class="grow">Delete <strong>@project.Name</strong>? This can't be undone.</span>
+                        <button type="button" @onclick="() => _confirmDelete = null">Keep</button>
+                        <button type="button" class="danger" @onclick="() => Delete(project.Id)">Delete</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="open grow" disabled="@(project.Problem is not null)" @onclick="() => OnOpen.InvokeAsync(project.Id)">
+                            <strong>@project.Name</strong>
+                            <span class="hint">@(project.Problem ?? $"{Text.Cards(project.CardCount)}, saved {project.SavedAt.LocalDateTime:g}")</span>
+                        </button>
+                        <button type="button" disabled="@(project.Problem is not null)" @onclick="() => Duplicate(project)">Duplicate</button>
+                        <button type="button" @onclick="() => _confirmDelete = project.Id">Delete</button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</Dialog>
+
+@code {
+    private IReadOnlyList<ProjectSummary>? _projects;
+    private Guid? _confirmDelete;
+
+    [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
+    [Parameter] public EventCallback<Guid> OnOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override async Task OnInitializedAsync() => _projects = await Workspace.ListAsync();
+
+    private async Task Duplicate(ProjectSummary project)
+    {
+        await Workspace.DuplicateAsync(project);
+        _projects = await Workspace.ListAsync();
+    }
+
+    private async Task Delete(Guid id)
+    {
+        _confirmDelete = null;
+        await Workspace.DeleteAsync(id);
+        _projects = await Workspace.ListAsync();
+    }
+}

@@ -1,0 +1,78 @@
+using Playtest.Core.Projects;
+using Playtest.Core.Settings;
+
+namespace Playtest.UI.Tests;
+
+internal sealed class FakeProjects : IProjectStore
+{
+    public Dictionary<Guid, Project> Saved { get; } = [];
+    public Project? Recovery { get; set; }
+    public bool DiskIsFull { get; set; }
+    public bool RecoveryIsDamaged { get; set; }
+
+    public Task<IReadOnlyList<ProjectSummary>> ListAsync(CancellationToken cancel = default) =>
+        Task.FromResult<IReadOnlyList<ProjectSummary>>(
+            [.. Saved.Values.Select(p => new ProjectSummary(p.Id, p.Name, p.Cards.Count, DateTimeOffset.UnixEpoch))]);
+
+    public Task<Project> LoadAsync(Guid id, CancellationToken cancel = default) =>
+        Saved.TryGetValue(id, out var p) ? Task.FromResult(p) : throw new SavedFileException("Damaged.");
+
+    public Task SaveAsync(Project project, CancellationToken cancel = default)
+    {
+        Write();
+        Saved[project.Id] = project;
+        Recovery = null;
+        return Task.CompletedTask;
+    }
+
+    public Task SaveCopyAsync(Project original, string name, CancellationToken cancel = default)
+    {
+        Write();
+        var copy = original.CopyAs(name);
+        Saved[copy.Id] = copy;
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteAsync(Guid id, CancellationToken cancel = default)
+    {
+        Saved.Remove(id);
+        return Task.CompletedTask;
+    }
+
+    public Task SaveRecoveryAsync(Project project, CancellationToken cancel = default)
+    {
+        Write();
+        Recovery = project;
+        return Task.CompletedTask;
+    }
+
+    public Task<Project?> LoadRecoveryAsync(CancellationToken cancel = default) =>
+        RecoveryIsDamaged ? throw new SavedFileException("Damaged.") : Task.FromResult(Recovery);
+
+    public Task DiscardRecoveryAsync(CancellationToken cancel = default)
+    {
+        Recovery = null;
+        return Task.CompletedTask;
+    }
+
+    private void Write()
+    {
+        if (DiskIsFull) throw new IOException("Disk full");
+    }
+}
+
+internal sealed class FakeSettings : ISettingsStore
+{
+    public AppSettings Settings { get; set; } = new();
+    public bool IsDamaged { get; set; }
+    public int Saves { get; private set; }
+
+    public Task<AppSettings> LoadAsync(CancellationToken cancel = default) =>
+        IsDamaged ? throw new SavedFileException("Damaged.") : Task.FromResult(Settings);
+
+    public Task SaveAsync(AppSettings settings, CancellationToken cancel = default)
+    {
+        (Settings, Saves) = (settings, Saves + 1);
+        return Task.CompletedTask;
+    }
+}

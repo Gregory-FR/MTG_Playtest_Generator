@@ -1,0 +1,139 @@
+using Playtest.Core.Layout;
+using Playtest.Core.Projects;
+
+namespace Playtest.UI.Tests;
+
+public class WorkspaceTests
+{
+    private readonly FakeProjects _projects = new();
+    private readonly FakeSettings _settings = new();
+
+    private async Task<Workspace> Start()
+    {
+        var workspace = new Workspace(_projects, _settings);
+        await workspace.StartAsync();
+        return workspace;
+    }
+
+    [Fact]
+    public async Task Every_edit_is_backed_up_and_undoing_it_clears_the_backup()
+    {
+        var workspace = await Start();
+
+        await workspace.EditAsync(p => p.AddCards("Forest"));
+        Assert.Equal(workspace.Project, _projects.Recovery);
+
+        await workspace.UndoAsync();
+        Assert.Empty(workspace.Project.Cards);
+    }
+
+    [Fact]
+    public async Task Work_left_by_a_crash_can_be_restored_and_still_needs_saving()
+    {
+        var lost = Project.Create("Lost").AddCards("Forest", 3);
+        _projects.Recovery = lost;
+        var workspace = await Start();
+        Assert.Equal(lost, workspace.Recovered);
+
+        await workspace.RestoreRecoveredAsync();
+
+        Assert.Equal(lost, workspace.Project);
+        Assert.Null(workspace.Recovered);
+        Assert.True(workspace.HasUnsavedChanges);
+        Assert.False(workspace.HasBeenSaved);
+        Assert.Equal(lost, _projects.Recovery); // a second crash would still not lose it
+    }
+
+    [Fact]
+    public async Task Save_as_leaves_the_original_alone()
+    {
+        var workspace = await Start();
+        await workspace.EditAsync(p => p.AddCards("Forest"));
+        Assert.True(await workspace.SaveAsAsync("First"));
+        var original = workspace.Project;
+        await workspace.EditAsync(p => p.AddCards("Island"));
+
+        Assert.True(await workspace.SaveAsAsync("Second"));
+
+        Assert.Equal(2, _projects.Saved.Count);
+        Assert.Equal(original, _projects.Saved[original.Id]);
+        Assert.Equal(("Second", 2), (workspace.Project.Name, workspace.Project.Cards.Count));
+        Assert.False(workspace.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task A_failed_save_says_so_and_keeps_the_changes_unsaved()
+    {
+        var workspace = await Start();
+        await workspace.EditAsync(p => p.AddCards("Forest"));
+        _projects.DiskIsFull = true;
+
+        Assert.False(await workspace.SaveAsync());
+
+        Assert.NotNull(workspace.Problem);
+        Assert.True(workspace.HasUnsavedChanges);
+        Assert.Single(workspace.Project.Cards);
+    }
+
+    [Fact]
+    public async Task A_project_that_cannot_be_opened_leaves_the_current_one_open()
+    {
+        var workspace = await Start();
+        await workspace.EditAsync(p => p.AddCards("Forest"));
+
+        Assert.False(await workspace.OpenAsync(Guid.NewGuid()));
+
+        Assert.Single(workspace.Project.Cards);
+        Assert.NotNull(workspace.Problem);
+    }
+
+    [Fact]
+    public async Task Damaged_settings_are_never_overwritten()
+    {
+        _settings.IsDamaged = true;
+        var workspace = await Start();
+        Assert.NotNull(workspace.Problem);
+
+        await workspace.SetPrintSetupAsync(PaperSize.A4, CutterProfile.Default);
+
+        Assert.Equal(PaperSize.A4, workspace.Project.Paper);
+        Assert.Equal(0, _settings.Saves);
+    }
+
+    [Fact]
+    public async Task Damaged_recovery_does_not_stop_the_app_starting()
+    {
+        _projects.RecoveryIsDamaged = true;
+
+        var workspace = await Start();
+
+        Assert.True(workspace.IsReady);
+        Assert.NotNull(workspace.Problem);
+    }
+
+    [Fact]
+    public async Task Print_setup_carries_over_to_new_projects()
+    {
+        var workspace = await Start();
+        await workspace.SetPrintSetupAsync(PaperSize.A4, new CutterProfile { BleedMm = 2 });
+
+        await workspace.NewAsync();
+
+        Assert.Equal((PaperSize.A4, 2), (workspace.Project.Paper, workspace.Project.Cutter.BleedMm));
+        Assert.False(workspace.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task Deleting_the_open_project_starts_a_new_one()
+    {
+        var workspace = await Start();
+        await workspace.EditAsync(p => p.AddCards("Forest"));
+        await workspace.SaveAsAsync("Deck");
+
+        await workspace.DeleteAsync(workspace.Project.Id);
+
+        Assert.Empty(_projects.Saved);
+        Assert.Empty(workspace.Project.Cards);
+        Assert.False(workspace.HasBeenSaved);
+    }
+}

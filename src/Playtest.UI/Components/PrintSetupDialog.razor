@@ -1,0 +1,68 @@
+<Dialog Title="Print and cutter setup" OnClose="OnClose">
+    <form @onsubmit="Submit">
+        <label>Paper
+            <select @bind="_paper">
+                @foreach (var paper in PaperSize.All)
+                {
+                    <option value="@paper.Name">@paper.Name</option>
+                }
+            </select>
+        </label>
+        <label>Bleed around each card (mm)
+            <input type="number" class="short" min="0" max="@CutterProfile.MaxBleedMm" step="0.1" @bind="_bleed" @bind:event="oninput" />
+        </label>
+        <p class="@(_layout is { Fits: true } ? "hint" : "warning")" role="status">@Describe()</p>
+        <fieldset>
+            <legend>Printed marks</legend>
+            <label class="tick"><input type="checkbox" @bind="_guillotine" /> Guillotine marks in the side margins</label>
+            <label class="tick"><input type="checkbox" @bind="_centre" /> Small centre marks between cards</label>
+            <label class="tick"><input type="checkbox" @bind="_corners" /> Green die corners (always shown on screen)</label>
+        </fieldset>
+        <p class="hint">Cards are always cut to @Cutter.Card.WidthMm × @Cutter.Card.HeightMm mm. New projects will start with these settings too.</p>
+        <div class="actions">
+            <button type="button" @onclick="OnClose">Cancel</button>
+            <button type="submit" class="primary" disabled="@(_layout is not { Fits: true })">Use these settings</button>
+        </div>
+    </form>
+</Dialog>
+
+@code {
+    private string _paper = "";
+    private double _bleed;
+    private bool _guillotine, _centre, _corners;
+
+    [Parameter, EditorRequired] public PaperSize Paper { get; set; } = null!;
+    [Parameter, EditorRequired] public CutterProfile Cutter { get; set; } = null!;
+    [Parameter] public EventCallback<(PaperSize Paper, CutterProfile Cutter)> OnConfirm { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private PaperSize SelectedPaper => PaperSize.All.FirstOrDefault(p => p.Name == _paper) ?? Paper;
+
+    private CutterProfile SelectedCutter => Cutter with
+    {
+        BleedMm = _bleed,
+        PrintGuillotineMarks = _guillotine,
+        PrintCentreMarks = _centre,
+        PrintDieCorners = _corners,
+    };
+
+    private SheetLayout? _layout => _bleed is >= 0 and <= CutterProfile.MaxBleedMm
+        ? SheetLayout.Create(SelectedPaper, SelectedCutter)
+        : null;
+
+    protected override void OnInitialized() =>
+        (_paper, _bleed, _guillotine, _centre, _corners) =
+        (Paper.Name, Cutter.BleedMm, Cutter.PrintGuillotineMarks, Cutter.PrintCentreMarks, Cutter.PrintDieCorners);
+
+    private string Describe() => _layout switch
+    {
+        null => $"Choose a bleed between 0 and {CutterProfile.MaxBleedMm} mm.",
+        { Fits: false } => $"Nine cards with this much bleed don't fit on {SelectedPaper.Name}.",
+        var l => $"Strips are {l.PitchYMm:0.##} mm tall and cards are {l.PitchXMm:0.##} mm apart. " +
+                 $"Margins: {l.SideMarginMm:0.##} mm at the sides, {l.TopMarginMm:0.##} mm top and bottom.",
+    };
+
+    private Task Submit() => _layout is { Fits: true }
+        ? OnConfirm.InvokeAsync((SelectedPaper, SelectedCutter))
+        : Task.CompletedTask;
+}
