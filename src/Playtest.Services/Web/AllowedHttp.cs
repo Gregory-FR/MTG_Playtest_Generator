@@ -36,7 +36,7 @@ public sealed class AllowedHttp : IDisposable
         {
             var address = request.RequestUri!;
             if (!address.IsAbsoluteUri || address.Scheme != Uri.UriSchemeHttps || !address.IsDefaultPort || !_hosts.Contains(address.Host))
-                throw new OutsideServiceException($"The app isn't allowed to contact {(address.IsAbsoluteUri ? address.Host : "that address")}.");
+                throw new OutsideServiceException($"The app isn't allowed to contact {(address.IsAbsoluteUri ? address.Host : "that address")}.") { WasBlocked = true };
 
             HttpResponseMessage response;
             try

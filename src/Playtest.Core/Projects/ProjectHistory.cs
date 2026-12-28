@@ -41,6 +41,24 @@ public sealed class ProjectHistory(Project project, bool isSaved = false)
         Current = next;
     }
 
+    /// <summary>
+    /// Updates every remembered step without adding one. For facts that are true whatever is undone,
+    /// such as where a fetched image is kept.
+    /// </summary>
+    public void Amend(Func<Project, Project> note)
+    {
+        for (var step = _undo.First; step is not null; step = step.Next)
+            step.Value = note(step.Value);
+        var redo = _redo.Reverse().Select(note).ToArray();
+        _redo.Clear();
+        foreach (var step in redo)
+            _redo.Push(step);
+
+        if (ReferenceEquals(_saved, Current))
+            _lastMergeKey = null; // the next edit must still be able to undo back to here
+        Current = note(Current);
+    }
+
     public void Undo()
     {
         if (!CanUndo) return;

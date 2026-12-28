@@ -1,0 +1,64 @@
+@using Playtest.Core.Drives
+
+<li class="@(Problem is not null ? "broken" : "")">
+    @if (_isRemoving)
+    {
+        <div class="drive-line">
+            <span class="grow">Remove <strong>@Source.Name</strong> from this app? Nothing in Google Drive changes, and art already on your cards stays.</span>
+            <button type="button" @onclick="() => _isRemoving = false">Keep</button>
+            <button type="button" class="danger" @onclick="OnRemove">Remove</button>
+        </div>
+    }
+    else
+    {
+        <div class="drive-line">
+            <div class="drive-order">
+                <button type="button" @ref="_up" aria-label="Move @Source.Name up" disabled="@IsFirst" @onclick="() => OnMove.InvokeAsync(-1)">▲</button>
+                <button type="button" @ref="_down" aria-label="Move @Source.Name down" disabled="@IsLast" @onclick="() => OnMove.InvokeAsync(1)">▼</button>
+            </div>
+            <div class="grow drive-name">
+                <strong>@Source.Name</strong>
+                @if (Index is not null)
+                {
+                    <span class="hint">@Index.Usable.Count() usable, @Index.Skipped.Count() skipped. Last checked @Index.CheckedAt.LocalDateTime.ToString("g")</span>
+                }
+            </div>
+            <select aria-label="What @Source.Name holds" value="@Source.Kind" @onchange="ChangeKind">
+                <option value="@ArtSourceKind.FinishedCards">Finished cards</option>
+                <option value="@ArtSourceKind.ArtOnly">Art only</option>
+            </select>
+            <button type="button" disabled="@IsBusy" @onclick="OnCheck">Check for new art</button>
+            <button type="button" disabled="@IsBusy" @onclick="() => _isRemoving = true">Remove</button>
+        </div>
+        @if (Problem is not null)
+        {
+            <p class="warning"><strong>Needs attention:</strong> @Problem</p>
+        }
+        @if (Index is not null)
+        {
+            <DriveDetails Index="Index" />
+        }
+    }
+</li>
+
+@code {
+    private ElementReference _up, _down;
+    private bool _isRemoving;
+
+    [Parameter, EditorRequired] public ArtSource Source { get; set; } = null!;
+    [Parameter] public DriveIndex? Index { get; set; }
+    [Parameter] public string? Problem { get; set; }
+    [Parameter] public bool IsFirst { get; set; }
+    [Parameter] public bool IsLast { get; set; }
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public EventCallback<int> OnMove { get; set; }
+    [Parameter] public EventCallback<ArtSourceKind> OnKind { get; set; }
+    [Parameter] public EventCallback OnCheck { get; set; }
+    [Parameter] public EventCallback OnRemove { get; set; }
+
+    /// <summary>Puts the focus back on the button just used, or its partner at either end of the list.</summary>
+    public ValueTask FocusMoveAsync(int by) => (by < 0 ? !IsFirst : IsLast) ? _up.FocusAsync() : _down.FocusAsync();
+
+    private Task ChangeKind(ChangeEventArgs e) =>
+        Enum.TryParse<ArtSourceKind>(e.Value as string, out var kind) ? OnKind.InvokeAsync(kind) : Task.CompletedTask;
+}

@@ -1,0 +1,64 @@
+@* One choice of art, once its picture has arrived. Finished cards are drawn as they will print;
+   art without a frame is shown whole, in its own shape. *@
+@using Playtest.Core.Images
+@inject CardPictures Pictures
+@inject IImageLibrary Library
+@implements IDisposable
+
+@if (_picture is not null)
+{
+    <img class="art-picture @(NeedsFrame ? "whole" : "")" src="@_picture" alt="" draggable="false" />
+}
+else
+{
+    <span class="art-waiting">@(Message ?? "Getting the picture…")</span>
+}
+
+@code {
+    private string? _picture;
+    private CardFormat _shape = CardFormat.Standard;
+
+    [Parameter, EditorRequired] public ArtRef Art { get; set; } = null!;
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public bool NeedsFrame { get; set; }
+    [Parameter] public string? Message { get; set; }
+
+    protected override void OnInitialized() => Pictures.Changed += OnPicturesChanged;
+
+    protected override void OnParametersSet()
+    {
+        _shape = NeedsFrame ? OwnShape() : CardFormat.Standard;
+        _picture = Find();
+    }
+
+    public void Dispose() => Pictures.Changed -= OnPicturesChanged;
+
+    private string? Find() => ArtPreviews.HasPicture(Art) ? Pictures.For(Art, Name, _shape, 0) : null;
+
+    // Every picture that finishes is announced to everyone, so only redraw for this one.
+    private void OnPicturesChanged() => InvokeAsync(() =>
+    {
+        if (_picture is not null || Find() is not { } picture) return;
+        _picture = picture;
+        StateHasChanged();
+    });
+
+    private CardFormat OwnShape()
+    {
+        var card = CardFormat.Standard;
+        try
+        {
+            if ((Art.LibraryKey ?? Art.PreviewKey) is not { } key || !Library.Contains(key)) return card;
+            using var stream = Library.OpenRead(key);
+            var start = new byte[64];
+            var read = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
+            return ImageHeader.TryRead(start.AsSpan(0, read)) is { } image
+                ? new CardFormat("Art", card.WidthMm, Math.Round(card.WidthMm * Math.Clamp((double)image.Height / image.Width, .2, 5), 1), 0)
+                : card;
+        }
+        catch (IOException)
+        {
+            return card;
+        }
+    }
+}

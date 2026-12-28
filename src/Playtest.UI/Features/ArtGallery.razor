@@ -1,0 +1,111 @@
+@* Every choice of art for one card. *@
+@using Playtest.Core.Cards
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="art-gallery-window">
+    <Dialog Title="@Card.Name" OnClose="CloseFront">
+        @foreach (var notice in Search.Notices)
+        {
+            <p class="warning" role="status">@notice</p>
+        }
+        @if (Search.Options.Count == 0)
+        {
+            <p class="hint">@(Search.IsBusy ? "Looking for art…" : "No art found for this name. Add a Drive to search more art.")</p>
+        }
+        <div class="art-gallery" @ref="_grid">
+            @foreach (var option in Search.Options)
+            {
+                <ArtTile @key="(option.Art.Kind, option.Art.Key)" Option="option" Name="@Card.Name" IsVisible="_visible.Contains(IdOf(option))"
+                         Id="@IdOf(option)" IsChosen="option.Art.IsSameArt(Card.Art)" OnChoose="Choose" />
+            }
+        </div>
+    </Dialog>
+</div>
+
+@if (_asking is { } asked)
+{
+    <Dialog Title="Change which cards?" OnClose="KeepLooking">
+        <p>Change just this one, or all @Copies copies?</p>
+        @if (CopiesDiffer)
+        {
+            <p class="warning">Some copies already have different art. Changing all of them replaces it.</p>
+        }
+        <div class="actions">
+            <button type="button" @onclick="KeepLooking">Cancel</button>
+            <button type="button" @onclick="() => OnChoose.InvokeAsync((asked, false))">Just this one</button>
+            <button type="button" class="primary" @onclick="() => OnChoose.InvokeAsync((asked, true))">All @Copies copies</button>
+        </div>
+    </Dialog>
+}
+
+@code {
+    private ElementReference _grid;
+    private HashSet<string> _visible = [];
+    private ArtOption? _asking;
+    private IJSObjectReference? _script;
+    private DotNetObjectReference<ArtGallery>? _self;
+    private int _watched;
+
+    [Parameter, EditorRequired] public CardEntry Card { get; set; } = null!;
+    [Parameter, EditorRequired] public ArtSearch Search { get; set; } = null!;
+    [Parameter] public int Copies { get; set; } = 1;
+    [Parameter] public bool CopiesDiffer { get; set; }
+    [Parameter] public EventCallback<(ArtOption Option, bool AllCopies)> OnChoose { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private static string IdOf(ArtOption option) => $"{option.Art.Kind}:{option.Art.Key}";
+
+    private Task Choose(ArtOption option)
+    {
+        if (Copies <= 1) return OnChoose.InvokeAsync((option, false));
+        _asking = option;
+        return Task.CompletedTask;
+    }
+
+    // A quick Escape can arrive here before the question has taken the focus.
+    private Task CloseFront() => _asking is null ? OnClose.InvokeAsync() : KeepLooking();
+
+    private async Task KeepLooking()
+    {
+        var id = _asking is { } asked ? IdOf(asked) : "";
+        _asking = null;
+        if (_script is not null) await _script.InvokeVoidAsync("focusTile", _grid, id);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _self = DotNetObjectReference.Create(this);
+            _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/gallery.js");
+        }
+        if (_script is not null && _watched != Search.Options.Count)
+        {
+            _watched = Search.Options.Count;
+            await _script.InvokeVoidAsync("watch", _grid, _self);
+        }
+    }
+
+    /// <summary>Called by gallery.js with the tiles now in or near view.</summary>
+    [JSInvokable]
+    public void OnVisible(string[] ids)
+    {
+        _visible = [.. ids];
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_script is not null)
+            {
+                await _script.InvokeVoidAsync("stop");
+                await _script.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { } // the window has already gone
+        _self?.Dispose();
+    }
+}

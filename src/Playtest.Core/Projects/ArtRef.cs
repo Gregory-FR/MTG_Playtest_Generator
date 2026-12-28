@@ -12,6 +12,9 @@ public sealed record ArtRef(ArtKind Kind, string Key, string Label, string? Libr
     /// <summary>True when this art can be printed as it is.</summary>
     public bool IsReadyToPrint => Kind == ArtKind.BuiltIn || LibraryKey is not null;
 
+    /// <summary>True for the same art, whether or not its images have been fetched.</summary>
+    public bool IsSameArt(ArtRef? other) => other is not null && Kind == other.Kind && Key == other.Key;
+
     /// <summary>Our own plain card back. The official one is never supplied.</summary>
     public static ArtRef PlainBack { get; } = new(ArtKind.BuiltIn, "plain-back", "Plain back");
 }

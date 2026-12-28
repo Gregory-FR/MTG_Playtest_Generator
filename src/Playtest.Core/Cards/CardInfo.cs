@@ -34,4 +34,8 @@ public interface ICardDatabase
 }
 
 /// <summary>A website the app relies on didn't answer. The message is written for the person using the app.</summary>
-public sealed class OutsideServiceException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class OutsideServiceException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    /// <summary>True if the app stopped itself, because the address wasn't one it may contact.</summary>
+    public bool WasBlocked { get; init; }
+}

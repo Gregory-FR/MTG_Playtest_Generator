@@ -1,0 +1,45 @@
+@* How the full-size pull is going, and what went wrong. *@
+@inject FullSizePull Pull
+@implements IDisposable
+
+@if (Pull.HasNews)
+{
+    <div class="banner pull-banner">
+        <div class="grow">
+            <span role="status">@Summary</span>
+            @if (Pull.IsRunning)
+            {
+                <progress max="@Pull.Total" value="@Pull.Done" aria-label="Full-size art"></progress>
+            }
+            @if (Pull.Failures.Count > 0)
+            {
+                <ul>
+                    @foreach (var failure in Pull.Failures)
+                    {
+                        <li><strong>@failure.Cards</strong> (@failure.Art): <span class="warning">@failure.Problem</span></li>
+                    }
+                </ul>
+            }
+        </div>
+        @if (Pull.IsRunning)
+        {
+            <button type="button" @onclick="Pull.Cancel">Cancel</button>
+        }
+        else
+        {
+            <button type="button" @onclick="Pull.Close">OK</button>
+        }
+    </div>
+}
+
+@code {
+    private string Summary =>
+        Pull.IsRunning ? $"Pulling full-size art: {Pull.Done} of {Pull.Total}. You can keep working."
+        : Pull.WasCancelled ? $"Stopped after {Pull.Done} of {Pull.Total}. Art already pulled is kept."
+        : Pull.Failures.Count == 0 ? "All full-size art is here."
+        : $"{Pull.Total - Pull.Failures.Count} of {Pull.Total} pulled. These didn't work:";
+
+    protected override void OnInitialized() => Pull.Changed += OnChanged;
+    public void Dispose() => Pull.Changed -= OnChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+}

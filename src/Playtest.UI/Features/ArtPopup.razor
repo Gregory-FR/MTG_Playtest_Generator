@@ -1,0 +1,104 @@
+@* A bigger look at one card, with arrows to change its art. art.js decides where it sits. *@
+@using Playtest.Core.Cards
+@inject ArtPreviews Previews
+@implements IDisposable
+
+<div class="art-popup" role="dialog" aria-label="Art for @Card.Name" tabindex="-1" @ref="Element">
+    <div class="art-frame">
+        @if (Card.Art is { } art)
+        {
+            <ArtPicture @key="(art.Kind, art.Key)" Art="art" Name="@Card.Name" NeedsFrame="Current?.NeedsFrame ?? false" Message="@_problem" />
+        }
+        else
+        {
+            <span class="art-waiting"><strong>@Card.Name</strong><br />No art yet</span>
+        }
+    </div>
+    <div class="art-words" aria-live="polite">
+        <strong title="@Style">@Style</strong>
+        <span class="hint">@Details</span>
+        @if (Current is { NeedsFrame: true })
+        {
+            <span class="art-badge">Needs a frame</span>
+        }
+    </div>
+    <div class="art-steps">
+        <button type="button" aria-label="Previous art" disabled="@(Search.Options.Count == 0)" @onclick="() => OnStep.InvokeAsync(-1)">‹</button>
+        <button type="button" class="art-count" title="See all the art" aria-label="@CountLabel" @onclick="OnGallery">@Count</button>
+        <button type="button" aria-label="Next art" disabled="@(Search.Options.Count == 0)" @onclick="() => OnStep.InvokeAsync(1)">›</button>
+    </div>
+    @if (Copies > 1)
+    {
+        <label class="tick"><input type="checkbox" checked="@AllCopies" @onchange="e => AllCopiesChanged.InvokeAsync(e.Value is true)" /> Change all @Copies copies</label>
+    }
+    @if (Current is { NeedsFrame: true } bare && OnFrame.HasDelegate)
+    {
+        <button type="button" @onclick="() => OnFrame.InvokeAsync(bare)">Add a frame</button>
+    }
+    @foreach (var notice in Search.Notices)
+    {
+        <p class="warning">@notice</p>
+    }
+    @if (!Search.IsBusy && Search.Options.Count == 0 && Search.Notices.Count == 0)
+    {
+        <p class="hint">No art found for this name. Add a Drive to search more art.</p>
+    }
+</div>
+
+@code {
+    private CancellationTokenSource? _fetching;
+    private ArtRef? _fetched;
+    private string? _problem;
+
+    public ElementReference Element;
+
+    [Parameter, EditorRequired] public CardEntry Card { get; set; } = null!;
+    [Parameter, EditorRequired] public ArtSearch Search { get; set; } = null!;
+    [Parameter] public int Copies { get; set; } = 1;
+    [Parameter] public bool AllCopies { get; set; }
+    [Parameter] public EventCallback<bool> AllCopiesChanged { get; set; }
+    [Parameter] public EventCallback<int> OnStep { get; set; }
+    [Parameter] public EventCallback OnGallery { get; set; }
+
+    /// <summary>A picture arrived for this art.</summary>
+    [Parameter] public Func<ArtRef, Task>? OnPicture { get; set; }
+    [Parameter] public EventCallback<ArtOption> OnFrame { get; set; }
+
+    private int Place => Search.IndexOf(Card.Art);
+    private ArtOption? Current => Place is >= 0 and var i ? Search.Options[i] : null;
+    private string Style => Current?.Style ?? Card.Art?.Label ?? Card.Name;
+
+    private string Details => string.Join(" · ", new[]
+    {
+        Current?.Source,
+        Current?.Dpi is { } dpi ? $"{dpi} DPI" : null,
+        Card.Art is { IsReadyToPrint: false } ? "preview" : null,
+    }.Where(d => d is not null));
+
+    private string Count => Search is { IsBusy: true, Options.Count: 0 } ? "Looking…" : $"{(Place >= 0 ? Place + 1 : "–")} / {Search.Options.Count}";
+    private string CountLabel => $"{(Place >= 0 ? $"Art {Place + 1} of {Search.Options.Count}" : $"{Search.Options.Count} to choose from")}. See them all";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Redrawn for many reasons, but the picture only needs fetching when the art is different.
+        if (Card.Art is not { } art || art.IsSameArt(_fetched)) return;
+        _fetching?.Cancel();
+        var stop = _fetching = new CancellationTokenSource();
+        (_fetched, _problem) = (art, null);
+        try
+        {
+            var (ready, problem) = await Previews.GetAsync(art, stop.Token);
+            if (stop.IsCancellationRequested) return;
+            _problem = problem;
+            if (problem is null && ready != art && OnPicture is not null)
+                await OnPicture(ready);
+
+            // Have the next one waiting, so the arrow feels instant.
+            if (Place is >= 0 and var i && Search.Options.Count > 1)
+                await Previews.GetAsync(Search.Options[(i + 1) % Search.Options.Count].Art, stop.Token);
+        }
+        catch (OperationCanceledException) { } // moved on to other art
+    }
+
+    public void Dispose() => _fetching?.Cancel();
+}

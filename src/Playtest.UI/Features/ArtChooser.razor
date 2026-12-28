@@ -1,0 +1,180 @@
+@* Choosing art: the popup beside a card on the sheet, and the gallery it opens. *@
+@using Playtest.Core.Cards
+@inject IEnumerable<IArtFinder> Finders
+@inject ArtPreviews Previews
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+@if (_search is not null && Card is { } card)
+{
+    if (_isGalleryOpen)
+    {
+        <ArtGallery @key="_opening" Card="card" Search="_search" Copies="Copies" CopiesDiffer="Workspace.Project.CopiesHaveDifferentArt(card.Id)"
+                    OnChoose="ChooseAsync" OnClose="CloseGalleryAsync" />
+    }
+    else
+    {
+        <ArtPopup @key="_opening" @ref="_popup" Card="card" Search="_search" Copies="Copies" AllCopies="_allCopies" AllCopiesChanged="SetAllCopiesAsync"
+                  OnStep="Step" OnGallery="OpenGallery" OnPicture="Workspace.KeepFetchedAsync"
+                  OnFrame="@(OnNeedsFrame.HasDelegate ? EventCallback.Factory.Create<ArtOption>(this, FrameAsync) : default)" />
+    }
+}
+
+@code {
+    private IJSObjectReference? _script;
+    private DotNetObjectReference<ArtChooser>? _self;
+    private ArtPopup? _popup;
+    private ArtSearch? _search;
+    private Guid _cardId;
+    private Guid _opening;
+    private bool _allCopies, _isGalleryOpen;
+
+    // Where to put a popup that has not been placed yet.
+    private (double X, double Y, bool ByKeyboard)? _place;
+
+    // The card whose popup art.js is looking after.
+    private Guid? _shownFor;
+
+    [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
+
+    /// <summary>True while another window is open over the sheet.</summary>
+    [Parameter] public bool IsBlocked { get; set; }
+
+    /// <summary>Art without a frame was chosen. It is already on the card as plain art.</summary>
+    [Parameter] public EventCallback<(Guid CardId, ArtOption Option)> OnNeedsFrame { get; set; }
+
+    public bool IsGalleryOpen => _isGalleryOpen && _search is not null;
+
+    private bool IsPopupOpen => _search is not null && !_isGalleryOpen && Card is not null;
+
+    private CardEntry? Card => Workspace.Project.Cards.Find(c => c.Id == _cardId);
+    private int Copies => Workspace.Project.CopiesOf(_cardId).Count;
+
+    // Everything done in one visit to the popup undoes together.
+    private string MergeKey => $"art:{_opening}";
+
+    protected override void OnInitialized() => Workspace.Changed += OnWorkspaceChanged;
+
+    protected override void OnParametersSet()
+    {
+        if (IsBlocked) Forget();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _self = DotNetObjectReference.Create(this);
+            _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/art.js");
+            if (_script is not null) await _script.InvokeVoidAsync("start", _self);
+        }
+        if (_place is { } place && IsPopupOpen && _popup is not null && _script is not null)
+        {
+            _place = null;
+            _shownFor = _cardId;
+            await _script.InvokeVoidAsync("show", _popup.Element, _cardId.ToString(), place.X, place.Y, place.ByKeyboard);
+        }
+        else if (_shownFor is { } shown && !IsPopupOpen && _script is not null)
+        {
+            _shownFor = null;
+            await _script.InvokeVoidAsync("hide", shown.ToString(), !_isGalleryOpen);
+        }
+    }
+
+    /// <summary>Called by art.js, as are the next two.</summary>
+    [JSInvokable]
+    public async Task OpenPopup(string cardId, double x, double y, bool byKeyboard)
+    {
+        if (IsBlocked || IsGalleryOpen || !Guid.TryParse(cardId, out var id)) return;
+        Forget();
+        (_cardId, _opening, _allCopies, _place) = (id, Guid.NewGuid(), false, (x, y, byKeyboard));
+        if (Card is not { } card) return;
+
+        var search = _search = new ArtSearch(Finders, card.Name, card.Art, () => InvokeAsync(StateHasChanged));
+        StateHasChanged();
+        await search.RunAsync();
+    }
+
+    [JSInvokable]
+    public void ClosePopup()
+    {
+        if (IsGalleryOpen) return;
+        Forget();
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public async Task Step(int by)
+    {
+        if (IsGalleryOpen || Card is not { } card || _search is not { Options: { Count: > 0 } options }) return;
+        var now = _search.IndexOf(card.Art);
+        var next = now < 0 ? (by > 0 ? 0 : options.Count - 1) : (now + by + options.Count) % options.Count;
+        if (next != now)
+            await UseAsync(options[next].Art, _allCopies, MergeKey);
+    }
+
+    private async Task SetAllCopiesAsync(bool all)
+    {
+        _allCopies = all;
+        if (all && Card?.Art is { } art)
+            await UseAsync(art, allCopies: true, MergeKey);
+    }
+
+    private void OpenGallery() => _isGalleryOpen = true;
+
+    private async Task CloseGalleryAsync()
+    {
+        Forget();
+        if (_script is not null) await _script.InvokeVoidAsync("focusCard", _cardId.ToString());
+    }
+
+    private async Task ChooseAsync((ArtOption Option, bool AllCopies) choice)
+    {
+        await UseAsync(choice.Option.Art, choice.AllCopies, mergeKey: null);
+        await CloseGalleryAsync();
+        if (choice.Option.NeedsFrame)
+            await OnNeedsFrame.InvokeAsync((_cardId, choice.Option));
+    }
+
+    private Task FrameAsync(ArtOption option)
+    {
+        Forget();
+        return OnNeedsFrame.InvokeAsync((_cardId, option));
+    }
+
+    private Task UseAsync(ArtRef art, bool allCopies, string? mergeKey)
+    {
+        art = Previews.Known(art);
+        var id = _cardId;
+        return Workspace.EditAsync(p =>
+            (allCopies ? p.CopiesOf(id) : p.Cards.Where(c => c.Id == id)).All(c => art.IsSameArt(c.Art)) ? p : p.SetArt(id, art, allCopies), mergeKey);
+    }
+
+    private void Forget()
+    {
+        _search?.Dispose();
+        (_search, _isGalleryOpen, _place) = (null, false, null);
+    }
+
+    private void OnWorkspaceChanged() => InvokeAsync(() =>
+    {
+        if (Card is null) Forget(); // it was removed, or another project was opened
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        Workspace.Changed -= OnWorkspaceChanged;
+        Forget();
+        try
+        {
+            if (_script is not null)
+            {
+                await _script.InvokeVoidAsync("stop");
+                await _script.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { } // the window has already gone
+        _self?.Dispose();
+    }
+}

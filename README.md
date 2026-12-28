@@ -67,6 +67,13 @@ Projects are JSON files, one each, in a `Projects` folder. `settings.json` holds
 project shares, including the art sources. `recovery.json` holds unsaved changes after a crash.
 Each file records a format version, and an older app refuses a newer file rather than guess.
 
+## Drive art
+
+`DriveSources` lists public Google Drive folders from the page Google makes for embedding them,
+and keeps the names in `Drives/<folder ID>.json`. `ArtNameIndex` matches file names to cards.
+Google doesn't document that page, so it sits behind `IDriveLister` and can be swapped for the
+official service. Previews are fetched when shown; full-size files only when asked for.
+
 ## Internet access
 
 `AllowedHttp` is the only way out. Each feature names the exact hosts it needs; anything else,

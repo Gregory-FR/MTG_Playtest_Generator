@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Playtest.Core.Projects;
 using Playtest.Core.Settings;
 
@@ -171,6 +172,32 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
         if (!_settingsAreDamaged) // never overwrite a file that might still be rescued
             await TryAsync(() => settingsStore.SaveAsync(Settings), "Your settings couldn't be saved.");
         Notify();
+    }
+
+    /// <summary>Changes the app-wide list of Drives. Returns false, and changes nothing, if it can't be saved.</summary>
+    public async Task<bool> ChangeSourcesAsync(Func<ImmutableList<ArtSource>, ImmutableList<ArtSource>> change)
+    {
+        if (_settingsAreDamaged)
+        {
+            Problem = "Your Drives can't be changed, because the app settings file can't be read and might still be rescued. " +
+                      "Move settings.json out of the app's data folder and restart to begin a new one.";
+            Notify();
+            return false;
+        }
+        var next = Settings with { Sources = change(Settings.Sources) };
+        if (!await TryAsync(() => settingsStore.SaveAsync(next), "Your Drives couldn't be saved."))
+            return false;
+        Settings = next;
+        Notify();
+        return true;
+    }
+
+    /// <summary>Notes where a fetched image is kept. It isn't a choice the person made, so it adds no undo step.</summary>
+    public Task KeepFetchedAsync(ArtRef fetched)
+    {
+        var before = Project;
+        _history.Amend(p => p.KeepFetched(fetched));
+        return ReferenceEquals(before, Project) ? Task.CompletedTask : AfterEditAsync();
     }
 
     public void DismissProblem()

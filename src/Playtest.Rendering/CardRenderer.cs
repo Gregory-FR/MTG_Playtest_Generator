@@ -50,7 +50,16 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
 
         var artBleed = (float)ArtGeometry.DetectBleedMm(image.Width, image.Height, card);
         var target = new SKRect(-artBleed, -artBleed, (float)card.WidthMm + artBleed, (float)card.HeightMm + artBleed);
-        if (artBleed < bleedMm)
+        if (!IsCardShaped(image, card))
+        {
+            // A plain picture. Fill the card and trim what hangs over, rather than squash it.
+            var (fullWidth, fullHeight) = ((float)(card.WidthMm + 2 * bleedMm), (float)(card.HeightMm + 2 * bleedMm));
+            var scale = Math.Max(fullWidth / image.Width, fullHeight / image.Height);
+            canvas.DrawImage(image, SKRect.Create(
+                ((float)card.WidthMm - image.Width * scale) / 2, ((float)card.HeightMm - image.Height * scale) / 2,
+                image.Width * scale, image.Height * scale), Smooth);
+        }
+        else if (artBleed < bleedMm)
         {
             // Not enough bleed in the art, so continue it outwards as a mirror image.
             var toCard = SKMatrix.CreateScale(target.Width / image.Width, target.Height / image.Height)
@@ -64,6 +73,10 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
             canvas.DrawImage(image, target, Smooth);
         }
     }
+
+    /// <summary>Within a tenth, which allows for bleed and careless cropping.</summary>
+    private static bool IsCardShaped(SKImage image, CardFormat card) =>
+        Math.Abs((double)image.Width / image.Height / (card.WidthMm / card.HeightMm) - 1) < .1;
 
     private static SKColor BorderColour(SKImage image)
     {

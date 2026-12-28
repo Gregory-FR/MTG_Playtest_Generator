@@ -61,6 +61,24 @@ public sealed record Project(Guid Id, string Name)
         };
     }
 
+    /// <summary>Notes where fetched images are kept, on everything that uses this art. Choices don't change.</summary>
+    public Project KeepFetched(ArtRef fetched)
+    {
+        var cards = Cards;
+        for (var i = 0; i < cards.Count; i++)
+        {
+            var filled = cards[i] with { Art = Fill(cards[i].Art), Back = Fill(cards[i].Back) };
+            if (filled != cards[i])
+                cards = cards.SetItem(i, filled);
+        }
+        var next = this with { Cards = cards, Back = Fill(Back)! };
+        return ReferenceEquals(cards, Cards) && next.Back == Back ? this : next;
+
+        ArtRef? Fill(ArtRef? art) => fetched.IsSameArt(art)
+            ? art! with { LibraryKey = fetched.LibraryKey ?? art.LibraryKey, PreviewKey = fetched.PreviewKey ?? art.PreviewKey }
+            : art;
+    }
+
     private CardEntry Find(Guid cardId) =>
         Cards.Find(c => c.Id == cardId) ?? throw new ArgumentException("That card is not in this project.", nameof(cardId));
 

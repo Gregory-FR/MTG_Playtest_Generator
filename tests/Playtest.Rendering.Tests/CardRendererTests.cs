@@ -79,6 +79,25 @@ public class CardRendererTests
     }
 
     [Fact]
+    public async Task A_plain_picture_fills_the_card_without_being_squashed()
+    {
+        // A wide picture with a square in the middle. Filling 91 mm of height makes the square 45.5 mm.
+        var art = Art(1000, 500, c =>
+        {
+            c.Clear(SKColors.Blue);
+            Fill(c, SKColors.Red, SKRect.Create(375, 125, 250, 250));
+        });
+
+        using var result = await Render(art, 1.5);
+
+        Assert.Equal(SKColors.Blue, result.GetPixel(95, 455));
+        Assert.Equal(SKColors.Red, result.GetPixel(109, 455));
+        Assert.Equal(SKColors.Blue, result.GetPixel(330, 220));
+        Assert.Equal(SKColors.Red, result.GetPixel(330, 234));
+        Assert.Equal(SKColors.Blue, result.GetPixel(0, 0));
+    }
+
+    [Fact]
     public async Task See_through_corners_are_filled_with_the_border_colour()
     {
         var art = Art(630, 880, c =>

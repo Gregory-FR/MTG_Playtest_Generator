@@ -78,4 +78,37 @@ public class ProjectHistoryTests
         while (history.CanUndo) history.Undo();
         Assert.Equal(10, history.Current.Cards.Count);
     }
+
+    [Fact]
+    public void Noting_where_an_image_is_kept_survives_undo_and_redo_and_adds_no_step()
+    {
+        var start = Project.Create().AddCards("Forest", 2);
+        var id = start.Cards[0].Id;
+        var history = new ProjectHistory(start, isSaved: true);
+        history.Apply(p => p.SetArt(id, Art("x"), allCopies: true));
+        history.Apply(p => p.SetArt(id, Art("y")));
+        history.Apply(p => p.AddCards("Island"));
+        history.Undo();
+
+        history.Amend(p => p.KeepFetched(Art("x") with { LibraryKey = "full" }));
+
+        Assert.Equal([null, "full"], history.Current.Cards.Select(c => c.Art?.LibraryKey));
+        history.Redo();
+        Assert.Equal(3, history.Current.Cards.Count);
+        Assert.Equal("full", history.Current.Cards[1].Art?.LibraryKey);
+        history.Undo();
+        history.Undo();
+        Assert.Equal(["full", "full"], history.Current.Cards.Select(c => c.Art?.LibraryKey));
+        history.Undo();
+        Assert.False(history.CanUndo);
+        Assert.False(history.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public void Noting_something_that_changes_nothing_is_not_an_unsaved_change()
+    {
+        var history = new ProjectHistory(Project.Create().AddCards("Forest"), isSaved: true);
+        history.Amend(p => p.KeepFetched(Art("x") with { PreviewKey = "small" }));
+        Assert.False(history.HasUnsavedChanges);
+    }
 }

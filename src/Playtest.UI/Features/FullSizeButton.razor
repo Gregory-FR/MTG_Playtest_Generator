@@ -1,0 +1,24 @@
+@inject FullSizePull Pull
+@inject Workspace Workspace
+@implements IDisposable
+
+@if (Pull.IsNeeded && !Pull.IsRunning)
+{
+    <button type="button" title="Fetches print-quality art for @Text.Cards(Pull.CardsWaiting)" @onclick="Pull.RunAsync">Pull full-size art</button>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        Pull.Changed += OnChanged;
+        Workspace.Changed += OnChanged;
+    }
+
+    public void Dispose()
+    {
+        Pull.Changed -= OnChanged;
+        Workspace.Changed -= OnChanged;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+}

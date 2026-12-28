@@ -1,8 +1,271 @@
-<Dialog Title="Drives" OnClose="OnClose">
-    <p class="hint">Not built yet.</p>
+@using Playtest.Core.Cards
+@using Playtest.Core.Drives
+@inject IDriveSources Drives
+@implements IDisposable
+
+<Dialog Title="Drives" OnClose="OnClose" Wide ContentTakesFocus>
+    <div class="drives">
+        @if (_found is { } found)
+        {
+            <form @onsubmit="SaveFound">
+                <p><strong>@found.Name</strong> has @Images(found.Usable.Count()).@if (found.StoppedEarly) { <text> It is too big to read completely, so the rest was left out.</text> }</p>
+                <fieldset>
+                    <legend>What kind of images are these?</legend>
+                    <label class="tick"><input type="radio" name="kind" checked="@(_kind == ArtSourceKind.FinishedCards)" @onchange="() => _kind = ArtSourceKind.FinishedCards" /> Finished cards</label>
+                    <label class="tick"><input type="radio" name="kind" checked="@(_kind == ArtSourceKind.ArtOnly)" @onchange="() => _kind = ArtSourceKind.ArtOnly" /> Art only, which needs a frame</label>
+                    <span class="hint">Suggested from the file names: @KindName(SourceKindGuess.For(found.Files)).</span>
+                </fieldset>
+                <table>
+                    <caption class="hint">How some of the names will be read</caption>
+                    <thead><tr><th>File</th><th>Card</th><th>@(_kind == ArtSourceKind.ArtOnly ? "Artist" : "Style")</th></tr></thead>
+                    <tbody>
+                        @foreach (var file in _sample)
+                        {
+                            var name = ArtFileName.Parse(file.Name);
+                            <tr><td>@file.Name</td><td>@name.CardName</td><td>@(name.Label ?? file.FolderName)</td></tr>
+                        }
+                    </tbody>
+                </table>
+                <DriveDetails Index="found" />
+                <p class="@(_isWarning ? "warning" : "hint")" role="status">@_message</p>
+                <div class="actions">
+                    <button type="button" @onclick="() => _found = null">Cancel</button>
+                    <button type="submit" class="primary">Add this Drive</button>
+                </div>
+            </form>
+        }
+        else
+        {
+            <form @onsubmit="ReadLink">
+                <div class="row">
+                    <label class="grow">Link to a shared Google Drive folder
+                        <input @ref="_input" @bind="_link" @bind:event="oninput" maxlength="2000" autocomplete="off" />
+                    </label>
+                    @if (_work is null)
+                    {
+                        <button type="submit" class="primary">Read folder</button>
+                    }
+                    else
+                    {
+                        <button type="button" @onclick="() => _work?.Cancel()">Cancel</button>
+                    }
+                </div>
+                <p class="@(_isWarning ? "warning" : "hint")" role="status">@(_message ?? "Only file names are read until you use the art. Every Drive here is searched for every card, in this order.")</p>
+            </form>
+        }
+
+        @if (_found is null)
+        {
+            <ul class="drive-list">
+                @foreach (var source in Workspace.Settings.Sources)
+                {
+                    <DriveRow @key="source.DriveFolderId" @ref="_rows[source.DriveFolderId]" Source="source" Index="_indexes.GetValueOrDefault(source.DriveFolderId)"
+                              Problem="@_problems.GetValueOrDefault(source.DriveFolderId)"
+                              IsFirst="source == Workspace.Settings.Sources[0]" IsLast="source == Workspace.Settings.Sources[^1]" IsBusy="_work is not null"
+                              OnMove="by => Move(source, by)" OnKind="kind => SetKind(source, kind)" OnCheck="() => Check(source)" OnRemove="() => Remove(source)" />
+                }
+            </ul>
+            @if (Workspace.Settings.Sources.Count == 0)
+            {
+                <p class="hint">No Drives yet.</p>
+            }
+        }
+    </div>
 </Dialog>
 
 @code {
+    private const int SampleSize = 8;
+
+    private readonly Dictionary<string, DriveIndex> _indexes = [];
+    private readonly Dictionary<string, string> _problems = [];
+    private readonly Dictionary<string, DriveRow?> _rows = [];
+    private ElementReference _input;
+    private string _link = "";
+    private string? _message;
+    private bool _isWarning;
+    private CancellationTokenSource? _work;
+
+    // A Drive that has been read but not added yet.
+    private DriveIndex? _found;
+    private ArtSourceKind _kind;
+    private IReadOnlyList<DriveFile> _sample = [];
+
+    private (string Id, int By)? _moved;
+
     [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
     [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        foreach (var source in Workspace.Settings.Sources)
+        {
+            try
+            {
+                if (await Drives.LoadAsync(source.DriveFolderId) is { } index) Remember(index);
+                else _problems[source.DriveFolderId] = "Its files haven't been read yet. Choose \"Check for new art\".";
+            }
+            catch (Exception e) when (e is SavedFileException or ArgumentException)
+            {
+                _problems[source.DriveFolderId] = "Its saved list can't be read. Choose \"Check for new art\" to make a new one.";
+            }
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await _input.FocusAsync();
+        if (_moved is var (id, by) && _rows.GetValueOrDefault(id) is { } row)
+        {
+            _moved = null;
+            await row.FocusMoveAsync(by); // moving a row in the page drops its focus
+        }
+    }
+
+    private async Task ReadLink()
+    {
+        if (_work is not null) return;
+        if (!DriveLink.TryReadFolderId(_link, out var id, out var problem))
+        {
+            Say(problem, isWarning: true);
+            return;
+        }
+        if (Workspace.Settings.Sources.Any(s => s.DriveFolderId == id))
+        {
+            Say("That Drive is already in your list.", isWarning: true);
+            return;
+        }
+
+        await WorkAsync("Reading file names", async (progress, cancel) =>
+        {
+            var found = await Drives.ReadAsync(id, progress, cancel);
+            if (!found.Usable.Any())
+            {
+                Say($"{found.Name} has no PNG, JPEG or WebP images, so it wasn't added.", isWarning: true);
+                return;
+            }
+            var usable = found.Usable.ToArray();
+            _sample = [.. usable.Where((_, i) => i % Math.Max(1, usable.Length / SampleSize) == 0).Take(SampleSize)];
+            (_found, _kind) = (found, SourceKindGuess.For(found.Files));
+            Say("Nothing has been added yet.");
+        });
+    }
+
+    private async Task SaveFound()
+    {
+        if (_found is not { } found) return;
+        try
+        {
+            await Drives.SaveAsync(found);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Say("The Drive's list couldn't be saved. Check that the disk isn't full.", isWarning: true);
+            return;
+        }
+        if (!await ChangeAsync(sources => sources.Add(new ArtSource(found.FolderId, found.Name, _kind))))
+            return;
+        Remember(found);
+        (_found, _link) = (null, "");
+        Say($"Added {found.Name}.");
+    }
+
+    private Task Check(ArtSource source) => WorkAsync($"Checking {source.Name}", async (progress, cancel) =>
+    {
+        try
+        {
+            var (index, changes) = await Drives.CheckAsync(source.DriveFolderId, progress, cancel);
+            Remember(index);
+            Say(Describe(source.Name, changes));
+        }
+        catch (OutsideServiceException e)
+        {
+            _problems[source.DriveFolderId] = e.Message;
+            Say($"{source.Name} couldn't be checked. The art found last time still works.", isWarning: true);
+        }
+    });
+
+    private async Task Remove(ArtSource source)
+    {
+        if (!await ChangeAsync(sources => sources.RemoveAll(s => s.DriveFolderId == source.DriveFolderId)))
+            return;
+        _rows.Remove(source.DriveFolderId);
+        Say($"Removed {source.Name}. Nothing in Google Drive was changed.");
+        try { await Drives.ForgetAsync(source.DriveFolderId); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { } // a leftover list is harmless
+    }
+
+    private Task SetKind(ArtSource source, ArtSourceKind kind) => ChangeAsync(sources =>
+        sources.ConvertAll(s => s.DriveFolderId == source.DriveFolderId ? s with { Kind = kind } : s));
+
+    private async Task Move(ArtSource source, int by)
+    {
+        var to = -1;
+        var moved = await ChangeAsync(sources =>
+        {
+            var from = sources.FindIndex(s => s.DriveFolderId == source.DriveFolderId);
+            to = from + by;
+            return from < 0 || to < 0 || to >= sources.Count ? sources : sources.RemoveAt(from).Insert(to, sources[from]);
+        });
+        if (!moved) return;
+        _moved = (source.DriveFolderId, by);
+        Say($"{source.Name} is now number {to + 1}.");
+    }
+
+    private async Task<bool> ChangeAsync(Func<System.Collections.Immutable.ImmutableList<ArtSource>, System.Collections.Immutable.ImmutableList<ArtSource>> change)
+    {
+        if (await Workspace.ChangeSourcesAsync(change)) return true;
+        Say(Workspace.Problem ?? "Your Drives couldn't be saved.", isWarning: true);
+        return false;
+    }
+
+    private async Task WorkAsync(string doing, Func<IProgress<DriveProgress>, CancellationToken, Task> work)
+    {
+        if (_work is not null) return;
+        using var stop = _work = new CancellationTokenSource();
+        Say($"{doing}…");
+        var progress = new Progress<DriveProgress>(p =>
+        {
+            if (_work != stop) return; // a late report after the work has finished
+            Say($"{doing}… {p.Files} files in {(p.Folders == 1 ? "1 folder" : $"{p.Folders} folders")} so far.");
+            StateHasChanged();
+        });
+        try
+        {
+            await work(progress, stop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Say("Stopped. Nothing was changed.");
+        }
+        catch (Exception e) when (e is OutsideServiceException or IOException or UnauthorizedAccessException)
+        {
+            Say(e is OutsideServiceException ? e.Message : "The Drive's list couldn't be saved. Check that the disk isn't full.", isWarning: true);
+        }
+        finally
+        {
+            _work = null;
+        }
+    }
+
+    private void Remember(DriveIndex index)
+    {
+        _indexes[index.FolderId] = index;
+        if (index.Problem is { } problem) _problems[index.FolderId] = problem;
+        else _problems.Remove(index.FolderId);
+    }
+
+    private void Say(string message, bool isWarning = false) => (_message, _isWarning) = (message, isWarning);
+
+    private static string Describe(string name, DriveChanges changes) => changes.IsEmpty
+        ? $"{name} has nothing new."
+        : $"{name}: {changes.Added.Count} added, {changes.Removed.Count} removed, {changes.Renamed.Count} renamed or moved.{Examples("New", changes.Added)}{Examples("Gone", changes.Removed)}";
+
+    private static string Examples(string what, IReadOnlyList<DriveFile> files) =>
+        files.Count == 0 ? "" : $" {what}: {string.Join(", ", files.Take(5).Select(f => ArtFileName.Parse(f.Name).CardName))}{(files.Count > 5 ? " and more" : "")}.";
+
+    private static string Images(int count) => count == 1 ? "1 usable image" : $"{count} usable images";
+
+    internal static string KindName(ArtSourceKind kind) => kind == ArtSourceKind.ArtOnly ? "art only" : "finished cards";
+
+    public void Dispose() => _work?.Cancel();
 }

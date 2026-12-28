@@ -1,0 +1,73 @@
+@* What was left out of a Drive, and any note its owner left. *@
+@using Playtest.Core.Drives
+@inject IJSRuntime JS
+
+@foreach (var note in Index.OwnersNotes.Take(MaxNotes))
+{
+    <div class="drive-note">
+        <span>The owner left a note, <strong>@note.Name</strong>. It may say how the art can be used. To read it, open this address in your browser:</span>
+        <div class="row">
+            <input class="grow" readonly value="@Address(note)" aria-label="Address of @note.Name" />
+            <button type="button" @onclick="() => CopyAsync(note)">@(_copied == note.Id ? "Copied" : "Copy link")</button>
+        </div>
+        @if (_couldNotCopy)
+        {
+            <span class="hint">It couldn't be copied for you. Select the address and press Ctrl+C.</span>
+        }
+    </div>
+}
+@if (Index.StoppedEarly)
+{
+    <p class="warning">This Drive is too big to read completely. Some art is missing.</p>
+}
+@if (Index.UnreadableFolders.Count > 0)
+{
+    <p class="warning">These folders inside it are private or gone: @string.Join(", ", Index.UnreadableFolders)</p>
+}
+@if (_skipped.Length > 0 || Index.SkippedFolders > 0)
+{
+    <details>
+        <summary>Skipped: @Count(_skipped.Length, "file that isn't a usable image", "files that aren't usable images"), @Count(Index.SkippedFolders, "template folder", "template folders")</summary>
+        <p class="hint">Only PNG, JPEG and WebP images are used. Folders starting with "!" are left out. Nothing skipped is ever downloaded.</p>
+        <ul class="hint">
+            @foreach (var file in _skipped.Take(MaxListed))
+            {
+                <li>@(file.Folder.Length > 0 ? $"{file.Folder}{DriveFile.FolderSeparator}" : "")@file.Name</li>
+            }
+            @if (_skipped.Length > MaxListed)
+            {
+                <li>and @(_skipped.Length - MaxListed) more</li>
+            }
+        </ul>
+    </details>
+}
+
+@code {
+    private const int MaxNotes = 3, MaxListed = 200;
+
+    private DriveFile[] _skipped = [];
+    private string? _copied;
+    private bool _couldNotCopy;
+
+    [Parameter, EditorRequired] public DriveIndex Index { get; set; } = null!;
+
+    protected override void OnParametersSet() => _skipped = [.. Index.Skipped];
+
+    private static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
+
+    private static string Address(DriveFile file) => $"https://drive.google.com/open?id={file.Id}";
+
+    private async Task CopyAsync(DriveFile note)
+    {
+        try
+        {
+            await using var script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/copy.js");
+            await script.InvokeVoidAsync("copy", Address(note));
+            (_copied, _couldNotCopy) = (note.Id, false);
+        }
+        catch (JSException)
+        {
+            _couldNotCopy = true;
+        }
+    }
+}

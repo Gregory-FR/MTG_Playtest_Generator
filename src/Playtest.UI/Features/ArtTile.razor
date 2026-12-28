@@ -1,0 +1,57 @@
+@* One choice in the gallery. Its picture is only fetched while it is in view. *@
+@using Playtest.Core.Cards
+@inject ArtPreviews Previews
+@implements IDisposable
+
+<button type="button" class="art-tile @(IsChosen ? "chosen" : "")" data-art="@Id" aria-pressed="@(IsChosen ? "true" : "false")" @onclick="() => OnChoose.InvokeAsync(Option)">
+    <span class="art-frame">
+        @if (IsVisible)
+        {
+            <ArtPicture Art="_art" Name="@Name" NeedsFrame="Option.NeedsFrame" Message="@_problem" />
+        }
+    </span>
+    <strong>@Option.Style</strong>
+    <span class="hint">@Option.Source@(Option.Dpi is { } dpi ? $" · {dpi} DPI" : "")</span>
+    @if (Option.NeedsFrame)
+    {
+        <span class="art-badge">Needs a frame</span>
+    }
+</button>
+
+@code {
+    private CancellationTokenSource? _fetching;
+    private ArtRef _art = null!;
+    private string? _problem;
+    private bool _isDone;
+
+    [Parameter, EditorRequired] public ArtOption Option { get; set; } = null!;
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public bool IsChosen { get; set; }
+    [Parameter] public EventCallback<ArtOption> OnChoose { get; set; }
+
+    protected override void OnInitialized() => _art = Option.Art;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!IsVisible)
+        {
+            // Scrolled past. Give its place in the queue to the tiles being looked at.
+            _fetching?.Cancel();
+            _fetching = null;
+            return;
+        }
+        if (_isDone || _fetching is not null) return;
+
+        var stop = _fetching = new CancellationTokenSource();
+        try
+        {
+            (_art, _problem) = await Previews.GetAsync(Option.Art, stop.Token);
+            _isDone = true;
+        }
+        catch (OperationCanceledException) { } // asked for again if it comes back into view
+    }
+
+    public void Dispose() => _fetching?.Cancel();
+}
