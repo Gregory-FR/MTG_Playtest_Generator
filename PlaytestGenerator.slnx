@@ -1,8 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Playtest.Core/Playtest.Core.csproj" />
+    <Project Path="src/Playtest.ImageWorker/Playtest.ImageWorker.csproj" />
+    <Project Path="src/Playtest.Services/Playtest.Services.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Playtest.Core.Tests/Playtest.Core.Tests.csproj" />
+    <Project Path="tests/Playtest.Services.Tests/Playtest.Services.Tests.csproj" />
   </Folder>
 </Solution>

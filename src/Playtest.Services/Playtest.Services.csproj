@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Playtest.Core/Playtest.Core.csproj" />
+    <!-- Copied next to the app and started as a separate process. Its code is never loaded here. -->
+    <ProjectReference Include="../Playtest.ImageWorker/Playtest.ImageWorker.csproj" />
+  </ItemGroup>
+</Project>

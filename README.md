@@ -10,6 +10,8 @@ All app code is written for this project. Nothing is copied from other proxy too
 | Folder | What it holds |
 | --- | --- |
 | `src/Playtest.Core` | Card sizes, sheet layout and other rules. Knows nothing about screens or files |
+| `src/Playtest.Services` | Files on disk and image safety checks |
+| `src/Playtest.ImageWorker` | A small separate program that opens untrusted images and redraws them |
 | `tests` | Unit tests, one project per source project |
 
 ## Build and test
@@ -22,3 +24,14 @@ dotnet test
 
 Packages come from nuget.org only, with exact versions in `Directory.Packages.props` and
 contents recorded in each `packages.lock.json`. Known vulnerabilities fail the build.
+
+## Image safety
+
+Every image from outside goes through `IImageSanitizer` before anything else may use it:
+
+1. The download stops at a size cap and is held in memory, never saved.
+2. The first bytes must be a real PNG, JPEG or WebP header with sensible dimensions.
+3. A separate process decodes it, under time and memory limits, and draws a new PNG.
+4. Only that new PNG is stored. The original is thrown away.
+
+The separate process has limits but not its own locked-down Windows account.
