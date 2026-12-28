@@ -1,8 +1,237 @@
-<Dialog Title="Print PDF" OnClose="OnClose">
-    <p class="hint">Not built yet.</p>
+@using System.Globalization
+@using Playtest.Core.Images
+@using Playtest.Core.Printing
+@using Playtest.Core.Storage
+@inject ISheetPrinter Printer
+@inject IFileSaver Files
+@inject IImageLibrary Library
+@implements IDisposable
+
+<Dialog Title="Print PDF" OnClose="TryClose" Wide>
+    @if (_working is not null)
+    {
+        <p role="status">@Progress()</p>
+        <progress max="@Math.Max(1, _progress.Total)" value="@_progress.Drawn" aria-label="Progress"></progress>
+        <div class="actions">
+            <button type="button" @onclick="() => _working?.Cancel()">Cancel</button>
+        </div>
+    }
+    else
+    {
+        @if (_message is not null)
+        {
+            <p class="@(_failed ? "warning" : "")" role="status">@_message</p>
+        }
+        <form @onsubmit="SaveSheets">
+            <p>@Text.Cards(Project.Cards.Count) on @(Project.SheetCount == 1 ? "1 sheet" : $"{Project.SheetCount} sheets") of @Project.Paper.Name, with @Project.Cutter.BleedMm mm bleed. Marks: @Marks().</p>
+            @if (_warnings.Count > 0)
+            {
+                <div class="notice">
+                    <p>These won't print properly yet:</p>
+                    <ul>
+                        @foreach (var warning in _warnings)
+                        {
+                            <li>@(warning.Copies > 1 ? $"{warning.Copies} × " : "")@warning.Name: @warning.Reason</li>
+                        }
+                    </ul>
+                </div>
+            }
+            <label>Print quality
+                <select @bind="_dpi">
+                    <option value="600">Best (600 DPI)</option>
+                    <option value="300">Smaller file (300 DPI)</option>
+                </select>
+            </label>
+            <label class="tick"><input type="checkbox" @bind="_backs" @bind:after="Check" /> Add a page of card backs after each sheet</label>
+            @if (_backs)
+            {
+                <p class="hint">Print on both sides and choose “Flip on long edge”. If the backs land off-centre, move them here. Use a minus number for left or up.</p>
+                <div class="row">
+                    <label>Move backs right (mm)
+                        <input type="number" class="short" step="0.1" min="-@CutterProfile.MaxBackOffsetMm" max="@CutterProfile.MaxBackOffsetMm" @bind="_offsetX" @bind:event="oninput" />
+                    </label>
+                    <label>Move backs down (mm)
+                        <input type="number" class="short" step="0.1" min="-@CutterProfile.MaxBackOffsetMm" max="@CutterProfile.MaxBackOffsetMm" @bind="_offsetY" @bind:event="oninput" />
+                    </label>
+                </div>
+            }
+            <p><strong>When you print, choose “Actual size” or 100%, not “Fit to page”.</strong> Otherwise the cards won't match your cutter.</p>
+            <div class="actions compact">
+                <button type="button" @onclick="OnClose">Close</button>
+                <button type="submit" class="primary">@(_warnings.Count > 0 ? "Save PDF anyway" : "Save PDF")</button>
+            </div>
+        </form>
+
+        <form class="part" @onsubmit="SaveMeasurements">
+            <h3>Check your printer</h3>
+            <p class="hint">Printers often stretch or shrink a page slightly. Print the test sheet at Actual size, measure its two rulers, and type what you measured.</p>
+            <div class="row">
+                <label>@TestSheet.AcrossMm mm ruler across (mm)
+                    <input type="number" class="short" step="0.1" @bind="_across" @bind:event="oninput" />
+                </label>
+                <label>@TestSheet.DownMm mm ruler down (mm)
+                    <input type="number" class="short" step="0.1" @bind="_down" @bind:event="oninput" />
+                </label>
+            </div>
+            <p class="@(_measureFailed ? "warning" : "hint")" role="status">@(_measureMessage ?? DescribeCorrection())</p>
+            <div class="actions compact">
+                <button type="button" @onclick="SaveTestSheet">Save test sheet</button>
+                @if (Project.Cutter.Correction != PrinterCorrection.None)
+                {
+                    <button type="button" @onclick="() => SetCorrection(PrinterCorrection.None)">Remove correction</button>
+                }
+                <button type="submit">Use these measurements</button>
+            </div>
+        </form>
+    }
 </Dialog>
 
 @code {
+    private CancellationTokenSource? _working;
+    private SheetProgress _progress;
+    private IReadOnlyList<PrintWarning> _warnings = [];
+    private string? _message, _measureMessage;
+    private bool _failed, _measureFailed, _backs;
+    private int _dpi = (int)SheetOptions.DefaultDpi;
+    private double _offsetX, _offsetY;
+    private double? _across, _down;
+
     [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
     [Parameter] public EventCallback OnClose { get; set; }
+
+    private Project Project => Workspace.Project;
+
+    protected override void OnInitialized()
+    {
+        (_offsetX, _offsetY) = (Project.Cutter.BackOffsetXMm, Project.Cutter.BackOffsetYMm);
+        Check();
+    }
+
+    public void Dispose() => _working?.Cancel();
+
+    private void Check() => _warnings =
+        [.. PrintCheck.Cards(Project, Library), .. _backs ? PrintCheck.Backs(Project, Library) : []];
+
+    // A stray click outside the window must not throw away a long export. The Cancel button can.
+    private Task TryClose() => _working is null ? OnClose.InvokeAsync() : Task.CompletedTask;
+
+    private async Task SaveSheets()
+    {
+        if (Project.Cards.Count == 0)
+        {
+            Fail("There are no cards to print yet. Add some cards first.");
+            return;
+        }
+        if (_backs)
+        {
+            if (!(Math.Abs(_offsetX) <= CutterProfile.MaxBackOffsetMm && Math.Abs(_offsetY) <= CutterProfile.MaxBackOffsetMm))
+            {
+                Fail($"Backs can be moved by up to {CutterProfile.MaxBackOffsetMm} mm.");
+                return;
+            }
+            // Remembered with the cutter settings, because it depends on the printer.
+            var cutter = Project.Cutter with { BackOffsetXMm = _offsetX, BackOffsetYMm = _offsetY };
+            if (cutter != Project.Cutter) await Workspace.SetPrintSetupAsync(Project.Paper, cutter);
+        }
+        if (!SheetLayout.Create(Project.Paper, Project.Cutter).Fits)
+        {
+            Fail($"The cards don't fit on {Project.Paper.Name} with these settings. Choose less bleed or different paper in Print setup.");
+            return;
+        }
+
+        var (project, options) = (Project, new SheetOptions { Dpi = _dpi, IncludeBacks = _backs });
+        await Save($"{FileNames.Clean(project.Name)}.pdf", (file, progress, cancel) =>
+            Printer.WriteSheetsAsync(project, options, file, progress, cancel));
+    }
+
+    private Task SaveTestSheet() => Save($"Printer test sheet, {Project.Paper.Name}.pdf", (file, _, cancel) =>
+        Printer.WriteTestSheetAsync(Project.Paper, file, cancel));
+
+    private async Task Save(string name, Func<Stream, IProgress<SheetProgress>, CancellationToken, Task> write)
+    {
+        if (_working is not null) return;
+        using var working = _working = new CancellationTokenSource();
+        (_progress, _message, _failed) = (default, null, false);
+        var progress = new Progress<SheetProgress>(p =>
+        {
+            if (p.Drawn < _progress.Drawn) return; // reports can arrive out of order
+            _progress = p;
+            StateHasChanged();
+        });
+        try
+        {
+            _message = await Files.SaveAsync(name, (file, cancel) => write(file, progress, cancel), working.Token)
+                ? $"Saved {name}." : null;
+        }
+        catch (OperationCanceledException)
+        {
+            _message = "Cancelled. Nothing was saved.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Fail("The PDF couldn't be saved. If it is open in another program, close it there. Also check that the disk isn't full.");
+        }
+        finally
+        {
+            _working = null;
+        }
+    }
+
+    private void Fail(string message) => (_message, _failed) = (message, true);
+
+    private string Progress() => _progress switch
+    {
+        { Total: 0 } => "Getting ready…",
+        { Drawn: var drawn, Total: var total } when drawn == total => "Finishing the file…",
+        { Drawn: var drawn, Total: var total } => $"Drawing cards: {drawn} of {total} done.",
+    };
+
+    private string Marks()
+    {
+        var cutter = Project.Cutter;
+        string[] on =
+        [
+            .. cutter.PrintGuillotineMarks ? ["guillotine"] : Array.Empty<string>(),
+            .. cutter.PrintCentreMarks ? ["centre"] : Array.Empty<string>(),
+            .. cutter.PrintDieCorners ? ["green corners"] : Array.Empty<string>(),
+        ];
+        return on.Length == 0 ? "none" : string.Join(", ", on);
+    }
+
+    private async Task SaveMeasurements()
+    {
+        if (_across is not { } across || _down is not { } down)
+        {
+            FailMeasuring("Type both lengths first.");
+            return;
+        }
+        try
+        {
+            await SetCorrection(PrinterCorrection.FromMeasurement(TestSheet.AcrossMm, across, TestSheet.DownMm, down));
+        }
+        catch (ArgumentException e)
+        {
+            FailMeasuring(e.Message);
+        }
+    }
+
+    private async Task SetCorrection(PrinterCorrection correction)
+    {
+        var cutter = Project.Cutter with { Correction = correction };
+        if (!SheetLayout.Create(Project.Paper, cutter).Fits)
+        {
+            FailMeasuring($"With that correction the cards no longer fit on {Project.Paper.Name}. Choose less bleed in Print setup first.");
+            return;
+        }
+        await Workspace.SetPrintSetupAsync(Project.Paper, cutter);
+        (_across, _down, _measureMessage, _measureFailed) = (null, null, null, false);
+    }
+
+    private void FailMeasuring(string message) => (_measureMessage, _measureFailed) = (message, true);
+
+    private string DescribeCorrection() => Project.Cutter.Correction == PrinterCorrection.None
+        ? "No correction is being used."
+        : $"Pages are being scaled to {Percent(Project.Cutter.Correction.X)} across and {Percent(Project.Cutter.Correction.Y)} down to cancel out your printer.";
+
+    private static string Percent(double factor) => (factor * 100).ToString("0.##", CultureInfo.CurrentCulture) + "%";
 }

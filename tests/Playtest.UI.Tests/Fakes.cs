@@ -1,3 +1,4 @@
+using Playtest.Core.Cards;
 using Playtest.Core.Images;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
@@ -88,5 +89,24 @@ internal sealed class FakeRenderer : ICardRenderer
     {
         Drawn.Add(art);
         return Task.FromResult(new byte[] { 1, 2, 3 });
+    }
+}
+
+/// <summary>Knows every card unless told otherwise.</summary>
+internal sealed class FakeCards : ICardDatabase
+{
+    public HashSet<string> Unknown { get; } = [];
+    public bool IsOffline { get; set; }
+    public List<string> Asked { get; } = [];
+    public Func<string, CardInfo> Card { get; set; } = name => new CardInfo(name, [new CardFace(name, "", "", "")]);
+
+    public Task<CardLookup> FindAsync(IReadOnlyCollection<string> names, CancellationToken cancel = default)
+    {
+        if (IsOffline) throw new OutsideServiceException("Scryfall can't be reached.");
+        Asked.AddRange(names);
+        return Task.FromResult(new CardLookup(
+            names.Where(n => !Unknown.Contains(n)).DistinctBy(n => n.ToUpperInvariant())
+                .ToDictionary(n => n, Card, StringComparer.OrdinalIgnoreCase),
+            [.. names.Where(Unknown.Contains)]));
     }
 }

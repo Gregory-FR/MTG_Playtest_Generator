@@ -55,6 +55,12 @@ Every image from outside goes through `IImageSanitizer` before anything else may
 
 The separate process has limits but not its own locked-down Windows account.
 
+## Printing
+
+The print PDF has one page per sheet at the exact paper size, with cards drawn at 600 DPI. Pages of
+backs are mirrored left to right for "Flip on long edge". Print at Actual size, never Fit to page. The
+test sheet's rulers show how far a printer stretches the page, and the app then cancels it out.
+
 ## Saved files
 
 Projects are JSON files, one each, in a `Projects` folder. `settings.json` holds what every
@@ -65,3 +71,6 @@ Each file records a format version, and an older app refuses a newer file rather
 
 `AllowedHttp` is the only way out. Each feature names the exact hosts it needs; anything else,
 including a redirect elsewhere, is refused. Tests use made-up answers and never go online.
+
+Card names, text and printings come from `api.scryfall.com`, at most twice a second, and their pictures
+from `cards.scryfall.io`. Card text is remembered in `Cards/scryfall.json`, which is safe to delete.

@@ -1,0 +1,51 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using Playtest.Core.Cards;
+
+namespace Playtest.Services.Scryfall;
+
+/// <summary>Turns Scryfall's description of a card into ours.</summary>
+internal static class ScryfallJson
+{
+    public static CardInfo ReadCard(JsonElement card)
+    {
+        var faces = Faces(card).Select(ReadFace).ToImmutableList();
+        return new CardInfo(Text(card, "name") ?? faces[0].Name, faces)
+        {
+            Colors = ReadColors(card),
+            IsDoubleFaced = faces.Count > 1 &&
+                Text(card, "layout") is "transform" or "modal_dfc" or "double_faced_token" or "reversible_card",
+        };
+    }
+
+    /// <summary>The printed faces, or the card itself when it has only one.</summary>
+    public static IReadOnlyList<JsonElement> Faces(JsonElement card) =>
+        card.TryGetProperty("card_faces", out var faces) && faces.ValueKind == JsonValueKind.Array && faces.GetArrayLength() > 0
+            ? [.. faces.EnumerateArray()]
+            : [card];
+
+    public static string? Text(JsonElement parent, string name) =>
+        parent.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static CardFace ReadFace(JsonElement face) => new(
+        Text(face, "name") ?? throw new JsonException("A card has no name."),
+        Text(face, "mana_cost") ?? "", Text(face, "type_line") ?? "", Text(face, "oracle_text") ?? "")
+    {
+        FlavorText = Text(face, "flavor_text"),
+        Power = Text(face, "power"),
+        Toughness = Text(face, "toughness"),
+        Loyalty = Text(face, "loyalty"),
+        Defense = Text(face, "defense"),
+    };
+
+    // Double-faced cards list colours on each face rather than on the card.
+    private static string ReadColors(JsonElement card)
+    {
+        var found = Faces(card).Prepend(card)
+            .Where(e => e.TryGetProperty("colors", out var c) && c.ValueKind == JsonValueKind.Array)
+            .SelectMany(e => e.GetProperty("colors").EnumerateArray())
+            .Select(c => c.GetString())
+            .ToHashSet();
+        return string.Concat("WUBRG".Where(c => found.Contains(c.ToString())));
+    }
+}

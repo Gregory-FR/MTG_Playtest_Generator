@@ -2,6 +2,7 @@ using System.Globalization;
 using AngleSharp.Dom;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Playtest.Core.Cards;
 using Playtest.Core.Images;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
@@ -23,6 +24,7 @@ public sealed class MainScreenTests : BunitContext
         Services.AddSingleton<IProjectStore>(_projects);
         Services.AddSingleton<ISettingsStore>(_settings);
         Services.AddSingleton<ICardRenderer>(_renderer);
+        Services.AddSingleton<ICardDatabase>(new FakeCards());
         Services.AddPlaytestUi();
     }
 

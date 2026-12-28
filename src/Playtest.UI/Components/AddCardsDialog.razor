@@ -1,36 +1,118 @@
-<Dialog Title="Add cards" OnClose="OnClose" ContentTakesFocus>
-    <form @onsubmit="Submit">
+@using Playtest.Core.Cards
+@inject ICardDatabase Database
+@implements IDisposable
+
+<Dialog Title="Add cards" OnClose="OnClose" ContentTakesFocus Wide>
+    <form @onsubmit="AddOne">
         <div class="row">
             <label class="grow">Card name
-                <input @ref="_input" @bind="_name" @bind:event="oninput" maxlength="200" />
+                <input @ref="_input" @bind="_name" @bind:event="oninput" maxlength="@Decklist.MaxNameLength" />
             </label>
             <label>Copies
                 <input type="number" class="short" min="1" max="@Project.MaxCopiesPerAdd" @bind="_copies" @bind:event="oninput" />
             </label>
         </div>
-        <p class="hint" role="status">@(_message ?? "Names aren't checked against real cards yet. Pasting a whole decklist comes with the Sheets feature.")</p>
-        <div class="actions">
-            <button type="button" @onclick="OnClose">Done</button>
+        <p class="hint" role="status">@(_message ?? "Names are checked on Scryfall, so spelling mistakes are caught.")</p>
+        <div class="actions compact">
             <button type="submit" class="primary">Add</button>
+        </div>
+    </form>
+
+    @if (_unchecked.Count > 0)
+    {
+        <div class="part notice" role="alert">
+            <p>@_unreachable</p>
+            <p>@Text.Cards(_unchecked.Sum(c => c.Copies)) not added yet: @string.Join(", ", _unchecked.Take(5).Select(c => c.Name))@(_unchecked.Count > 5 ? $" and {_unchecked.Count - 5} more" : "").</p>
+            <div class="actions">
+                <button type="button" @onclick="() => _unchecked.Clear()">Leave out</button>
+                <button type="button" @onclick="AddUnchecked">Add without checking</button>
+                <button type="button" class="primary" @onclick="TryAgain">Try again</button>
+            </div>
+        </div>
+    }
+
+    @if (_fixes.Count > 0)
+    {
+        <form class="part" @onsubmit="CheckFixes">
+            <h3>Not added yet</h3>
+            <p class="hint">Correct a line and check it again, or add it as it is.</p>
+            <ul class="fixes">
+                @foreach (var fix in _fixes)
+                {
+                    <li @key="fix">
+                        <input aria-label="@(fix.Line is { } n ? $"Line {n}" : "Card")" @bind="fix.Text" @bind:event="oninput" />
+                        <button type="button" @onclick="() => AddAnyway(fix)">Add anyway</button>
+                        <button type="button" @onclick="() => _fixes.Remove(fix)">Leave out</button>
+                        <span class="hint">@(fix.Line is { } line ? $"Line {line}. " : "")@fix.Reason</span>
+                    </li>
+                }
+            </ul>
+            <div class="actions compact">
+                <button type="submit" class="primary">Check again</button>
+            </div>
+        </form>
+    }
+
+    <form class="part" @onsubmit="AddList">
+        <label>Or paste a whole decklist
+            <textarea @bind="_list" @bind:event="oninput" rows="8" spellcheck="false" placeholder="@Example"></textarea>
+        </label>
+        <div class="ticks">
+            <label class="tick"><input type="checkbox" @bind="_sideboard" /> Include the sideboard</label>
+            <label class="tick"><input type="checkbox" @bind="_maybeboard" /> Include the maybeboard</label>
+        </div>
+        @if (_listMessage is not null)
+        {
+            <p class="hint" role="status">@_listMessage</p>
+        }
+        <div class="actions compact">
+            <button type="submit" class="primary">Add decklist</button>
+            <button type="button" @onclick="OnClose">Done</button>
         </div>
     </form>
 </Dialog>
 
 @code {
-    private ElementReference _input;
-    private string _name = "";
-    private int _copies = 1;
-    private string? _message;
+    /// <summary>More than this at once is far likelier to be a mistake than a deck.</summary>
+    private const int MaxCardsPerList = 2000;
 
-    [Parameter] public EventCallback<(string Name, int Copies)> OnAdd { get; set; }
+    private const string Example = "4 Stomping Ground\n1 Ghalta, Primal Hunger (RIX) 130";
+
+    private readonly CancellationTokenSource _closed = new();
+    private readonly List<(string Name, int Copies)> _unchecked = [];
+    private readonly List<Fix> _fixes = [];
+
+    private ElementReference _input;
+    private string _name = "", _list = "", _unreachable = "";
+    private int _copies = 1;
+    private bool _sideboard = true, _maybeboard;
+    private string? _message, _listMessage;
+
+    [Parameter] public EventCallback<IReadOnlyList<(string Name, int Copies)>> OnAdd { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>A line waiting to be corrected.</summary>
+    private sealed class Fix(int? line, string text, string reason)
+    {
+        public int? Line => line;
+        public string Text { get; set; } = text;
+        public string Reason { get; set; } = reason;
+    }
+
+    private readonly record struct Wanted(int? Line, string Name, int Copies);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender) await _input.FocusAsync();
     }
 
-    private async Task Submit()
+    public void Dispose()
+    {
+        _closed.Cancel();
+        _closed.Dispose();
+    }
+
+    private async Task AddOne()
     {
         // Said here rather than by disabling the button, which would ignore a quick press of Enter.
         if (string.IsNullOrWhiteSpace(_name) || _copies is < 1 or > Project.MaxCopiesPerAdd)
@@ -38,9 +120,140 @@
             _message = $"Enter a card name, and between 1 and {Project.MaxCopiesPerAdd} copies.";
             return;
         }
-        await OnAdd.InvokeAsync((_name.Trim(), _copies));
-        _message = $"Added {_copies} × {_name.Trim()}.";
-        (_name, _copies) = ("", 1);
+        // Cleared before checking, so the next name can be typed straight away.
+        var wanted = new Wanted(null, _name.Trim(), _copies);
+        (_name, _copies, _message) = ("", 1, $"Checking {wanted.Name}…");
         await _input.FocusAsync();
+        _message = await CheckAndAdd([wanted]);
+    }
+
+    private async Task AddList()
+    {
+        var list = Decklist.Parse(_list);
+        var included = list.Cards.Where(c => c.Section switch
+        {
+            DeckSection.Sideboard => _sideboard,
+            DeckSection.Maybeboard => _maybeboard,
+            _ => true,
+        }).ToArray();
+        if (list.Cards.Count == 0 && list.Problems.Count == 0)
+        {
+            _listMessage = "Paste a decklist first, with one card on each line.";
+            return;
+        }
+        if (included.Sum(c => (long)c.Copies) > MaxCardsPerList)
+        {
+            _listMessage = $"That is more than {MaxCardsPerList} cards. Check the numbers, or add it in smaller parts.";
+            return;
+        }
+
+        _list = "";
+        _listMessage = "Checking the names…";
+        _fixes.AddRange(list.Problems.Select(p => new Fix(p.Line, p.Text, p.Reason)));
+        var leftOut = list.Cards.Sum(c => c.Copies) - included.Sum(c => c.Copies);
+        var result = await CheckAndAdd([.. included.Select(c => new Wanted(c.Line, c.Name, c.Copies))]);
+        _listMessage = leftOut == 0 ? result : $"{result} Left out {Text.Cards(leftOut)} from the {LeftOutSections(list)}.";
+    }
+
+    private string LeftOutSections(Decklist list) => string.Join(" and ", new[]
+    {
+        !_sideboard && list.Cards.Any(c => c.Section == DeckSection.Sideboard) ? "sideboard" : null,
+        !_maybeboard && list.Cards.Any(c => c.Section == DeckSection.Maybeboard) ? "maybeboard" : null,
+    }.OfType<string>());
+
+    private async Task CheckFixes()
+    {
+        var wanted = new List<Wanted>();
+        foreach (var fix in _fixes.ToArray())
+        {
+            if (Read(fix) is not { } card) continue;
+            _fixes.Remove(fix); // comes back if it still isn't found
+            wanted.Add(card);
+        }
+        if (wanted.Count > 0) _listMessage = await CheckAndAdd(wanted);
+    }
+
+    private async Task AddAnyway(Fix fix)
+    {
+        if (Read(fix) is not { } card) return;
+        _fixes.Remove(fix);
+        await Add([(card.Name, card.Copies)]);
+        _listMessage = $"Added {card.Copies} × {card.Name}, unchecked.";
+    }
+
+    private async Task TryAgain()
+    {
+        var wanted = _unchecked.Select(c => new Wanted(null, c.Name, c.Copies)).ToArray();
+        _unchecked.Clear();
+        _listMessage = await CheckAndAdd(wanted);
+    }
+
+    private async Task AddUnchecked()
+    {
+        var cards = _unchecked.ToArray();
+        _unchecked.Clear();
+        await Add(cards);
+        _listMessage = $"Added {Text.Cards(cards.Sum(c => c.Copies))}, unchecked.";
+    }
+
+    /// <summary>Adds what is found and keeps the rest on screen. Returns what to tell the person.</summary>
+    private async Task<string> CheckAndAdd(IReadOnlyList<Wanted> wanted)
+    {
+        CardLookup lookup;
+        try
+        {
+            lookup = await Database.FindAsync([.. wanted.Select(w => w.Name)], _closed.Token);
+        }
+        catch (OutsideServiceException e)
+        {
+            _unreachable = e.Message;
+            _unchecked.AddRange(wanted.Select(w => (w.Name, w.Copies)));
+            return "The names couldn't be checked.";
+        }
+        catch (OperationCanceledException)
+        {
+            return "";
+        }
+
+        var found = new List<(string Name, int Copies)>();
+        var missing = 0;
+        foreach (var w in wanted)
+        {
+            if (lookup.Found.TryGetValue(w.Name, out var card))
+            {
+                // A card with two sides is known by its front, as that is what gets printed.
+                found.Add((card.IsDoubleFaced ? card.Faces[0].Name : card.Name, w.Copies));
+                continue;
+            }
+            missing++;
+            _fixes.Add(new Fix(w.Line, $"{w.Copies} {w.Name}", "No card with this name was found."));
+        }
+        _fixes.Sort((a, b) => (a.Line ?? 0).CompareTo(b.Line ?? 0));
+        if (found.Count > 0) await Add(found);
+
+        var added = found switch
+        {
+            [] => "Nothing was added.",
+            [var one] => $"Added {one.Copies} × {one.Name}.",
+            _ => $"Added {Text.Cards(found.Sum(c => c.Copies))}.",
+        };
+        return missing switch
+        {
+            0 => added,
+            1 => $"{added} 1 name wasn't found.",
+            _ => $"{added} {missing} names weren't found.",
+        };
+    }
+
+    private Task Add(IReadOnlyList<(string Name, int Copies)> cards) => OnAdd.InvokeAsync(cards);
+
+    /// <summary>Reads a corrected line, or explains on it why it can't be used.</summary>
+    private static Wanted? Read(Fix fix)
+    {
+        var list = Decklist.Parse(fix.Text);
+        if (list.Cards is [var card] && list.Problems.Count == 0)
+            return new Wanted(fix.Line, card.Name, card.Copies);
+        fix.Reason = list.Problems is [var problem, ..] ? problem.Reason : "There is no card name on this line.";
+        return null;
     }
 }

@@ -77,7 +77,7 @@
     @switch (_window)
     {
         case Window.AddCards:
-            <AddCardsDialog OnAdd="c => Workspace.EditAsync(p => p.AddCards(c.Name, c.Copies))" OnClose="Close" />
+            <AddCardsDialog OnAdd="cards => Workspace.EditAsync(p => cards.Aggregate(p, (q, c) => q.AddCards(c.Name, c.Copies)))" OnClose="Close" />
             break;
         case Window.Open:
             <OpenDialog Workspace="Workspace" OnOpen="id => LeaveProject(() => Workspace.OpenAsync(id))" OnClose="Close" />

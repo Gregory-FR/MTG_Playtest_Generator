@@ -66,6 +66,8 @@ public sealed class SheetLayout
             throw new ArgumentOutOfRangeException(nameof(profile), "Card size must be greater than zero.");
         if (!profile.Correction.IsValid)
             throw new ArgumentOutOfRangeException(nameof(profile), "Printer correction must be within 5%.");
+        if (!(Math.Abs(profile.BackOffsetXMm) <= CutterProfile.MaxBackOffsetMm && Math.Abs(profile.BackOffsetYMm) <= CutterProfile.MaxBackOffsetMm))
+            throw new ArgumentOutOfRangeException(nameof(profile), $"Backs can't be moved more than {CutterProfile.MaxBackOffsetMm} mm.");
         return new SheetLayout(paper, profile);
     }
 

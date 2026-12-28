@@ -1,3 +1,4 @@
+using Playtest.Core.Storage;
 using Playtest.Preview;
 using Playtest.Services.Registration;
 using Playtest.UI;
@@ -14,6 +15,7 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddPlaytest(data);
 builder.Services.AddPlaytestUi();
 builder.Services.AddSingleton<Playtest.Core.Storage.IFolderPicker>(new PreviewFolderPicker(data));
+builder.Services.AddSingleton<IFileSaver>(new ExportsFolderSaver(Path.Combine(data, "Exports")));
 
 var app = builder.Build();
 app.Use((context, next) =>

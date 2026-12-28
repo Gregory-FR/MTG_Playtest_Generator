@@ -3,6 +3,7 @@ using System.Windows;
 using Microsoft.AspNetCore.Components.WebView;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
+using Playtest.Core.Storage;
 using Playtest.Services.Registration;
 using Playtest.UI;
 
@@ -22,6 +23,7 @@ public partial class MainWindow : Window
         services.AddPlaytest(DataFolder);
         services.AddPlaytestUi();
         services.AddSingleton<Core.Storage.IFolderPicker>(new WindowsFolderPicker(this));
+        services.AddSingleton<IFileSaver, DialogFileSaver>();
         Web.Services = services.BuildServiceProvider();
 
         Web.BlazorWebViewInitializing += (_, e) => e.UserDataFolder = Path.Combine(DataFolder, "WebView");
