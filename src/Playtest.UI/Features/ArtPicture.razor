@@ -48,7 +48,7 @@ else
         var card = CardFormat.Standard;
         try
         {
-            if ((Art.LibraryKey ?? Art.PreviewKey) is not { } key || !Library.Contains(key)) return card;
+            if (Art.BestKey is not { } key || !Library.Contains(key)) return card;
             using var stream = Library.OpenRead(key);
             return ImageHeader.TryReadPng(stream) is { } image
                 ? new CardFormat("Art", card.WidthMm, Math.Round(card.WidthMm * Math.Clamp((double)image.Height / image.Width, .2, 5), 1), 0)

@@ -11,7 +11,7 @@
         <div class="backs" role="group" aria-label="Card backs">
             @foreach (var back in Choices)
             {
-                <button type="button" class="back-choice" aria-pressed="@(back.IsSameArt(Current) ? "true" : "false")" @key="(back.Kind, back.Key)" @onclick="() => Choose(back)">
+                <button type="button" class="back-choice" aria-pressed="@(back.IsSameArt(Current) ? "true" : "false")" @key="back.Id" @onclick="() => Choose(back)">
                     <span class="back-picture" aria-hidden="true"><CardPicture Art="back" Name="@back.Label" Card="Card" /></span>
                     <span class="back-label">@back.Label</span>
                 </button>
@@ -58,7 +58,7 @@
 
     // A project can use a back that isn't in the list, such as one uploaded long ago.
     private IEnumerable<ArtRef> Choices =>
-        CardBacks.BuiltIn.Prepend(_magic).Concat(Workspace.Settings.UploadedBacks.Where(b => Library.Contains(b.LibraryKey ?? ""))).Append(Current).DistinctBy(b => (b.Kind, b.Key));
+        CardBacks.BuiltIn.Prepend(_magic).Concat(Workspace.Settings.UploadedBacks.Where(b => Library.Contains(b.LibraryKey ?? ""))).Append(Current).DistinctBy(b => b.Id);
 
     private ArtRef _magic = CardBacks.Magic;
 

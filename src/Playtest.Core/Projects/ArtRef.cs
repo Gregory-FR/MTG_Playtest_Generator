@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Playtest.Core.Projects;
 
 public enum ArtKind { BuiltIn, Upload, Drive, Scryfall, Custom, Frame }
@@ -12,8 +14,15 @@ public sealed record ArtRef(ArtKind Kind, string Key, string Label, string? Libr
     /// <summary>True when this art can be printed as it is.</summary>
     public bool IsReadyToPrint => Kind == ArtKind.BuiltIn || LibraryKey is not null;
 
-    /// <summary>True for the same art, whether or not its images have been fetched.</summary>
-    public bool IsSameArt(ArtRef? other) => other is not null && Kind == other.Kind && Key == other.Key;
+    /// <summary>The same for the same art, whether or not its images have been fetched.</summary>
+    [JsonIgnore] public (ArtKind Kind, string Key) Id => (Kind, Key);
+
+    public bool IsSameArt(ArtRef? other) => Id == other?.Id;
+
+    /// <summary>The library's best copy: full size, or else the preview.</summary>
+    [JsonIgnore] public string? BestKey => LibraryKey ?? PreviewKey;
+
+    [JsonIgnore] public IEnumerable<string> Images => new[] { LibraryKey, PreviewKey }.OfType<string>();
 
     /// <summary>True when the app can get this art's images again by itself, so deleting them loses nothing.</summary>
     public bool CanBeFetchedAgain => Kind is ArtKind.Scryfall or ArtKind.Drive or ArtKind.Frame;

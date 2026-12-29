@@ -109,8 +109,8 @@ public sealed partial class ArtCleanup : IDisposable
     {
         if (IsChoosing) return [];
         // By art and not by picture, as a card's own picture may have arrived without being noted on the card yet.
-        var chosen = ArtIn(_workspace.Project).Select(a => (a.Kind, a.Key)).ToHashSet();
-        return _previews.Fetched.Where(a => a.CanBeFetchedAgain && !chosen.Contains((a.Kind, a.Key))).Select(a => a.PreviewKey).OfType<string>();
+        var chosen = ArtIn(_workspace.Project).Select(a => a.Id).ToHashSet();
+        return _previews.Fetched.Where(a => a.CanBeFetchedAgain && !chosen.Contains(a.Id)).Select(a => a.PreviewKey).OfType<string>();
     }
 
     private void OnChanged()
@@ -124,7 +124,7 @@ public sealed partial class ArtCleanup : IDisposable
             var cards = now.Cards.DistinctBy(c => c.Id).ToDictionary(c => c.Id);
             foreach (var old in before.Cards)
                 if (cards.TryGetValue(old.Id, out var card) && old.Art is { CanBeFetchedAgain: true } art && !art.IsSameArt(card.Art))
-                    _replaced.UnionWith(new[] { art.LibraryKey, art.PreviewKey }.OfType<string>());
+                    _replaced.UnionWith(art.Images);
         }
         if (_replaced.Count > 0) _ = CleanSoonAsync();
     }
@@ -161,7 +161,7 @@ public sealed partial class ArtCleanup : IDisposable
 
     private static IEnumerable<string> ImagesIn(Project project) => ArtIn(project).SelectMany(ImagesOf);
 
-    private static IEnumerable<string> ImagesOf(ArtRef art) => new[] { art.LibraryKey, art.PreviewKey }.OfType<string>().Concat(OwnPictures(art));
+    private static IEnumerable<string> ImagesOf(ArtRef art) => art.Images.Concat(OwnPictures(art));
 
     /// <summary>A real frame around someone's own picture names that picture in its key.</summary>
     private static IEnumerable<string> OwnPictures(ArtRef art) => ImageKey().Matches(art.Key).Select(m => m.Value);

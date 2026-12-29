@@ -292,7 +292,7 @@
                 {
                     Name = start.CardName ?? "",
                     Nickname = start.Nickname,
-                    ArtKey = start.Art?.LibraryKey ?? start.Art?.PreviewKey,
+                    ArtKey = start.Art?.BestKey,
                 },
             };
             _realName = start.RealCardName ?? "";

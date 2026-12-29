@@ -32,7 +32,7 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
 
     private void Draw(SKCanvas canvas, ArtRef? art, string name, CardFormat card, double bleedMm)
     {
-        var key = art?.LibraryKey ?? art?.PreviewKey;
+        var key = art?.BestKey;
         if (key is not null && library.Contains(key))
             DrawArt(canvas, key, card, bleedMm);
         else if (art is null || !BuiltInBacks.TryDraw(canvas, art, card))

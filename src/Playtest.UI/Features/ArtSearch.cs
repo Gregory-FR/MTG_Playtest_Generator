@@ -57,7 +57,7 @@ public sealed class ArtSearch(IEnumerable<IArtFinder> finders, string cardName, 
     private void Update()
     {
         if (_stop.IsCancellationRequested) return;
-        var all = _answers.SelectMany(a => a).DistinctBy(o => (o.Art.Kind, o.Art.Key)).ToList();
+        var all = _answers.SelectMany(a => a).DistinctBy(o => o.Art.Id).ToList();
         if (!IsBusy && current is not null && !all.Any(o => o.Art.IsSameArt(current)))
             all.Insert(0, new ArtOption(current, current.Label, "Already on this card"));
         Options = all;

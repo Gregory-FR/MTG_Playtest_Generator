@@ -7,7 +7,7 @@
     <div class="art-frame">
         @if (Card.Art is { } art)
         {
-            <ArtPicture @key="(art.Kind, art.Key)" Art="art" Name="@Card.Name" NeedsFrame="Current?.NeedsFrame ?? false" Message="@_problem" />
+            <ArtPicture @key="art.Id" Art="art" Name="@Card.Name" NeedsFrame="Current?.NeedsFrame ?? false" Message="@_problem" />
         }
         else
         {

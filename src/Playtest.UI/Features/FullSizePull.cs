@@ -36,7 +36,7 @@ public sealed class FullSizePull(Workspace workspace, IEnumerable<IArtFinder> fi
         var wanted = project.Cards.SelectMany(c => new[] { (Art: c.Art, c.Name), (Art: c.Back, c.Name) })
             .Append((Art: project.Back, Name: "Card back"))
             .Where(use => Waiting(use.Art))
-            .GroupBy(use => (use.Art!.Kind, use.Art.Key))
+            .GroupBy(use => use.Art!.Id)
             .Select(g => (Art: g.First().Art!, Cards: string.Join(", ", g.Select(use => use.Name).Distinct(StringComparer.OrdinalIgnoreCase))))
             .ToArray();
 

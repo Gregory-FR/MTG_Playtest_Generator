@@ -48,7 +48,7 @@ public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders
     /// was open, or when undo brings back art whose picture was deleted.
     /// </summary>
     public Task ShowMissingAsync() => Task.WhenAll(workspace.Project.Cards.Select(c => c.Art).Append(workspace.Project.Back).OfType<ArtRef>()
-        .Where(a => !ArtPreviews.HasPicture(a) && _finders.Any(f => f.Handles(a))).DistinctBy(a => (a.Kind, a.Key)).Select(ShowAsync).ToArray());
+        .Where(a => !ArtPreviews.HasPicture(a) && _finders.Any(f => f.Handles(a))).DistinctBy(a => a.Id).Select(ShowAsync).ToArray());
 
     private async Task FillAsync()
     {
@@ -136,7 +136,7 @@ public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders
 
     private async Task ShowAsync(ArtRef art)
     {
-        if (!_loading.Add((art.Kind, art.Key))) return; // already on its way
+        if (!_loading.Add(art.Id)) return; // already on its way
         try
         {
             for (var tries = 0; ; tries++)
@@ -160,7 +160,7 @@ public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders
         catch (OperationCanceledException) { }
         finally
         {
-            _loading.Remove((art.Kind, art.Key));
+            _loading.Remove(art.Id);
         }
     }
 }

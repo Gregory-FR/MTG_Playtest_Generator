@@ -181,7 +181,7 @@ public sealed class MpcExporter(ICardRenderer renderer, IImageLibrary library) :
 
     /// <summary>Identifies what the renderer will draw, or null when all it can draw is the name.</summary>
     private string? DrawnKey(ArtRef? art) =>
-        (art?.LibraryKey ?? art?.PreviewKey) is { } key && library.Contains(key) ? $"image:{key}"
+        art?.BestKey is { } key && library.Contains(key) ? $"image:{key}"
         : art is not null && CardBacks.IsBuiltIn(art) ? $"built-in:{art.Key}"
         : null;
 

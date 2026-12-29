@@ -14,7 +14,7 @@ public sealed class ArtPreviews(IEnumerable<IArtFinder> finders, IImageLibrary l
     public ArtRef Known(ArtRef art)
     {
         if (!art.CanBeFetchedAgain) return art;
-        var ready = _ready.GetValueOrDefault((art.Kind, art.Key));
+        var ready = _ready.GetValueOrDefault(art.Id);
         return art with { LibraryKey = Here(art.LibraryKey) ?? Here(ready?.LibraryKey), PreviewKey = Here(art.PreviewKey) ?? Here(ready?.PreviewKey) };
 
         string? Here(string? key) => key is not null && library.Contains(key) ? key : null;
@@ -42,7 +42,7 @@ public sealed class ArtPreviews(IEnumerable<IArtFinder> finders, IImageLibrary l
         try
         {
             var ready = await finder.FetchPreviewAsync(art, cancel);
-            _ready[(art.Kind, art.Key)] = ready;
+            _ready[art.Id] = ready;
             return (ready, null);
         }
         catch (Exception e) when (e is not OperationCanceledException)
