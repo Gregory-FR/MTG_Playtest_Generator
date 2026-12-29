@@ -1,9 +1,5 @@
 /* Adding cards and printing. */
 
-.fixes { list-style: none; margin: .6rem 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; max-height: 16rem; overflow: auto; }
-.fixes li { display: grid; grid-template-columns: 1fr auto auto; gap: .2rem .5rem; align-items: center; }
-.fixes li .hint { grid-column: 1 / -1; }
-.fixes input { min-width: 0; width: 100%; }
 
 .notice { padding: .7rem .9rem; border: 1px solid var(--line); border-left: 3px solid var(--warning); border-radius: 6px; background: var(--raised); }
 .notice ul { margin: .4rem 0 0; padding-left: 1.2rem; max-height: 9rem; overflow: auto; }

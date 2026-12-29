@@ -76,24 +76,6 @@ button.project-name:hover:not(:disabled) { background: var(--hover); border-colo
 .banner { display: flex; align-items: center; gap: .6rem; padding: .6rem 1rem; background: var(--raised); border-bottom: 1px solid var(--line); }
 
 main { flex: 1; min-height: 0; display: flex; position: relative; }
-.add-panel { width: 21rem; flex: none; margin: 1.4rem 0 1.4rem 1.5rem; padding: 1.2rem; align-self: flex-start; max-height: calc(100% - 2.8rem); overflow-y: auto; background: var(--bar); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 8px 26px #40365c1a; }
-.add-panel form { display: flex; flex-direction: column; gap: .5rem; }
-.add-panel form + form, .add-panel .part, .add-panel .part + form { margin-top: 1.2rem; }
-.add-panel label { font-weight: 600; }
-.add-panel p { margin: 0; }
-.add-panel h3 { margin: 0; font-size: 1rem; }
-.add-panel textarea { resize: vertical; padding: .7rem .9rem; line-height: 1.5; }
-.add-panel .actions { flex-wrap: wrap; justify-content: flex-start; margin-top: .6rem; }
-.add-panel .fixes li { grid-template-columns: 1fr 1fr; }
-.add-panel .fixes input { grid-column: 1 / -1; }
-.add-panel .fixes .hint { grid-row: 2; }
-.combo { position: relative; }
-.combo input { width: 100%; min-height: 2.9rem; font-size: 1.05rem; }
-.names { position: absolute; z-index: 3; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: .35rem; list-style: none; background: var(--bar); border: 1px solid var(--edge); border-radius: 12px; box-shadow: var(--float); }
-.names li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem .7rem; border-radius: 8px; cursor: pointer; }
-/* One mark for both the arrow keys and the mouse, as it is what Enter adds. */
-.names li[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
-.names li[aria-selected="true"] .hint { color: inherit; }
 
 
 .sheets { flex: 1; min-width: 0; overflow: auto; padding: 1.7rem 1.5rem 5rem; }
@@ -117,7 +99,6 @@ main { flex: 1; min-height: 0; display: flex; position: relative; }
 @media (max-width: 56rem) {
     .app { height: auto; min-height: 100%; }
     main { flex-direction: column; }
-    .add-panel { width: auto; margin: 1rem; align-self: stretch; max-height: none; overflow: visible; }
     .save-state, .zoom { position: fixed; }
     .save-state { left: 1rem; transform: none; }
     .key-bar { display: none; }
