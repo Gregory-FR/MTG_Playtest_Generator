@@ -37,14 +37,13 @@ public sealed class SetIconPackTests : IDisposable
     {
         var web = new FakeWeb(_ => Svg());
         var frames = new NoFrames();
-        using (var pack = Pack(web, frames))
-        {
-            var icon = pack.IconFor("fin")!;
-            await Task.WhenAll(pack.FetchAsync([icon, "img/a.png"], Cancel), pack.FetchAsync([icon], Cancel));
-            Assert.Equal("<svg/>", Encoding.UTF8.GetString(pack.Read(icon)));
-            Assert.Equal([1], pack.Read("img/a.png"));
-        }
-        using var later = Pack(web);
+        var pack = Pack(web, frames);
+        var icon = pack.IconFor("fin")!;
+        await Task.WhenAll(pack.FetchAsync([icon, "img/a.png"], Cancel), pack.FetchAsync([icon], Cancel));
+        Assert.Equal("<svg/>", Encoding.UTF8.GetString(pack.Read(icon)));
+        Assert.Equal([1], pack.Read("img/a.png"));
+
+        var later = Pack(web);
         await later.FetchAsync([later.IconFor("fin")!], Cancel);
         Assert.Equal("https://svgs.scryfall.io/sets/fin.svg", Assert.Single(web.Requests).AbsoluteUri);
         Assert.Equal(["img/a.png"], frames.Asked);
@@ -55,7 +54,7 @@ public sealed class SetIconPackTests : IDisposable
     {
         var status = HttpStatusCode.InternalServerError;
         var web = new FakeWeb(_ => new HttpResponseMessage(status));
-        using var pack = Pack(web);
+        var pack = Pack(web);
         var icon = pack.IconFor("zzz")!;
         await pack.FetchAsync([icon], Cancel);
         status = HttpStatusCode.NotFound;
@@ -72,7 +71,7 @@ public sealed class SetIconPackTests : IDisposable
     [InlineData("default")]
     public void Only_a_sets_code_leads_to_a_symbol(string set)
     {
-        using var pack = Pack(new FakeWeb(_ => Svg()));
+        var pack = Pack(new FakeWeb(_ => Svg()));
         Assert.Null(pack.IconFor(set));
         Assert.Throws<ArgumentException>(() => pack.Read("set-icons/a b.svg"));
     }

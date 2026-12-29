@@ -15,7 +15,7 @@ namespace Playtest.Services.Frames;
 /// which knows plain shapes and refuses a file with anything else in it.
 /// </summary>
 /// <param name="web">May contact only <see cref="Host"/>.</param>
-public sealed partial class SetIconPack(IFramePack frames, AllowedHttp web, string dataFolder) : IFramePack, IDisposable
+public sealed partial class SetIconPack(IFramePack frames, AllowedHttp web, string dataFolder) : IFramePack
 {
     public const string Host = "svgs.scryfall.io";
 
@@ -71,10 +71,4 @@ public sealed partial class SetIconPack(IFramePack frames, AllowedHttp web, stri
 
     [GeneratedRegex(@"\A[a-z0-9]{2,16}\z")]
     private static partial Regex SetName();
-
-    public void Dispose()
-    {
-        (frames as IDisposable)?.Dispose();
-        web.Dispose();
-    }
 }

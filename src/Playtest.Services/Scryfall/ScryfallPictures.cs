@@ -12,7 +12,7 @@ namespace Playtest.Services.Scryfall;
 /// </summary>
 /// <param name="web">May contact only <see cref="ScryfallArt.ImageHost"/>.</param>
 /// <param name="fetched">A file of its own, not shared with the Drives.</param>
-public sealed class ScryfallPictures(AllowedHttp web, IImageLibrary library, FetchedImages fetched) : IDisposable
+public sealed class ScryfallPictures(AllowedHttp web, IImageLibrary library, FetchedImages fetched)
 {
     private const int AtOnce = 6;
     private const long MaxBytes = 30 * 1024 * 1024;
@@ -36,6 +36,4 @@ public sealed class ScryfallPictures(AllowedHttp web, IImageLibrary library, Fet
     }
 
     private string? Have(string id) => fetched.Find(id, fullSize: true) is { } image && library.Contains(image.LibraryKey) ? image.LibraryKey : null;
-
-    public void Dispose() => web.Dispose();
 }

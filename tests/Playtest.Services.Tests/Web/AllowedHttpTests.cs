@@ -30,7 +30,7 @@ public class AllowedHttpTests
     private static async Task<List<Uri>> Get(string address, Func<HttpRequestMessage, HttpResponseMessage> answer, bool refused = false)
     {
         var web = new FakeWeb(answer);
-        using var http = new AllowedHttp(["good.example"], web);
+        var http = new AllowedHttp(["good.example"], web);
         var get = () => http.GetAsync(new Uri(address), TestContext.Current.CancellationToken);
         if (refused) await Assert.ThrowsAsync<OutsideServiceException>(get);
         else (await get()).Dispose();

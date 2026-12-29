@@ -9,7 +9,7 @@ namespace Playtest.Services.Scryfall;
 /// Every question the app asks Scryfall goes through here, one at a time and at the pace Scryfall
 /// allows. When told to slow down, it asks nothing more until the wait is over.
 /// </summary>
-public sealed class ScryfallApi(AllowedHttp http, TimeProvider? time = null) : IDisposable
+public sealed class ScryfallApi(AllowedHttp http, TimeProvider? time = null)
 {
     public const string Host = "api.scryfall.com";
 
@@ -79,10 +79,4 @@ public sealed class ScryfallApi(AllowedHttp http, TimeProvider? time = null) : I
 
     private static OutsideServiceException SlowDown(TimeSpan wait) =>
         new($"Scryfall asked the app to slow down. Wait {Math.Ceiling(wait.TotalSeconds):0} seconds, then try again.");
-
-    public void Dispose()
-    {
-        http.Dispose();
-        _oneAtATime.Dispose();
-    }
 }

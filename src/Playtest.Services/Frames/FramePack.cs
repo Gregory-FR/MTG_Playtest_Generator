@@ -16,7 +16,7 @@ namespace Playtest.Services.Frames;
 /// Every file was checked by hand beforehand and is listed with its SHA-256 in FramePack.txt. Anything that
 /// isn't exactly that file is thrown away unopened, and pictures are redrawn by our own checker as well.
 /// </summary>
-public sealed class FramePack : IFramePack, IDisposable
+public sealed class FramePack : IFramePack
 {
     public const string Host = "raw.githubusercontent.com";
 
@@ -112,6 +112,4 @@ public sealed class FramePack : IFramePack, IDisposable
         return list.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(l => l.Split(' ', 3))
             .ToDictionary(p => p[2], p => new Entry(p[0], int.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture)));
     }
-
-    public void Dispose() => _web.Dispose();
 }

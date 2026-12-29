@@ -43,14 +43,13 @@ public sealed class FramePackTests : IDisposable
     public async Task Files_are_downloaded_once_and_pictures_are_redrawn()
     {
         var web = Web(SymbolFile);
-        using (var pack = Pack(web))
-        {
-            await Task.WhenAll(pack.FetchAsync([Symbol, Frame], Cancel), pack.FetchAsync([Frame], Cancel));
-            Assert.Equal(SymbolFile, pack.Read(Symbol));
-            using var picture = SKBitmap.Decode(pack.Read(Frame));
-            Assert.Equal((40, 60, new SKColor(10, 200, 30)), (picture.Width, picture.Height, picture.GetPixel(5, 5)));
-        }
-        using var later = Pack(web);
+        var pack = Pack(web);
+        await Task.WhenAll(pack.FetchAsync([Symbol, Frame], Cancel), pack.FetchAsync([Frame], Cancel));
+        Assert.Equal(SymbolFile, pack.Read(Symbol));
+        using var picture = SKBitmap.Decode(pack.Read(Frame));
+        Assert.Equal((40, 60, new SKColor(10, 200, 30)), (picture.Width, picture.Height, picture.GetPixel(5, 5)));
+
+        var later = Pack(web);
         await later.FetchAsync([Symbol, Frame], Cancel);
         Assert.Equal(2, web.Requests.Count);
         Assert.All(web.Requests, r => Assert.StartsWith("/Investigamer/cardconjurer/2fcddba8966156d484cedf54d8214996748dd5e1/", r.AbsolutePath, StringComparison.Ordinal));
@@ -62,7 +61,7 @@ public sealed class FramePackTests : IDisposable
     [InlineData("<svg")]
     public async Task A_file_that_is_not_the_checked_one_is_never_kept(string swapped)
     {
-        using var pack = Pack(Web(Encoding.UTF8.GetBytes(swapped)));
+        var pack = Pack(Web(Encoding.UTF8.GetBytes(swapped)));
         await Assert.ThrowsAsync<OutsideServiceException>(() => pack.FetchAsync([Symbol], Cancel));
         Assert.Empty(Directory.EnumerateFiles(_folder.Path, "*", SearchOption.AllDirectories));
     }
@@ -70,7 +69,7 @@ public sealed class FramePackTests : IDisposable
     [Fact]
     public async Task A_symbol_changed_on_this_PC_is_refused()
     {
-        using var pack = Pack(Web(SymbolFile));
+        var pack = Pack(Web(SymbolFile));
         await pack.FetchAsync([Symbol], Cancel);
         await File.WriteAllTextAsync(Assert.Single(Directory.GetFiles(Path.Combine(_folder.Path, "frames"))), "<bad/>", Cancel);
         Assert.Throws<InvalidDataException>(() => pack.Read(Symbol));
@@ -80,7 +79,7 @@ public sealed class FramePackTests : IDisposable
     public async Task Files_outside_the_list_cannot_be_asked_for()
     {
         var web = Web(SymbolFile);
-        using var pack = Pack(web);
+        var pack = Pack(web);
         await Assert.ThrowsAsync<ArgumentException>(() => pack.FetchAsync(["launcher.exe"], Cancel));
         Assert.Empty(web.Requests);
     }
@@ -96,7 +95,7 @@ public sealed class FramePackTests : IDisposable
             Assert.InRange(f.Value.Bytes, 1, 10_000_000);
         });
         // The frames work out what they need from the list, so asking is enough to prove it's there.
-        using var pack = new FramePack(new AllowedHttp([FramePack.Host], Web([])), new WorkerImageSanitizer(), _folder.Path);
+        var pack = new FramePack(new AllowedHttp([FramePack.Host], Web([])), new WorkerImageSanitizer(), _folder.Path);
         foreach (var style in RealFrames.All(new FrameParts(pack)))
             foreach (var cost in new[] { "{W}", "{U}", "{B}", "{R}", "{G}", "{W}{U}", "{W}{U}{B}", "{X}{2/W}{G/U}{R/P}{S}{C}{E}{Q}", "" })
                 foreach (var type in new[] { "Creature", "Legendary Artifact", "Artifact — Vehicle", "Land — Plains", "Land — Swamp Forest", "Land" })

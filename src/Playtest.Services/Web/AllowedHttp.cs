@@ -5,9 +5,9 @@ namespace Playtest.Services.Web;
 
 /// <summary>
 /// The only way the app reaches the internet. Each client may contact only the hosts it names,
-/// over HTTPS, with no cookies, and every redirect is held to the same list.
+/// over HTTPS, with no cookies, and every redirect is held to the same list. Clients live as long as the app, so nothing disposes them.
 /// </summary>
-public sealed class AllowedHttp : IDisposable
+public sealed class AllowedHttp
 {
     private const int MaxRedirects = 5;
     private readonly HttpClient _client;
@@ -58,6 +58,4 @@ public sealed class AllowedHttp : IDisposable
 
     public Task<HttpResponseMessage> GetAsync(Uri address, CancellationToken cancel = default) =>
         SendAsync(() => new HttpRequestMessage(HttpMethod.Get, address), cancel);
-
-    public void Dispose() => _client.Dispose();
 }
