@@ -13,6 +13,7 @@ public sealed class ScryfallApi(AllowedHttp http, TimeProvider? time = null)
 {
     public const string Host = "api.scryfall.com";
 
+    private static readonly Uri Site = new($"https://{Host}");
     private const long MaxAnswerBytes = 30 * 1024 * 1024;
     private static readonly TimeSpan Gap = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan Lockout = TimeSpan.FromSeconds(30);
@@ -23,9 +24,30 @@ public sealed class ScryfallApi(AllowedHttp http, TimeProvider? time = null)
     private long _lockedAt;
     private TimeSpan _lockedFor;
 
-    /// <summary>Asks one question. Returns null if Scryfall says there is no match. The caller disposes the answer.</summary>
-    /// <exception cref="OutsideServiceException">Scryfall can't be reached or asked the app to wait.</exception>
-    public async Task<JsonDocument?> AskAsync(Func<HttpRequestMessage> makeRequest, CancellationToken cancel)
+    /// <param name="address">Such as cards/search?q=forest, or a whole address.</param>
+    /// <inheritdoc cref="AskAsync"/>
+    public Task<T?> GetAsync<T>(string address, Func<JsonElement, T?> read, CancellationToken cancel) where T : class =>
+        AskAsync(new HttpRequestMessage(HttpMethod.Get, AddressOf(address)), read, cancel);
+
+    /// <summary>Asks one question. Returns null if Scryfall says there is no match.</summary>
+    /// <exception cref="OutsideServiceException">Scryfall can't be reached, asked the app to wait, or sent something that can't be read.</exception>
+    public async Task<T?> AskAsync<T>(HttpRequestMessage request, Func<JsonElement, T?> read, CancellationToken cancel) where T : class
+    {
+        if (await SendAsync(request, cancel) is not { } body) return null;
+        try
+        {
+            using var answer = JsonDocument.Parse(body);
+            return read(answer.RootElement);
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            throw new OutsideServiceException("Scryfall sent an answer the app couldn't read. Try again later.", e);
+        }
+    }
+
+    public static Uri AddressOf(string address) => new(Site, address);
+
+    private async Task<byte[]?> SendAsync(HttpRequestMessage request, CancellationToken cancel)
     {
         await _oneAtATime.WaitAsync(cancel);
         try
@@ -37,7 +59,7 @@ public sealed class ScryfallApi(AllowedHttp http, TimeProvider? time = null)
 
             try
             {
-                using var response = await http.SendAsync(makeRequest, cancel);
+                using var response = await http.SendAsync(request, cancel);
                 return await ReadAsync(response, cancel);
             }
             finally
@@ -51,7 +73,7 @@ public sealed class ScryfallApi(AllowedHttp http, TimeProvider? time = null)
         }
     }
 
-    private async Task<JsonDocument?> ReadAsync(HttpResponseMessage response, CancellationToken cancel)
+    private async Task<byte[]?> ReadAsync(HttpResponseMessage response, CancellationToken cancel)
     {
         switch (response.StatusCode)
         {
@@ -62,20 +84,9 @@ public sealed class ScryfallApi(AllowedHttp http, TimeProvider? time = null)
                 (_lockedAt, _lockedFor) = (_time.GetTimestamp(), asked > Lockout ? asked : Lockout);
                 throw SlowDown(_lockedFor);
         }
-        var body = await WebBody.ReadAsync(response, "Scryfall", MaxAnswerBytes, cancel)
+        return await WebBody.ReadAsync(response, "Scryfall", MaxAnswerBytes, cancel)
             ?? throw new OutsideServiceException("Scryfall sent an answer that was far too long, so it was ignored.");
-        try
-        {
-            return JsonDocument.Parse(body);
-        }
-        catch (JsonException e)
-        {
-            throw Unreadable(e);
-        }
     }
-
-    public static OutsideServiceException Unreadable(Exception e) =>
-        new("Scryfall sent an answer the app couldn't read. Try again later.", e);
 
     private static OutsideServiceException SlowDown(TimeSpan wait) =>
         new($"Scryfall asked the app to slow down. Wait {Math.Ceiling(wait.TotalSeconds):0} seconds, then try again.");

@@ -12,7 +12,6 @@ namespace Playtest.Services.Scryfall;
 /// <summary>Knows whose symbol each set wears. Promos and tokens mostly wear another set's. Scryfall's list is kept for a week.</summary>
 public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> files, string cacheFile, TimeProvider? time = null) : ISetSymbols
 {
-    private static readonly Uri Address = new($"https://{ScryfallApi.Host}/sets");
     private static readonly TimeSpan Fresh = TimeSpan.FromDays(7), AskAgain = TimeSpan.FromHours(1);
 
     private sealed record Entry(string Icon, string Name, string Released);
@@ -36,8 +35,7 @@ public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> f
     {
         if (FrameArt.SymbolOf(art) is { } chosen) return chosen;
         if (ScryfallArt.PrintingOf(art) is not { } printing) return null;
-        using var card = await api.AskAsync(() => new HttpRequestMessage(HttpMethod.Get, new Uri($"https://{ScryfallApi.Host}/cards/{printing:D}")), cancel);
-        return card is null || ScryfallJson.SetSymbol(card.RootElement) is not { Length: > 0 } printed ? null : await ForAsync(printed, cancel);
+        return await api.GetAsync($"cards/{printing:D}", ScryfallJson.SetSymbol, cancel) is { Length: > 0 } printed ? await ForAsync(printed, cancel) : null;
     }
 
     public async Task<IReadOnlyList<SetSymbolChoice>> ListAsync(CancellationToken cancel = default)
@@ -77,31 +75,28 @@ public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> f
 
     private async Task AskAsync(DateTimeOffset now, CancellationToken cancel)
     {
-        try
+        ImmutableDictionary<string, Entry>? sets = null;
+        try { sets = await api.GetAsync("sets", ReadSets, cancel); }
+        catch (OutsideServiceException) { } // an older list, or none, still gives most sets the right symbol
+        if (sets is null)
         {
-            using var answer = await api.AskAsync(() => new HttpRequestMessage(HttpMethod.Get, Address), cancel);
-            if (answer is null || !answer.RootElement.TryGetProperty("data", out var sets))
-            {
-                _failedAt = now;
-                return;
-            }
-            var icons = ImmutableDictionary.CreateBuilder<string, Entry>();
-            foreach (var set in sets.EnumerateArray())
-            {
-                if (ScryfallJson.Text(set, "code") is { } code && IconName().Match(ScryfallJson.Text(set, "icon_svg_uri") ?? "") is { Success: true } icon)
-                    icons[code] = new Entry(icon.Groups[1].Value, ScryfallJson.Text(set, "name") ?? code, ScryfallJson.Text(set, "released_at") ?? "");
-            }
-            _saved = new Saved(now, icons.ToImmutable());
-            await VersionedJson.WriteAsync(cacheFile, _saved, cancel);
+            _failedAt = now;
+            return;
         }
-        catch (Exception e) when (e is OutsideServiceException or InvalidOperationException)
+        _saved = new Saved(now, sets);
+        try { await VersionedJson.WriteAsync(cacheFile, _saved, cancel); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // good for now, and asked for again next time
+    }
+
+    private static ImmutableDictionary<string, Entry> ReadSets(JsonElement answer)
+    {
+        var sets = ImmutableDictionary.CreateBuilder<string, Entry>();
+        foreach (var set in answer.GetProperty("data").EnumerateArray())
         {
-            _failedAt = now; // an older list, or none, still gives most sets the right symbol
+            if (ScryfallJson.Text(set, "code") is { } code && IconName().Match(ScryfallJson.Text(set, "icon_svg_uri") ?? "") is { Success: true } icon)
+                sets[code] = new Entry(icon.Groups[1].Value, ScryfallJson.Text(set, "name") ?? code, ScryfallJson.Text(set, "released_at") ?? "");
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // Good for now, and asked for again next time.
-        }
+        return sets.ToImmutable();
     }
 
     private async Task LoadAsync(CancellationToken cancel)

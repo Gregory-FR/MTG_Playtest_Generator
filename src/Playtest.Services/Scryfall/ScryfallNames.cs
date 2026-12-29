@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 using Playtest.Core.Cards;
 using Playtest.Core.Projects;
 using Playtest.Services.Storage;
@@ -11,7 +12,6 @@ namespace Playtest.Services.Scryfall;
 /// </summary>
 public sealed class ScryfallNames(ScryfallApi api, string cacheFile, TimeProvider? time = null) : ICardNames
 {
-    private static readonly Uri Address = new($"https://{ScryfallApi.Host}/catalog/card-names");
     private static readonly TimeSpan Fresh = TimeSpan.FromDays(3), AskAgain = TimeSpan.FromMinutes(2);
 
     private sealed record Saved(DateTimeOffset At, ImmutableList<string> Names);
@@ -41,27 +41,21 @@ public sealed class ScryfallNames(ScryfallApi api, string cacheFile, TimeProvide
 
     private async Task AskAsync(DateTimeOffset now, CancellationToken cancel)
     {
-        try
+        ImmutableList<string>? names = null;
+        try { names = await api.GetAsync("catalog/card-names", ReadNames, cancel); }
+        catch (OutsideServiceException) { } // an older list is still a good one
+        if (names is null)
         {
-            using var answer = await api.AskAsync(() => new HttpRequestMessage(HttpMethod.Get, Address), cancel);
-            if (answer is null || !answer.RootElement.TryGetProperty("data", out var data))
-            {
-                _failedAt = now;
-                return;
-            }
-            var names = data.EnumerateArray().Select(n => n.GetString()).Where(n => !string.IsNullOrWhiteSpace(n)).OfType<string>().ToImmutableList();
-            (_index, _at) = (new CardNameIndex(names), now);
-            await VersionedJson.WriteAsync(cacheFile, new Saved(now, names), cancel);
+            _failedAt = now;
+            return;
         }
-        catch (Exception e) when (e is OutsideServiceException or InvalidOperationException)
-        {
-            _failedAt = now; // an older list is still a good one
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // Good for now, and asked for again next time.
-        }
+        (_index, _at) = (new CardNameIndex(names), now);
+        try { await VersionedJson.WriteAsync(cacheFile, new Saved(now, names), cancel); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // good for now, and asked for again next time
     }
+
+    private static ImmutableList<string> ReadNames(JsonElement answer) =>
+        [.. answer.GetProperty("data").EnumerateArray().Select(n => n.GetString()).OfType<string>().Where(n => !string.IsNullOrWhiteSpace(n))];
 
     private async Task LoadAsync(CancellationToken cancel)
     {

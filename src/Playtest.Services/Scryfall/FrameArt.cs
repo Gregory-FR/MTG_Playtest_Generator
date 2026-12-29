@@ -140,24 +140,20 @@ public sealed partial class FrameArt(ScryfallApi api, ScryfallPictures pictures,
     /// <summary>The art without its frame, from the printing the card uses now or else from the usual one.</summary>
     private async Task<(string Art, string Artist, string SetSymbol)?> FindArtAsync(string cardName, ArtRef? current, CancellationToken cancel)
     {
-        var page = current is not null && ScryfallArt.PrintingOf(current) is { } id ? $"{id:D}" : $"named?exact={Uri.EscapeDataString(cardName)}";
-        using var answer = await api.AskAsync(() => new HttpRequestMessage(HttpMethod.Get, new Uri($"https://{ScryfallApi.Host}/cards/{page}")), cancel);
-        if (answer is null) return null;
-        try
-        {
-            var card = answer.RootElement;
-            var asked = CardNames.Key(cardName);
-            var faces = ScryfallJson.Faces(card);
-            var face = faces.FirstOrDefault(f => CardNames.Key(ScryfallJson.Text(f, "name") ?? "") == asked, faces[0]);
-            var holder = face.TryGetProperty("image_uris", out _) ? face : card;
-            return holder.TryGetProperty("image_uris", out var sizes) && sizes.ValueKind == JsonValueKind.Object &&
-                (ScryfallArt.ImageAddress(ScryfallJson.Text(sizes, "art")) ?? ScryfallArt.ImageAddress(ScryfallJson.Text(sizes, "art_crop") is { } old ? Plan.Renewed(old) : null)) is { } art
-                ? (art.AbsoluteUri, ScryfallJson.Text(face, "artist") ?? ScryfallJson.Text(card, "artist") ?? "", await sets.ForAsync(ScryfallJson.SetSymbol(card), cancel)) : null;
-        }
-        catch (InvalidOperationException e)
-        {
-            throw ScryfallApi.Unreadable(e);
-        }
+        var page = current is not null && ScryfallArt.PrintingOf(current) is { } id ? $"cards/{id:D}" : $"cards/named?exact={Uri.EscapeDataString(cardName)}";
+        return await api.GetAsync(page, card => ReadArt(card, cardName), cancel) is { } found
+            ? (found.Item1, found.Item2, await sets.ForAsync(found.Item3, cancel)) : null;
+    }
+
+    private static Tuple<string, string, string>? ReadArt(JsonElement card, string cardName)
+    {
+        var asked = CardNames.Key(cardName);
+        var faces = ScryfallJson.Faces(card);
+        var face = faces.FirstOrDefault(f => CardNames.Key(ScryfallJson.Text(f, "name") ?? "") == asked, faces[0]);
+        var holder = face.TryGetProperty("image_uris", out _) ? face : card;
+        return holder.TryGetProperty("image_uris", out var sizes) && sizes.ValueKind == JsonValueKind.Object &&
+            (ScryfallArt.ImageAddress(ScryfallJson.Text(sizes, "art")) ?? ScryfallArt.ImageAddress(ScryfallJson.Text(sizes, "art_crop") is { } old ? Plan.Renewed(old) : null)) is { } art
+            ? Tuple.Create(art.AbsoluteUri, ScryfallJson.Text(face, "artist") ?? ScryfallJson.Text(card, "artist") ?? "", ScryfallJson.SetSymbol(card)) : null;
     }
 
     private async Task<string> FetchArtAsync(string address, CancellationToken cancel)

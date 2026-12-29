@@ -29,9 +29,8 @@ public sealed class AllowedHttp
 
     /// <summary>Headers arrive first, so a caller can stop part-way through a large body. The caller disposes the response.</summary>
     /// <exception cref="OutsideServiceException">The address isn't allowed, or the site can't be reached.</exception>
-    public async Task<HttpResponseMessage> SendAsync(Func<HttpRequestMessage> makeRequest, CancellationToken cancel = default)
+    public async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel = default)
     {
-        var request = makeRequest();
         for (var hop = 0; hop <= MaxRedirects; hop++)
         {
             var address = request.RequestUri!;
@@ -57,5 +56,5 @@ public sealed class AllowedHttp
     }
 
     public Task<HttpResponseMessage> GetAsync(Uri address, CancellationToken cancel = default) =>
-        SendAsync(() => new HttpRequestMessage(HttpMethod.Get, address), cancel);
+        SendAsync(new HttpRequestMessage(HttpMethod.Get, address), cancel);
 }

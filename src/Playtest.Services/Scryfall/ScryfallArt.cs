@@ -28,29 +28,25 @@ public sealed class ScryfallArt(ScryfallApi api, ScryfallPictures pictures, IIma
         if (name.Length == 0) return [];
 
         var found = new List<(ArtOption Option, bool IsNamed)>();
-        var page = new Uri($"https://{ScryfallApi.Host}/cards/search?q={Uri.EscapeDataString($"!\"{name}\"")}&unique=prints");
-        for (var i = 0; i < MaxPages && page is not null; i++)
+        var next = $"cards/search?q={Uri.EscapeDataString($"!\"{name}\"")}&unique=prints";
+        for (var i = 0; i < MaxPages && next is not null; i++)
         {
-            var address = page;
-            using var answer = await api.AskAsync(() => new HttpRequestMessage(HttpMethod.Get, address), cancel);
-            if (answer is null) break;
-            try
-            {
-                found.AddRange(answer.RootElement.GetProperty("data").EnumerateArray()
-                    .Select(card => (Option: ReadPrinting(card, cardName)!, IsNamed(card, cardName))).Where(p => p.Option is not null));
-                page = answer.RootElement.TryGetProperty("has_more", out var more) && more.ValueKind == JsonValueKind.True &&
-                    Uri.TryCreate(ScryfallJson.Text(answer.RootElement, "next_page"), UriKind.Absolute, out var next) ? next : null;
-            }
-            catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
-            {
-                throw ScryfallApi.Unreadable(e);
-            }
+            if (await api.GetAsync(next, a => ReadPage(a, cardName), cancel) is not { } page) break;
+            found.AddRange(page.Found);
+            next = page.Next;
         }
 
         // Scryfall also finds cards that only have this name on their second half. "Swords to Plowshares" is on
         // "Emeritus of Truce" too. Those are left out unless they are all there is.
         return [.. found.Where(p => p.IsNamed || !found.Exists(q => q.IsNamed)).Select(p => p.Option)];
     }
+
+    private sealed record Page(IReadOnlyList<(ArtOption, bool)> Found, string? Next);
+
+    private static Page ReadPage(JsonElement answer, string cardName) => new(
+        [.. answer.GetProperty("data").EnumerateArray().Select(card => (Option: ReadPrinting(card, cardName)!, IsNamed(card, cardName))).Where(p => p.Option is not null)],
+        answer.TryGetProperty("has_more", out var more) && more.ValueKind == JsonValueKind.True &&
+            Uri.TryCreate(ScryfallJson.Text(answer, "next_page"), UriKind.Absolute, out var next) ? next.AbsoluteUri : null);
 
     private static bool IsNamed(JsonElement card, string askedFor)
     {

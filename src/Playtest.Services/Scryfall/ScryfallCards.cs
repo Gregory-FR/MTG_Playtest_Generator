@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Net.Http.Json;
-using System.Text.Json;
 using Playtest.Core.Cards;
 using Playtest.Core.Projects;
 using Playtest.Services.Storage;
@@ -11,7 +10,6 @@ namespace Playtest.Services.Scryfall;
 public sealed class ScryfallCards(ScryfallApi api, string cacheFile) : ICardDatabase
 {
     private const int NamesPerRequest = 75;
-    private static readonly Uri Address = new($"https://{ScryfallApi.Host}/cards/collection");
 
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
     private readonly Dictionary<string, CardInfo> _byFullName = [];
@@ -59,20 +57,12 @@ public sealed class ScryfallCards(ScryfallApi api, string cacheFile) : ICardData
 
     private async Task AskAsync(string[] names, CancellationToken cancel)
     {
-        using var answer = await api.AskAsync(() => new HttpRequestMessage(HttpMethod.Post, Address)
+        var request = new HttpRequestMessage(HttpMethod.Post, ScryfallApi.AddressOf("cards/collection"))
         {
             Content = JsonContent.Create(new { identifiers = names.Select(n => new { name = n }) }),
-        }, cancel);
-        if (answer is null) return;
-        try
-        {
-            foreach (var card in answer.RootElement.GetProperty("data").EnumerateArray())
-                Remember(ScryfallJson.ReadCard(card));
-        }
-        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
-        {
-            throw ScryfallApi.Unreadable(e);
-        }
+        };
+        foreach (var card in await api.AskAsync(request, a => a.GetProperty("data").EnumerateArray().Select(ScryfallJson.ReadCard).ToArray(), cancel) ?? [])
+            Remember(card);
     }
 
     // Scryfall's list lookup knows a card with two names only by its first one. "SP//dr" is one name though, so
