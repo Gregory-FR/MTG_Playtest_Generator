@@ -77,19 +77,21 @@ public class WorkspaceTests
         Assert.True(workspace.HasUnsavedChanges);
     }
 
-    [Fact]
-    public async Task A_project_begun_while_another_is_saved_under_a_new_name_stays_open()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_project_begun_while_another_is_saved_stays_open_and_unnamed(bool isSaveAs)
     {
         var workspace = await Start();
         await workspace.EditAsync(p => p.AddCards("Forest"));
         var slow = _projects.Hold = new TaskCompletionSource();
-        var saving = workspace.SaveAsAsync("Deck");
+        var saving = isSaveAs ? workspace.SaveAsAsync("Deck") : workspace.SaveAsync();
         var beginning = workspace.NewAsync();
         slow.SetResult();
         Assert.True(await saving);
         await beginning;
 
-        Assert.Equal("Deck", Assert.Single(_projects.Saved.Values).Name);
+        Assert.Single(Assert.Single(_projects.Saved.Values).Cards);
         Assert.Empty(workspace.Project.Cards);
         Assert.False(workspace.HasBeenSaved);
     }

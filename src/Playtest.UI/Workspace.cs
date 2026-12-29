@@ -78,7 +78,8 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
             return false;
         if (ReferenceEquals(history.Current, project))
             history.MarkSaved();
-        HasBeenSaved = true;
+        if (ReferenceEquals(history, _history)) // another project may have been opened meanwhile
+            HasBeenSaved = true;
         Notify();
         return true;
     }
