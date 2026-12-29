@@ -65,24 +65,6 @@ internal sealed class FakeCards : ICustomCardStore
     }
 }
 
-internal sealed class FakeImages : IImageLibrary
-{
-    public Dictionary<string, string> Images { get; } = [];
-    public ImageRejection? Reject { get; set; }
-
-    public async Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default)
-    {
-        if (Reject is { } reason) throw new ImageRejectedException(reason);
-        using var reader = new StreamReader(untrusted);
-        var key = $"key{Images.Count + 1}";
-        Images[key] = await reader.ReadToEndAsync(cancel);
-        return key;
-    }
-
-    public bool Contains(string key) => Images.ContainsKey(key);
-    public Stream OpenRead(string key) => new MemoryStream(Encoding.UTF8.GetBytes(Images[key]));
-}
-
 internal sealed class FakeCardDatabase : ICardDatabase
 {
     public Dictionary<string, CardInfo> Cards { get; } = new(StringComparer.OrdinalIgnoreCase);

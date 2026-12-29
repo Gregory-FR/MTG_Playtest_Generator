@@ -55,13 +55,6 @@ internal sealed class FakeFinder(ArtKind kind, params ArtOption[] options) : IAr
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }
 
-internal sealed class EmptyLibrary : IImageLibrary
-{
-    public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default) => throw new NotSupportedException();
-    public bool Contains(string key) => false;
-    public Stream OpenRead(string key) => throw new FileNotFoundException();
-}
-
 public sealed class ArtChooserTests : BunitContext
 {
     private readonly FakeProjects _projects = new();
@@ -78,7 +71,7 @@ public sealed class ArtChooserTests : BunitContext
         Services.AddSingleton<IProjectStore>(_projects);
         Services.AddSingleton<ISettingsStore>(new FakeSettings());
         Services.AddSingleton<ICardRenderer>(new FakeRenderer());
-        Services.AddSingleton<IImageLibrary>(new EmptyLibrary());
+        Services.AddSingleton<IImageLibrary>(new FakeImages());
         Services.AddSingleton<IArtFinder>(_web); // registered out of order on purpose
         Services.AddSingleton<IArtFinder>(_drive);
         Services.AddScreenFakes();
@@ -327,7 +320,7 @@ public sealed class ArtChooserTests : BunitContext
         JSInterop.SetupModule("./_content/Playtest.UI/creator.js").Mode = JSRuntimeMode.Loose;
         Services.AddSingleton<Playtest.Core.Creator.ICustomCardRenderer>(new Creator.FakeCreatorRenderer());
         Services.AddSingleton<Playtest.Core.Creator.ICustomCardStore>(new Creator.FakeCards());
-        Services.AddSingleton<IImageLibrary>(new Creator.FakeImages());
+        Services.AddSingleton<IImageLibrary>(new FakeImages());
     }
 
     [Fact]

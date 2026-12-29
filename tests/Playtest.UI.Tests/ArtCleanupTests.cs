@@ -7,24 +7,6 @@ namespace Playtest.UI.Tests;
 
 public sealed class ArtCleanupTests : IDisposable
 {
-    private sealed class Library : IImageLibrary
-    {
-        public List<string> Removed { get; } = [];
-        public bool IsBusy { get; set; }
-        public SemaphoreSlim Deletions { get; } = new(0);
-        public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default) => throw new NotSupportedException();
-        public bool Contains(string key) => key != NotOurs && !Removed.Contains(key);
-        public Stream OpenRead(string key) => throw new NotSupportedException();
-        public bool Remove(string key)
-        {
-            if (key == NotOurs) throw new ArgumentException("That is not an image key.");
-            if (IsBusy) return false;
-            Removed.Add(key);
-            Deletions.Release();
-            return true;
-        }
-    }
-
     private sealed class Downloaded(params string[] keys) : IDownloadedImages
     {
         public IReadOnlyCollection<string> TakeFromBefore() => keys;
@@ -35,7 +17,7 @@ public sealed class ArtCleanupTests : IDisposable
 
     private readonly FakeProjects _projects = new();
     private readonly FakeSettings _settings = new();
-    private readonly Library _library = new();
+    private readonly FakeImages _library = new();
     private readonly Creator.FakeCards _made = new();
     private readonly FakeFinder _web = new(ArtKind.Scryfall);
     private readonly StillClock _clock = new();
@@ -232,7 +214,7 @@ public sealed class ArtCleanupTests : IDisposable
         Assert.Empty(_library.Removed);
     }
 
-    private Task NextDeletion() => _library.Deletions.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    private Task NextDeletion() => _library.Removals.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task Cleaning_starts_by_itself_a_moment_after_the_last_change()

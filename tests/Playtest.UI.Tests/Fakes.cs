@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Playtest.Core.Cards;
@@ -132,6 +133,51 @@ internal sealed class FakeSettings : ISettingsStore
         (Settings, Saves) = (settings, Saves + 1);
         return Task.CompletedTask;
     }
+}
+
+/// <summary>Holds every picture anyone names, until it is removed. What is added is kept as text.</summary>
+internal sealed class FakeImages : IImageLibrary
+{
+    public Dictionary<string, string> Images { get; } = [];
+    public List<string> Removed { get; } = [];
+    public SemaphoreSlim Removals { get; } = new(0);
+    public ImageRejection? Reject { get; set; }
+    public bool IsBusy { get; set; }
+
+    /// <summary>What every picture claims to be.</summary>
+    public (int Width, int Height) Size { get; set; } = (819, 1114);
+
+    public async Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default)
+    {
+        if (Reject is { } reason) throw new ImageRejectedException(reason);
+        using var reader = new StreamReader(untrusted);
+        var image = await reader.ReadToEndAsync(cancel);
+        if (Images.FirstOrDefault(i => i.Value == image).Key is { } same) return same;
+        var key = $"key{Images.Count + 1}";
+        Images[key] = image;
+        return key;
+    }
+
+    public bool Contains(string key) => IsKey(key) && !Removed.Contains(key);
+
+    public Stream OpenRead(string key)
+    {
+        byte[] header = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, .. "IHDR"u8, .. new byte[17]];
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(16), Size.Width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(20), Size.Height);
+        return new MemoryStream(header);
+    }
+
+    public bool Remove(string key)
+    {
+        if (!IsKey(key)) throw new ArgumentException("That is not an image key.");
+        if (IsBusy) return false;
+        Removed.Add(key);
+        Removals.Release();
+        return true;
+    }
+
+    private static bool IsKey(string key) => key.Length > 0 && !key.Contains(' ');
 }
 
 internal sealed class FakeRenderer : ICardRenderer

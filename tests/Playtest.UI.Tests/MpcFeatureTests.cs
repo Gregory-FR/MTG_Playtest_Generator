@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components.Forms;
@@ -16,7 +15,7 @@ namespace Playtest.UI.Tests;
 public sealed class MpcFeatureTests : BunitContext
 {
     private readonly FakeSettings _settings = new();
-    private readonly PretendLibrary _library = new();
+    private readonly FakeImages _images = new();
     private readonly PretendExporter _exporter = new();
     private readonly PretendFolders _folders = new();
 
@@ -27,7 +26,7 @@ public sealed class MpcFeatureTests : BunitContext
         Services.AddSingleton<IProjectStore>(new FakeProjects());
         Services.AddSingleton<ISettingsStore>(_settings);
         Services.AddSingleton<ICardRenderer>(new FakeRenderer());
-        Services.AddSingleton<IImageLibrary>(_library);
+        Services.AddSingleton<IImageLibrary>(_images);
         Services.AddSingleton<IMpcExporter>(_exporter);
         Services.AddSingleton<IFolderPicker>(_folders);
         Services.AddScreenFakes();
@@ -198,7 +197,7 @@ public sealed class MpcFeatureTests : BunitContext
     [Fact]
     public void A_small_or_odd_shaped_back_gets_a_warning_but_is_allowed()
     {
-        _library.Size = (400, 400);
+        _images.Size = (400, 400);
         var screen = OpenBacks();
         Upload(screen, "square.png");
 
@@ -211,38 +210,12 @@ public sealed class MpcFeatureTests : BunitContext
     [Fact]
     public void A_refused_picture_is_explained_and_changes_nothing()
     {
-        _library.Rejection = ImageRejection.NotAnImage;
+        _images.Reject = ImageRejection.NotAnImage;
         var screen = OpenBacks();
         Upload(screen, "virus.png");
 
         screen.WaitForAssertion(() => Assert.Contains("isn't a PNG", screen.Find(".dialog [role=status]").TextContent));
         Assert.Equal(CardBacks.Magic, Workspace.Project.Back);
-    }
-
-    private sealed class PretendLibrary : IImageLibrary
-    {
-        private static readonly string Key = new('a', 64);
-        private bool _hasPicture;
-
-        public (int Width, int Height) Size { get; set; } = (819, 1114);
-        public ImageRejection? Rejection { get; set; }
-
-        public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default)
-        {
-            if (Rejection is { } reason) throw new ImageRejectedException(reason);
-            _hasPicture = true;
-            return Task.FromResult(Key);
-        }
-
-        public bool Contains(string key) => _hasPicture && key == Key;
-
-        public Stream OpenRead(string key)
-        {
-            byte[] header = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, .. "IHDR"u8, .. new byte[17]];
-            BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(16), Size.Width);
-            BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(20), Size.Height);
-            return new MemoryStream(header);
-        }
     }
 
     private sealed class PretendExporter : IMpcExporter

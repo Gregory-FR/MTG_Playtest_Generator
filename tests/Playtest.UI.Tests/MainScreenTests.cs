@@ -24,7 +24,7 @@ public sealed class MainScreenTests : BunitContext
         Services.AddSingleton<IProjectStore>(_projects);
         Services.AddSingleton<ISettingsStore>(_settings);
         Services.AddSingleton<ICardRenderer>(_renderer);
-        Services.AddSingleton<IImageLibrary>(new EmptyLibrary());
+        Services.AddSingleton<IImageLibrary>(new FakeImages());
         Services.AddSingleton<ICardDatabase>(new FakeCards());
         Services.AddScreenFakes();
         Services.AddPlaytestUi();

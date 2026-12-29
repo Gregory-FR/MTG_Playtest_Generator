@@ -15,6 +15,7 @@ public sealed class PrintWindowTests : BunitContext
 {
     private readonly FakePrinter _printer = new();
     private readonly FakeSaver _saver = new();
+    private readonly FakeImages _images = new();
     private readonly FakeSettings _settings = new();
     private readonly Workspace _workspace;
     private int _closed;
@@ -24,7 +25,7 @@ public sealed class PrintWindowTests : BunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddSingleton<ISheetPrinter>(_printer);
         Services.AddSingleton<IFileSaver>(_saver);
-        Services.AddSingleton<IImageLibrary>(new EmptyLibrary());
+        Services.AddSingleton<IImageLibrary>(_images);
         _workspace = new Workspace(new FakeProjects(), _settings);
     }
 
@@ -68,6 +69,7 @@ public sealed class PrintWindowTests : BunitContext
     public async Task Each_problem_is_a_row_and_backs_are_checked_only_when_they_are_printed()
     {
         ArtRef preview = new(ArtKind.Drive, "a", "A", PreviewKey: "small"), notFetched = new(ArtKind.Drive, "b", "B"), lost = new(ArtKind.Drive, "c", "C", "gone");
+        _images.Removed.Add("gone");
         await _workspace.EditAsync(p => p.AddCards("Forest", 2).AddCards("Island").AddCards("island").AddCards("Swamp").AddCards("Plains"));
         ArtRef?[] art = [null, null, preview, notFetched, lost, CardBacks.Star];
         await _workspace.EditAsync(p => p with { Cards = [.. p.Cards.Zip(art, (c, a) => c with { Art = a })], Back = lost });
@@ -192,12 +194,5 @@ public sealed class PrintWindowTests : BunitContext
             await write(new MemoryStream(), cancel);
             return Problem is null ? true : throw Problem;
         }
-    }
-
-    private sealed class EmptyLibrary : IImageLibrary
-    {
-        public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default) => throw new NotSupportedException();
-        public bool Contains(string key) => false;
-        public Stream OpenRead(string key) => throw new NotSupportedException();
     }
 }
