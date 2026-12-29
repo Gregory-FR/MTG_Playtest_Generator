@@ -11,7 +11,7 @@ public sealed class FakeWeb(Func<HttpRequestMessage, HttpResponseMessage> answer
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        Requests.Add(request.RequestUri!);
+        lock (Requests) Requests.Add(request.RequestUri!); // files can be asked for side by side
         return Task.FromResult(answer(request));
     }
 }
