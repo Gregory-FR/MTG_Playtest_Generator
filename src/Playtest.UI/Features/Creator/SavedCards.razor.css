@@ -1,0 +1,6 @@
+.cc-saved { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .8rem; }
+.cc-saved li { display: flex; align-items: center; gap: .8rem; }
+.cc-about { min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.cc-about strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-saved-actions { display: flex; gap: .4rem; margin-top: .3rem; }
+.cc-saved-actions button { min-height: 1.9rem; padding: .1rem .7rem; }
