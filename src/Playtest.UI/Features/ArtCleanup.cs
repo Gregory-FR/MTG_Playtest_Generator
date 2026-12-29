@@ -65,7 +65,7 @@ public sealed partial class ArtCleanup : IDisposable
     public async Task StartAsync()
     {
         if (_downloaded is null || await Task.Run(_downloaded.TakeFromBefore) is not { Count: > 0 } before) return;
-        _replaced.UnionWith(before.Where(_library.Contains));
+        _replaced.UnionWith(before);
         _ = CleanSoonAsync();
     }
 
@@ -86,6 +86,7 @@ public sealed partial class ArtCleanup : IDisposable
         // Nothing below waits for anything, so the open project can't change meanwhile.
         if (IsMaking) return;
         _replaced.UnionWith(OnlyLookedAt());
+        _replaced.RemoveWhere(k => !_library.Contains(k)); // a shared project can name anything
         saved.UnionWith(_workspace.Settings.UploadedBacks.Append(_workspace.Settings.DefaultBack).SelectMany(ImagesOf));
         saved.UnionWith(ImagesIn(_workspace.Project));
         // Undo can fetch most art again, but not a picture of the person's own.

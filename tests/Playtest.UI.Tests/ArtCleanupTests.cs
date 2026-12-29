@@ -13,10 +13,11 @@ public sealed class ArtCleanupTests : IDisposable
         public bool IsBusy { get; set; }
         public SemaphoreSlim Deletions { get; } = new(0);
         public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default) => throw new NotSupportedException();
-        public bool Contains(string key) => !Removed.Contains(key);
+        public bool Contains(string key) => key != NotOurs && !Removed.Contains(key);
         public Stream OpenRead(string key) => throw new NotSupportedException();
         public bool Remove(string key)
         {
+            if (key == NotOurs) throw new ArgumentException("That is not an image key.");
             if (IsBusy) return false;
             Removed.Add(key);
             Deletions.Release();
@@ -29,6 +30,7 @@ public sealed class ArtCleanupTests : IDisposable
         public IReadOnlyCollection<string> TakeFromBefore() => keys;
     }
 
+    private const string NotOurs = "not a key";
     private static readonly string OwnPicture = new('c', 64);
 
     private readonly FakeProjects _projects = new();
@@ -266,6 +268,16 @@ public sealed class ArtCleanupTests : IDisposable
             if (isMaking) _cleanup.IsMaking = on;
             else _cleanup.IsChoosing = on;
         }
+    }
+
+    [Fact]
+    public async Task A_key_that_is_not_ours_in_a_shared_project_does_not_stop_the_cleaning()
+    {
+        await StartWith(Art("a") with { PreviewKey = NotOurs });
+        await Swap(Art("b"));
+        await _workspace.UndoAsync();
+        Assert.Equal(["a-full"], _library.Removed);
+        Assert.False(_workspace.Project.Cards[0].Art!.IsReadyToPrint);
     }
 
     [Fact]
