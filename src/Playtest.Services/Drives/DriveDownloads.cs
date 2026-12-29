@@ -15,31 +15,18 @@ public sealed partial class DriveDownloads(AllowedHttp previews, AllowedHttp fil
     public static readonly string[] PreviewHosts = [DrivePage.PreviewHost];
     public static readonly string[] FileHosts = ["drive.google.com", "drive.usercontent.google.com"];
 
-    private const int AtOnce = 4;
     private const int MaxNoticeBytes = 2 * 1024 * 1024;
     private static readonly TimeSpan PreviewTime = TimeSpan.FromSeconds(45), FullTime = TimeSpan.FromMinutes(5);
 
     private readonly long _maxBytes = (limits ?? ImageLimits.Default).MaxFileBytes;
-    private readonly SharedWork<(string Id, bool FullSize), FetchedImages.Image> _work = new(AtOnce);
 
-    /// <summary>An image fetched earlier that is still in the library.</summary>
-    public FetchedImages.Image? Have(string fileId, bool fullSize) =>
-        fetched.Find(fileId, fullSize) is { } image && library.Contains(image.LibraryKey) ? image : null;
+    public FetchedImages.Image? Have(string fileId, bool fullSize) => fetched.Have(fileId, fullSize);
 
     public Task<FetchedImages.Image> PreviewAsync(DriveFile file, CancellationToken cancel) =>
-        RunAsync(file.Id, fullSize: false, stop => FetchPreviewAsync(file, stop), cancel);
+        fetched.GetAsync(file.Id, fullSize: false, async stop => Measure(await FetchPreviewAsync(file, stop)), cancel);
 
     public Task<FetchedImages.Image> FullSizeAsync(string fileId, CancellationToken cancel) =>
-        RunAsync(fileId, fullSize: true, stop => FetchFullSizeAsync(fileId, stop), cancel);
-
-    private async Task<FetchedImages.Image> RunAsync(string id, bool fullSize, Func<CancellationToken, Task<string>> fetch, CancellationToken cancel) =>
-        Have(id, fullSize) ?? await _work.RunAsync((id, fullSize), async stop =>
-        {
-            if (Have(id, fullSize) is { } ready) return ready; // someone else just finished it
-            var image = Measure(await fetch(stop));
-            fetched.Add(id, fullSize, image);
-            return image;
-        }, cancel);
+        fetched.GetAsync(fileId, fullSize: true, async stop => Measure(await FetchFullSizeAsync(fileId, stop)), cancel);
 
     private async Task<string> FetchPreviewAsync(DriveFile file, CancellationToken cancel)
     {

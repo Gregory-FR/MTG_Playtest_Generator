@@ -18,8 +18,8 @@ public static partial class PlaytestServices
         services.AddSingleton<IImageSanitizer>(new WorkerImageSanitizer());
         services.AddSingleton<IImageLibrary>(s =>
             new FileImageLibrary(Path.Combine(dataFolder, "Library"), s.GetRequiredService<IImageSanitizer>()));
-        services.AddKeyedSingleton("Scryfall", (_, _) => new FetchedImages(Path.Combine(dataFolder, "Cards", "fetched.txt")));
-        services.AddKeyedSingleton("Drives", (_, _) => new FetchedImages(Path.Combine(dataFolder, "Drives", "fetched.txt")));
+        services.AddKeyedSingleton("Scryfall", (s, _) => new FetchedImages(Path.Combine(dataFolder, "Cards", "fetched.txt"), s.GetRequiredService<IImageLibrary>(), atOnce: 6));
+        services.AddKeyedSingleton("Drives", (s, _) => new FetchedImages(Path.Combine(dataFolder, "Drives", "fetched.txt"), s.GetRequiredService<IImageLibrary>(), atOnce: 4));
         services.AddSingleton<IDownloadedImages>(s => new DownloadedImages(
             [s.GetRequiredKeyedService<FetchedImages>("Scryfall"), s.GetRequiredKeyedService<FetchedImages>("Drives")], Path.Combine(dataFolder, "Library")));
         services.AddSingleton<ICardRenderer, CardRenderer>();

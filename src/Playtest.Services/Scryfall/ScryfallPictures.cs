@@ -14,26 +14,20 @@ namespace Playtest.Services.Scryfall;
 /// <param name="fetched">A file of its own, not shared with the Drives.</param>
 public sealed class ScryfallPictures(AllowedHttp web, IImageLibrary library, FetchedImages fetched)
 {
-    private const int AtOnce = 6;
     private const long MaxBytes = 30 * 1024 * 1024;
-
-    private readonly SharedWork<string, string> _work = new(AtOnce);
 
     /// <returns>The picture's key in the library.</returns>
     public async Task<string> GetAsync(Uri address, CancellationToken cancel)
     {
         var id = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(address.AbsoluteUri)));
-        return Have(id) ?? await _work.RunAsync(id, async stop =>
+        var image = await fetched.GetAsync(id, fullSize: true, async stop =>
         {
-            if (Have(id) is { } ready) return ready; // someone else just finished it
             using var response = await web.GetAsync(address, stop);
             var file = await WebBody.ReadAsync(response, "Scryfall", MaxBytes, stop) ?? throw new ImageRejectedException(ImageRejection.FileTooLarge);
             var key = await library.AddAsync(new MemoryStream(file), stop);
-            if (ImageHeader.TryRead(file) is { } header)
-                fetched.Add(id, fullSize: true, new FetchedImages.Image(key, header.Width, header.Height));
-            return key;
+            var header = ImageHeader.TryRead(file) ?? throw new ImageRejectedException(ImageRejection.NotAnImage);
+            return new FetchedImages.Image(key, header.Width, header.Height);
         }, cancel);
+        return image.LibraryKey;
     }
-
-    private string? Have(string id) => fetched.Find(id, fullSize: true) is { } image && library.Contains(image.LibraryKey) ? image.LibraryKey : null;
 }

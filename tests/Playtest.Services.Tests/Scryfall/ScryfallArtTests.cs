@@ -28,7 +28,7 @@ public sealed class ScryfallArtTests : IDisposable
     private ScryfallArt Finder(FakeWeb? api = null, FakeWeb? images = null)
     {
         var none = new FakeWeb(_ => throw new InvalidOperationException("Nothing should be asked here."));
-        return new ScryfallArt(FakeScryfall.Api(api ?? none), new ScryfallPictures(new AllowedHttp([ScryfallArt.ImageHost], images ?? none), _library, new FetchedImages(Path.Combine(_folder.Path, "fetched.txt"))), _library);
+        return new ScryfallArt(FakeScryfall.Api(api ?? none), new ScryfallPictures(new AllowedHttp([ScryfallArt.ImageHost], images ?? none), _library, new FetchedImages(Path.Combine(_folder.Path, "fetched.txt"), _library, 6)), _library);
     }
 
     private static JsonObject Printing(string set, string number, params string[] sizes)

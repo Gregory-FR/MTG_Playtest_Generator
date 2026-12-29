@@ -20,14 +20,14 @@ public sealed class DownloadedImagesTests : IDisposable
     }
 
     [Fact]
-    public void Downloads_and_drawn_frame_previews_from_before_are_found_once_and_nothing_else()
+    public async Task Downloads_and_drawn_frame_previews_from_before_are_found_once_and_nothing_else()
     {
         var (width, height) = FrameArt.PreviewSize;
         var frame = Put('a', width, height);
         Put('b', width + 1, height); // someone's own picture
         Put('c', width, height, isNew: true); // drawn since the app was opened
-        var list = new FetchedImages(Path.Combine(_folder.Path, "fetched.txt"));
-        list.Add("0123456789", fullSize: true, new FetchedImages.Image(new string('d', 64), 5, 5));
+        var list = new FetchedImages(Path.Combine(_folder.Path, "fetched.txt"), new FileImageLibrary(_folder.Path, new WorkerImageSanitizer()), 1);
+        await list.GetAsync("0123456789", fullSize: true, _ => Task.FromResult(new FetchedImages.Image(new string('d', 64), 5, 5)), TestContext.Current.CancellationToken);
 
         var images = new DownloadedImages([list], _folder.Path);
         Assert.Equal([frame, new string('d', 64)], images.TakeFromBefore().Order());

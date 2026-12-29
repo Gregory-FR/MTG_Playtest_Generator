@@ -52,9 +52,10 @@ public sealed class DriveArtFinderTests : IDisposable
                 Files = [File("shared-0001", "Mossy Hollow.png"), File("image-00002", "Mossy Hollow (Ada Brushwell).png")],
             }, Cancel);
         }
+        var library = new FileImageLibrary(Path.Combine(_folder.Path, "Library"), new WorkerImageSanitizer());
         return new DriveArtFinder(settings, new DriveSources(_folder.Path, null!), new DriveDownloads(
             new AllowedHttp(DriveDownloads.PreviewHosts, _web), new AllowedHttp(DriveDownloads.FileHosts, _web),
-            new FileImageLibrary(Path.Combine(_folder.Path, "Library"), new WorkerImageSanitizer()), new FetchedImages(Path.Combine(_folder.Path, "fetched.txt"))));
+            library, new FetchedImages(Path.Combine(_folder.Path, "fetched.txt"), library, 4)));
     }
 
     private Task<DriveArtFinder> StartWithBoth() =>

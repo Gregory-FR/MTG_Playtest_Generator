@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Playtest.Core.Images;
+using Playtest.Services.Web;
 
 namespace Playtest.Services.Images;
 
@@ -9,18 +11,33 @@ namespace Playtest.Services.Images;
 /// A plain text file with one line added per fetch: rewriting a long list each time would be slow,
 /// and losing it only means fetching again.
 /// </summary>
-public sealed partial class FetchedImages(string path)
+/// <param name="atOnce">How many are fetched at the same time.</param>
+public sealed partial class FetchedImages(string path, IImageLibrary library, int atOnce)
 {
     public sealed record Image(string LibraryKey, int Width, int Height);
 
     private readonly ConcurrentDictionary<(string FileId, bool FullSize), Image> _images = Read(path);
+    private readonly SharedWork<(string FileId, bool FullSize), Image> _work = new(atOnce);
     private readonly Lock _writing = new();
 
     public IEnumerable<string> LibraryKeys => _images.Values.Select(i => i.LibraryKey);
 
-    public Image? Find(string fileId, bool fullSize) => _images.GetValueOrDefault((fileId, fullSize));
+    /// <summary>An image fetched earlier that is still in the library.</summary>
+    public Image? Have(string fileId, bool fullSize) =>
+        _images.GetValueOrDefault((fileId, fullSize)) is { } image && library.Contains(image.LibraryKey) ? image : null;
 
-    public void Add(string fileId, bool fullSize, Image image)
+    /// <summary>The image, fetched only if it isn't here yet. Everyone who asks for it at the same time shares one fetch.</summary>
+    /// <param name="fetch">Puts the image in the library.</param>
+    public async Task<Image> GetAsync(string fileId, bool fullSize, Func<CancellationToken, Task<Image>> fetch, CancellationToken cancel) =>
+        Have(fileId, fullSize) ?? await _work.RunAsync((fileId, fullSize), async stop =>
+        {
+            if (Have(fileId, fullSize) is { } ready) return ready; // someone else just finished it
+            var image = await fetch(stop);
+            Add(fileId, fullSize, image);
+            return image;
+        }, cancel);
+
+    private void Add(string fileId, bool fullSize, Image image)
     {
         _images[(fileId, fullSize)] = image;
         try
