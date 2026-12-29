@@ -2,7 +2,7 @@
 @inject CardPictures Pictures
 @implements IDisposable
 
-@if (Features.ArtPreviews.HasPicture(Art) && Pictures.For(Art, "Card back", Cutter.Card, Cutter.BleedMm) is { } picture)
+@if (ArtPreviews.HasPicture(Art) && Pictures.For(Art, "Card back", Cutter.Card, Cutter.BleedMm) is { } picture)
 {
     <img id="card-back" src="@picture" alt="" hidden />
 }

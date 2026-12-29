@@ -3,7 +3,7 @@ using Playtest.Core.Cards;
 using Playtest.Core.Images;
 using Playtest.Core.Projects;
 
-namespace Playtest.UI.Features;
+namespace Playtest.UI.Features.Art;
 
 /// <summary>Gets small pictures of art for the screen, and remembers them while the app is open.</summary>
 public sealed class ArtPreviews(IEnumerable<IArtFinder> finders, IImageLibrary library)

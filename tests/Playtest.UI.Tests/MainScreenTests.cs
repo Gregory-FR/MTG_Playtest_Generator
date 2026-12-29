@@ -3,6 +3,7 @@ using Bunit;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
 using Playtest.UI.Components;
+using Playtest.UI.State;
 
 namespace Playtest.UI.Tests;
 

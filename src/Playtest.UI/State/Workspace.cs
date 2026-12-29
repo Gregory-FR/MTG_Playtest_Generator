@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using Playtest.Core.Projects;
 using Playtest.Core.Settings;
 
-namespace Playtest.UI;
+namespace Playtest.UI.State;
 
 /// <summary>What the screens share: the open project, the app settings and the saving rules.</summary>
 public sealed class Workspace(IProjectStore projects, ISettingsStore settingsStore)

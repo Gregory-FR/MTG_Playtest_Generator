@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
-using Playtest.UI.Features;
+using Playtest.UI.Features.Art;
+using Playtest.UI.State;
 
 namespace Playtest.UI;
 

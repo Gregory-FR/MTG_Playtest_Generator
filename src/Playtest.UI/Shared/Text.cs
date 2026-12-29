@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 
-namespace Playtest.UI;
+namespace Playtest.UI.Shared;
 
 internal static class Text
 {

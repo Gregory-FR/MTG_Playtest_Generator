@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Components.Forms;
 using Playtest.Core.Images;
 
-namespace Playtest.UI;
+namespace Playtest.UI.Shared;
 
 internal static class PictureFiles
 {

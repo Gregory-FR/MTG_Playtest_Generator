@@ -2,8 +2,9 @@ using System.Collections.Concurrent;
 using Playtest.Core.Images;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
+using Playtest.UI.Shared;
 
-namespace Playtest.UI;
+namespace Playtest.UI.State;
 
 /// <summary>Screen-sized card pictures, drawn by the same code as the print and remembered while the app is open.</summary>
 public sealed class CardPictures(ICardRenderer renderer)

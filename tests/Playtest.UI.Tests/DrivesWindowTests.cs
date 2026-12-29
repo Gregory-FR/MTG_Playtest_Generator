@@ -5,7 +5,8 @@ using Playtest.Core.Cards;
 using Playtest.Core.Drives;
 using Playtest.Core.Projects;
 using Playtest.Core.Settings;
-using Playtest.UI.Features;
+using Playtest.UI.Features.Drives;
+using Playtest.UI.State;
 
 namespace Playtest.UI.Tests;
 

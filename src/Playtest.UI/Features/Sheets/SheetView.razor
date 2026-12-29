@@ -24,7 +24,7 @@
             {
                 <g class="card" @key="card.Id" data-card="@card.Id" tabindex="0" role="group" aria-label="@card.Name, @(card.Art?.Label ?? "no art yet"). Press Enter to choose art, or right-click for more.">
                     <rect class="bleed" x="@S(slot.Bleed.X)" y="@S(slot.Bleed.Y)" width="@S(slot.Bleed.Width)" height="@S(slot.Bleed.Height)" />
-                    @if (card.Art is { } art && Features.ArtPreviews.HasPicture(art) && Pictures.For(art, card.Name, Layout.Profile.Card, Layout.Profile.BleedMm) is { } picture)
+                    @if (card.Art is { } art && ArtPreviews.HasPicture(art) && Pictures.For(art, card.Name, Layout.Profile.Card, Layout.Profile.BleedMm) is { } picture)
                     {
                         <image href="@picture" x="@S(slot.Bleed.X)" y="@S(slot.Bleed.Y)" width="@S(slot.Bleed.Width)" height="@S(slot.Bleed.Height)" preserveAspectRatio="none" />
                     }

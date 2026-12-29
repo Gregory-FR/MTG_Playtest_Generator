@@ -7,7 +7,8 @@ using Playtest.Core.Layout;
 using Playtest.Core.Printing;
 using Playtest.Core.Projects;
 using Playtest.Core.Storage;
-using Playtest.UI.Features;
+using Playtest.UI.Features.Printing;
+using Playtest.UI.State;
 
 namespace Playtest.UI.Tests;
 

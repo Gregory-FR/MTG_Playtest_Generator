@@ -1,7 +1,7 @@
 using Playtest.Core.Cards;
 using Playtest.Core.Projects;
 
-namespace Playtest.UI.Features;
+namespace Playtest.UI.Features.Art;
 
 /// <summary>
 /// All the art for one card, from every finder. Finders answer at their own speed, so the list

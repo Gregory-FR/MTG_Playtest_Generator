@@ -2,7 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Playtest.Core.Cards;
-using Playtest.UI.Components;
+using Playtest.UI.Features.AddCards;
 
 namespace Playtest.UI.Tests;
 

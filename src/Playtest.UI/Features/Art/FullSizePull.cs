@@ -1,7 +1,8 @@
 using Playtest.Core.Cards;
 using Playtest.Core.Projects;
+using Playtest.UI.State;
 
-namespace Playtest.UI.Features;
+namespace Playtest.UI.Features.Art;
 
 /// <summary>Fetches full-size art for the whole project, when asked. The project stays usable meanwhile.</summary>
 public sealed class FullSizePull(Workspace workspace, IEnumerable<IArtFinder> finders)

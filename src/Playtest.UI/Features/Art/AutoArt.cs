@@ -1,7 +1,8 @@
 using Playtest.Core.Cards;
 using Playtest.Core.Projects;
+using Playtest.UI.State;
 
-namespace Playtest.UI.Features;
+namespace Playtest.UI.Features.Art;
 
 /// <summary>Gives new cards some art straight away, so only the ones someone cares about need choosing by hand.</summary>
 public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders, ArtPreviews previews, TimeProvider? time = null) : IDisposable

@@ -1,7 +1,8 @@
 using Playtest.Core.Creator;
 using Playtest.Core.Images;
 using Playtest.Core.Projects;
-using Playtest.UI.Features;
+using Playtest.UI.Features.Art;
+using Playtest.UI.State;
 
 namespace Playtest.UI.Tests;
 

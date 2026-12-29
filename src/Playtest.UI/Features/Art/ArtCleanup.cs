@@ -2,8 +2,9 @@ using System.Text.RegularExpressions;
 using Playtest.Core.Creator;
 using Playtest.Core.Images;
 using Playtest.Core.Projects;
+using Playtest.UI.State;
 
-namespace Playtest.UI.Features;
+namespace Playtest.UI.Features.Art;
 
 /// <summary>
 /// Deletes pictures from this PC that a card no longer has, or that were only looked at. Only pictures the app can fetch again
