@@ -27,7 +27,7 @@ public sealed class ScryfallCards(ScryfallApi api, string cacheFile) : ICardData
 
             var unknown = names
                 .Where(n => !string.IsNullOrWhiteSpace(n) && Known(n) is null)
-                .Select(n => n.Trim())
+                .SelectMany(n => Askable(n.Trim()))
                 .DistinctBy(CardNames.Key);
             foreach (var batch in unknown.Chunk(NamesPerRequest))
             {
@@ -66,6 +66,15 @@ public sealed class ScryfallCards(ScryfallApi api, string cacheFile) : ICardData
         {
             throw ScryfallApi.Unreadable(e);
         }
+    }
+
+    // Scryfall's list lookup knows a card with two names only by its first one. "SP//dr" is one name though, so
+    // when the slashes have no spaces around them it is asked about both ways.
+    private static IEnumerable<string> Askable(string name)
+    {
+        if (name.IndexOf(" // ", StringComparison.Ordinal) is > 0 and var spaced)
+            return [name[..spaced].TrimEnd()];
+        return name.IndexOf('/') is > 0 and var slash ? [name, name[..slash].TrimEnd()] : [name];
     }
 
     // A whole name wins over a front face, in case one card's name is another's front face.

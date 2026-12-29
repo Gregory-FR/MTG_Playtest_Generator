@@ -151,6 +151,24 @@ public sealed class ScryfallCardsTests : IDisposable
         Assert.Equal(card.Name, (await Read(Whole(), "Front Side/Back Side")).Name);
     }
 
+    [Theory]
+    [InlineData("Fire // Ice", true)]
+    [InlineData("Fire / Ice", true)]
+    [InlineData("Fire/Ice", true)]
+    [InlineData("Fire // Water", false)]
+    [InlineData("SP//dr, Piloted by Peni", true)]
+    public async Task Cards_with_two_names_are_asked_for_by_the_first_as_Scryfall_needs(string typed, bool isFound)
+    {
+        // Like the real service, this knows "Fire // Ice" only as "Fire".
+        var web = new FakeWeb(r => FakeScryfall.Json(new
+        {
+            data = FakeScryfall.NamesIn(r)
+                .Select(n => n switch { "Fire" => "Fire // Ice", "SP//dr, Piloted by Peni" => n, _ => null })
+                .Where(n => n is not null).Select(n => new { name = n }),
+        }));
+        Assert.Equal(isFound, (await Find(Database(web), typed)).Found.ContainsKey(typed));
+    }
+
     [Fact]
     public async Task Missing_details_are_left_empty()
     {
