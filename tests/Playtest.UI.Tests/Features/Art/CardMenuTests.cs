@@ -109,7 +109,7 @@ public sealed class CardMenuTests : AppTests
     }
 
     [Fact]
-    public async Task A_cardMade_here_keeps_its_own_words_and_goes_back_to_the_creator()
+    public async Task A_card_made_here_keeps_its_own_words_and_goes_back_to_the_creator()
     {
         var card = CustomCard.Create() with { Front = new CustomFace { Name = "Mizzium Mortars", RulesText = "My words" } };
         Made.Saved[card.Id] = card;
