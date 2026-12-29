@@ -59,7 +59,8 @@ public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> f
         await _oneAtATime.WaitAsync(cancel);
         try
         {
-            await LoadAsync(cancel);
+            if (!_isLoaded) _saved = await VersionedJson.RecallAsync<Saved>(cacheFile, cancel);
+            _isLoaded = true;
             var now = _time.GetUtcNow();
             // A set the list hasn't got is probably new, so a day is long enough to wait for that.
             var isOld = _saved is null || now - _saved.At > (wanted is null || _saved.Sets.ContainsKey(wanted) ? Fresh : TimeSpan.FromDays(1));
@@ -84,8 +85,7 @@ public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> f
             return;
         }
         _saved = new Saved(now, sets);
-        try { await VersionedJson.WriteAsync(cacheFile, _saved, cancel); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // good for now, and asked for again next time
+        await VersionedJson.RememberAsync(cacheFile, _saved, cancel);
     }
 
     private static ImmutableDictionary<string, Entry> ReadSets(JsonElement answer)
@@ -97,18 +97,6 @@ public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> f
                 sets[code] = new Entry(icon.Groups[1].Value, ScryfallJson.Text(set, "name") ?? code, ScryfallJson.Text(set, "released_at") ?? "");
         }
         return sets.ToImmutable();
-    }
-
-    private async Task LoadAsync(CancellationToken cancel)
-    {
-        if (_isLoaded) return;
-        try
-        {
-            if (File.Exists(cacheFile))
-                _saved = await VersionedJson.ReadAsync<Saved>(cacheFile, cancel);
-        }
-        catch (SavedFileException) { }
-        _isLoaded = true;
     }
 
     [GeneratedRegex(@"\Aimg/setSymbols/official/([a-z0-9]+)-[a-z]\.")]

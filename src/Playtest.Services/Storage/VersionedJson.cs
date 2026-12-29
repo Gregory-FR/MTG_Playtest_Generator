@@ -22,6 +22,20 @@ internal static class VersionedJson
     public static Task WriteAsync<T>(string path, T content, CancellationToken cancel) =>
         WholeFile.WriteAsync(path, JsonSerializer.SerializeToUtf8Bytes(new Envelope<T>(CurrentVersion, content), Options), cancel);
 
+    /// <summary>For answers that are only remembered. Without the file, or with a damaged one, they are just asked for again.</summary>
+    public static async Task<T?> RecallAsync<T>(string path, CancellationToken cancel) where T : class
+    {
+        try { return File.Exists(path) ? await ReadAsync<T>(path, cancel) : null; }
+        catch (SavedFileException) { return null; }
+    }
+
+    /// <summary>The other half of <see cref="RecallAsync"/>. If it can't be written, the answers are still good for now.</summary>
+    public static async Task RememberAsync<T>(string path, T content, CancellationToken cancel) where T : class
+    {
+        try { await WriteAsync(path, content, cancel); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     public static async Task<T> ReadAsync<T>(string path, CancellationToken cancel)
     {
         try

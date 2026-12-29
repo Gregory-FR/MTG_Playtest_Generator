@@ -50,8 +50,7 @@ public sealed class ScryfallNames(ScryfallApi api, string cacheFile, TimeProvide
             return;
         }
         (_index, _at) = (new CardNameIndex(names), now);
-        try { await VersionedJson.WriteAsync(cacheFile, new Saved(now, names), cancel); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // good for now, and asked for again next time
+        await VersionedJson.RememberAsync(cacheFile, new Saved(now, names), cancel);
     }
 
     private static ImmutableList<string> ReadNames(JsonElement answer) =>
@@ -59,15 +58,8 @@ public sealed class ScryfallNames(ScryfallApi api, string cacheFile, TimeProvide
 
     private async Task LoadAsync(CancellationToken cancel)
     {
-        try
-        {
-            if (File.Exists(cacheFile))
-            {
-                var saved = await VersionedJson.ReadAsync<Saved>(cacheFile, cancel);
-                (_index, _at) = (new CardNameIndex(saved.Names.Where(n => n is not null)), saved.At);
-            }
-        }
-        catch (SavedFileException) { } // it is fetched again
+        if (await VersionedJson.RecallAsync<Saved>(cacheFile, cancel) is { } saved)
+            (_index, _at) = (new CardNameIndex(saved.Names.Where(n => n is not null)), saved.At);
         _isLoaded = true;
     }
 }

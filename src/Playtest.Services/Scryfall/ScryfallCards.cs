@@ -32,7 +32,7 @@ public sealed class ScryfallCards(ScryfallApi api, string cacheFile) : ICardData
                 foreach (var batch in unknown.Chunk(NamesPerRequest))
                 {
                     await AskAsync(batch, cancel);
-                    await SaveCacheAsync(cancel); // after each batch, so a failure later on loses nothing
+                    await VersionedJson.RememberAsync(cacheFile, _byFullName.Values.ToImmutableList(), cancel); // after each batch, so a failure later on loses nothing
                 }
             }
             catch (OutsideServiceException) when (names.All(n => string.IsNullOrWhiteSpace(n) || Known(n) is not null))
@@ -90,32 +90,10 @@ public sealed class ScryfallCards(ScryfallApi api, string cacheFile) : ICardData
     private async Task LoadCacheAsync(CancellationToken cancel)
     {
         if (_isLoaded) return;
-        try
+        foreach (var card in await VersionedJson.RecallAsync<ImmutableList<CardInfo>>(cacheFile, cancel) ?? [])
         {
-            if (File.Exists(cacheFile))
-            {
-                foreach (var card in await VersionedJson.ReadAsync<ImmutableList<CardInfo>>(cacheFile, cancel))
-                {
-                    if (card is { Faces: [not null, ..] }) Remember(card);
-                }
-            }
-        }
-        catch (SavedFileException)
-        {
-            // Only a memory of earlier answers. It fills up again.
+            if (card is { Faces: [not null, ..] }) Remember(card);
         }
         _isLoaded = true;
-    }
-
-    private async Task SaveCacheAsync(CancellationToken cancel)
-    {
-        try
-        {
-            await VersionedJson.WriteAsync(cacheFile, _byFullName.Values.ToImmutableList(), cancel);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // The answers are still good for now. They are just asked for again next time.
-        }
     }
 }
