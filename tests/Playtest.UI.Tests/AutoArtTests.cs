@@ -13,14 +13,15 @@ public sealed class AutoArtTests : AppTests
 {
     private readonly FakeFinder _drive = new(ArtKind.Drive, FakeFinder.Option(ArtKind.Drive, "d"), FakeFinder.Option(ArtKind.Drive, "d2"));
     private readonly FakeFinder _web = new(ArtKind.Scryfall, FakeFinder.Option(ArtKind.Scryfall, "s"), FakeFinder.Option(ArtKind.Scryfall, "s2")) { Order = 0 };
+    private readonly StillClock _clock = new();
 
     private AutoArt Auto => Services.GetRequiredService<AutoArt>();
 
     private void Use(params IArtFinder[] finders)
     {
+        Services.AddSingleton<TimeProvider>(_clock);
         foreach (var finder in finders) Services.AddSingleton(finder);
     }
-
 
     [Fact]
     public void Cards_added_by_name_start_with_what_the_popup_counts_as_1()
@@ -135,7 +136,10 @@ public sealed class AutoArtTests : AppTests
         var shaky = new LateFinder { Has = true, Failures = 1 };
         Use(shaky);
         await Workspace.EditAsync(p => p.AddCards("Mossy Hollow"));
-        await Auto.RunAsync();
+        var run = Auto.RunAsync();
+        Assert.Null(Workspace.Project.Cards[0].Art!.PreviewKey);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await run;
         Assert.Equal("p", Workspace.Project.Cards[0].Art!.PreviewKey);
         Assert.Null(Auto.Problem);
     }
@@ -146,7 +150,13 @@ public sealed class AutoArtTests : AppTests
         var shaky = new LateFinder { Has = true, Failures = 3 };
         Use(shaky);
         await Workspace.EditAsync(p => p.AddCards("Mossy Hollow"));
-        await Auto.RunAsync();
+        var run = Auto.RunAsync();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(SpinWait.SpinUntil(() => _clock.Waiting == 1, TimeSpan.FromSeconds(10)));
+        _clock.Advance(TimeSpan.FromSeconds(3.9));
+        Assert.Null(Auto.Problem); // the second wait is longer
+        _clock.Advance(TimeSpan.FromSeconds(.1));
+        await run;
         Assert.Equal("The pictures can't be reached.", Auto.Problem);
         Assert.Null(Workspace.Project.Cards[0].Art!.PreviewKey);
 
