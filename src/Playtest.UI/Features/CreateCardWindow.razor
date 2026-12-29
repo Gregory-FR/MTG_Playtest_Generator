@@ -93,6 +93,8 @@
                     </label>
                 </fieldset>
 
+                <SymbolPicker Symbol="@Face.SetSymbol" SymbolChanged="ChooseSymbol" Own="@_ownSymbol" IsShown="@(Renderer.Styles.FirstOrDefault(s => s.Id == Face.Style)?.IsReal == true)" />
+
                 <div class="cc-group">
                     <h3>Art</h3>
                     <div class="row">
@@ -257,6 +259,7 @@
 
     private bool _isLibraryOpen, _isBusy;
     private string _realName = "";
+    private string _ownSymbol = "";
     private int _copies = 1;
     private string? _message, _lookUpMessage, _artMessage;
     private bool _failed, _artFailed;
@@ -301,6 +304,7 @@
             };
             _realName = start.RealCardName ?? "";
         }
+        _card = _card with { Front = InRealFrame(_card.Front, null) };
         if (Styles.FirstOrDefault(f => f.Id == Face.Style) is { } style)
             _openGroups.Add(GroupOf(style));
         _saved = _card;
@@ -434,7 +438,7 @@
 
     private void AddSecondFace()
     {
-        _card = _card with { Back = new CustomFace { Style = _card.Front.Style, Artist = _card.Front.Artist } };
+        _card = _card with { Back = new CustomFace { Style = _card.Front.Style, Artist = _card.Front.Artist, SetSymbol = _card.Front.SetSymbol } };
         Flip(true);
     }
 
@@ -458,6 +462,42 @@
         var isOn = e.Value is true;
         Edit(Face with { Nickname = isOn ? "" : null });
         if (isOn) await StartTyping(CardPart.Title);
+    }
+
+    // Both faces of a card are from the same set.
+    private void ChooseSymbol(string symbol)
+    {
+        _card = _card with { Front = _card.Front with { SetSymbol = symbol }, Back = _card.Back is { } back ? back with { SetSymbol = symbol } : null };
+        _message = null;
+        Redraw();
+    }
+
+    /// <summary>The symbol of the printing the art is from, or else of the usual one.</summary>
+    private async Task FindOwnSymbol(string usual)
+    {
+        ChooseSymbol(_ownSymbol = usual);
+        if (Services.GetService<ISetSymbols>() is not { } symbols) return;
+        string? found = null;
+        try
+        {
+            if (Start?.Art is { } art && _card.Front.Name == Start.RealCardName)
+                found = await symbols.OfArtAsync(art, _closing.Token);
+        }
+        catch (OutsideServiceException) { } // the usual one will do
+        found ??= await symbols.ForAsync(usual, _closing.Token);
+        // Another may have been chosen meanwhile.
+        if (Face.SetSymbol == _ownSymbol)
+            ChooseSymbol(found);
+        _ownSymbol = found;
+    }
+
+    /// <summary>The face in the frame it had, if that is a real one its kind of card can have, or else in the usual real frame.</summary>
+    private CustomFace InRealFrame(CustomFace face, string? had)
+    {
+        if (Renderer.Styles.Any(s => s.Id == had && !s.IsReal)) return face; // a plain frame was chosen
+        var kind = FrameStyleIds.For(face.TypeLine) is var id and not FrameStyleIds.Standard and not FrameStyleIds.Land ? id : null;
+        var fitting = Renderer.Styles.Where(s => s is { IsReal: true, IsRetired: false } && s.OnlyFor == kind && Renderer.Suits(face, s.Id)).ToArray();
+        return (fitting.FirstOrDefault(s => s.Id == had) ?? fitting.FirstOrDefault()) is { } style ? face with { Style = style.Id } : face;
     }
 
     // Real cards
@@ -490,8 +530,11 @@
             }
             _lookUpMessage = $"Filled in from {real.Name}. Everything can still be changed.";
             _editor?.Stop();
+            var (front, back) = (_card.Front.Style, _card.Back?.Style);
             _card = _card.StartFrom(real);
+            _card = _card with { Front = InRealFrame(_card.Front, front), Back = _card.Back is { } second ? InRealFrame(second, back ?? front) : null };
             Flip(false);
+            await FindOwnSymbol(real.SetSymbol ?? "");
         }
         catch (OperationCanceledException) { }
         catch (OutsideServiceException e)
@@ -624,6 +667,7 @@
         Task Open() => Run(() =>
         {
             (_card, _saved, _isLibraryOpen) = (opened.Card, opened.IsCopy ? null : opened.Card, false);
+            _ownSymbol = "";
             _drawn = null;
             Flip(false);
         });

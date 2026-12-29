@@ -30,6 +30,7 @@ public static partial class PlaytestServices
         services.AddSingleton<IFramePack>(s => new SetIconPack(
             new FramePack(new AllowedHttp([FramePack.Host]), s.GetRequiredService<IImageSanitizer>(), dataFolder), new AllowedHttp([SetIconPack.Host]), dataFolder));
         services.AddSingleton(s => new ScryfallSets(s.GetRequiredService<ScryfallApi>(), s.GetRequiredService<IFramePack>().Names, Path.Combine(dataFolder, "Cards", "sets.json")));
+        services.AddSingleton<ISetSymbols>(s => s.GetRequiredService<ScryfallSets>());
         services.AddSingleton<FrameParts>();
         services.AddSingleton(s => new FrameStyles([.. s.GetServices<IFrameStyle>(), .. RealFrames.All(s.GetRequiredService<FrameParts>())]));
         services.AddSingleton<ICustomCardRenderer, CustomCardRenderer>();

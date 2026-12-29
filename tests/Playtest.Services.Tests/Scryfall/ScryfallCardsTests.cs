@@ -70,6 +70,35 @@ public sealed class ScryfallCardsTests : IDisposable
     }
 
     [Fact]
+    public async Task Cards_remembered_before_symbols_were_are_asked_for_once_more()
+    {
+        await Find(Database(new FakeWeb(r => FakeScryfall.Collection(r))), "Forest");
+        var old = JsonNode.Parse(await File.ReadAllTextAsync(CacheFile, TestContext.Current.CancellationToken))!;
+        Forget(old);
+        await File.WriteAllTextAsync(CacheFile, old.ToJsonString(), TestContext.Current.CancellationToken);
+
+        // Without a connection the card is still known, only not its symbol.
+        var offline = await Find(Database(new FakeWeb(_ => throw new HttpRequestException("offline"))), "Forest");
+        Assert.Null(offline.Found["Forest"].SetSymbol);
+
+        var web = new FakeWeb(_ => FakeScryfall.Json(new { data = new[] { new { name = "Forest", type_line = "Basic Land — Forest", set = "fin", rarity = "common" } } }));
+        var database = Database(web);
+        await Find(database, "Forest");
+        Assert.Equal("fin-c", (await Find(database, "Forest")).Found["Forest"].SetSymbol);
+        Assert.Single(web.Requests);
+
+        static void Forget(JsonNode? node)
+        {
+            if (node is JsonArray list)
+                foreach (var item in list) Forget(item);
+            if (node is not JsonObject parts) return;
+            foreach (var name in parts.Select(p => p.Key).ToArray())
+                if (name.Equals("SetSymbol", StringComparison.OrdinalIgnoreCase)) parts.Remove(name);
+                else Forget(parts[name]);
+        }
+    }
+
+    [Fact]
     public async Task A_damaged_memory_is_simply_filled_again()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(CacheFile)!);

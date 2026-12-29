@@ -1,0 +1,178 @@
+@using Playtest.Core.Cards
+@implements IDisposable
+@inject ICustomCardRenderer Renderer
+@inject IServiceProvider Services
+
+@* The set symbol at the end of the type line. It is the card's own until another is chosen. *@
+<div class="cc-group">
+    <h3>Set symbol</h3>
+    <div class="cc-symbol-now">
+        <span class="cc-symbol-picture">@Picture(Symbol)</span>
+        <span class="grow">@Describe()</span>
+        @if (Own.Length > 0 && Own != Symbol)
+        {
+            <button type="button" @onclick="() => SymbolChanged.InvokeAsync(Own)">Use the card's own</button>
+        }
+        @if (Symbol.Length > 0)
+        {
+            <button type="button" @onclick='() => SymbolChanged.InvokeAsync("")'>None</button>
+        }
+        <button type="button" aria-expanded="@(_isOpen ? "true" : "false")" @onclick="Toggle">@(_isOpen ? "Close" : "Change")</button>
+    </div>
+    @if (Symbol.Length > 0)
+    {
+        <div class="cc-rarities" role="group" aria-label="Rarity">
+            @foreach (var (letter, name) in SetRarity.All)
+            {
+                <button type="button" class="@(letter == Rarity ? "on" : "")" aria-pressed="@(letter == Rarity ? "true" : "false")"
+                        @onclick='() => SymbolChanged.InvokeAsync($"{Set}-{letter}")'>@name</button>
+            }
+        </div>
+    }
+    @if (!IsShown)
+    {
+        <p class="hint">Plain frames don't show a set symbol. Choose a real frame to see it.</p>
+    }
+    @if (_isOpen)
+    {
+        <input aria-label="Find a set" placeholder="Set name, such as Final Fantasy" maxlength="60" value="@_search" @oninput="Search" />
+        @if (_message is not null)
+        {
+            <p class="hint" role="status">@_message</p>
+        }
+        <div class="cc-sets">
+            @foreach (var choice in _shown)
+            {
+                <button type="button" class="@(choice.Code == Set ? "on" : "")" title="@choice.Name" @key="choice.Code"
+                        @onclick='() => SymbolChanged.InvokeAsync($"{choice.Code}-{(Rarity.Length > 0 ? Rarity : "r")}")'>
+                    <span class="cc-symbol-picture">@Picture($"{choice.Code}-{(Rarity.Length > 0 ? Rarity : "r")}")</span>
+                    <span>@choice.Name</span>
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private const int Most = 24;
+
+    private readonly Dictionary<string, string?> _pictures = [];
+    private readonly CancellationTokenSource _closing = new();
+    private ISetSymbols? _symbols;
+    private IReadOnlyList<SetSymbolChoice> _all = [];
+    private IReadOnlyList<SetSymbolChoice> _shown = [];
+    private string _search = "";
+    private string? _message;
+    private bool _isOpen, _isDrawing;
+
+    /// <summary>Such as khm-m. Empty for none.</summary>
+    [Parameter, EditorRequired] public string Symbol { get; set; } = "";
+    [Parameter] public EventCallback<string> SymbolChanged { get; set; }
+
+    /// <summary>What the real card has. Empty when the card isn't a real one.</summary>
+    [Parameter] public string Own { get; set; } = "";
+
+    /// <summary>False when the card's frame doesn't print it.</summary>
+    [Parameter] public bool IsShown { get; set; } = true;
+
+    private string Set => SetRarity.Split(Symbol).Set;
+    private string Rarity => SetRarity.Split(Symbol).Rarity;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _symbols = Services.GetService(typeof(ISetSymbols)) as ISetSymbols;
+        await LoadAsync();
+    }
+
+    protected override void OnParametersSet() => _ = DrawAsync();
+
+    private string Describe() => Symbol.Length == 0
+        ? "None"
+        : $"{_all.FirstOrDefault(c => c.Code == Set)?.Name ?? Set.ToUpperInvariant()}{(Symbol == Own ? " (the card's own)" : "")}";
+
+    private RenderFragment Picture(string symbol) => @<text>
+        @if (_pictures.GetValueOrDefault(symbol) is { } picture)
+        {
+            <img src="@picture" alt="" />
+        }
+    </text>;
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _all = _symbols is null ? [] : await _symbols.ListAsync(_closing.Token);
+            Filter();
+        }
+        catch (OperationCanceledException) { }
+        catch (OutsideServiceException e)
+        {
+            _message = e.Message;
+        }
+    }
+
+    private async Task Toggle()
+    {
+        _isOpen = !_isOpen;
+        if (_isOpen && _all.Count == 0)
+            await LoadAsync();
+        _ = DrawAsync();
+    }
+
+    private void Search(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? "";
+        Filter();
+        _ = DrawAsync();
+    }
+
+    private void Filter()
+    {
+        var words = _search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var found = _all.Where(c => words.All(w => c.Names.Contains(w, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(c => c.Code.Equals(_search.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+        _shown = [.. found.Take(Most)];
+        _message = _all.Count == 0 ? "The list of sets isn't available."
+            : found.Length == 0 ? "No set is called that."
+            : found.Length > Most ? $"The first {Most} of {found.Length}. Type part of a set's name to find it." : null;
+    }
+
+    /// <summary>Only the symbols on screen are downloaded, each once.</summary>
+    private async Task DrawAsync()
+    {
+        if (_isDrawing) return;
+        _isDrawing = true;
+        try
+        {
+            while (Wanted().Where(s => !_pictures.ContainsKey(s)).Take(6).ToArray() is { Length: > 0 } next)
+            {
+                foreach (var symbol in next)
+                    _pictures[symbol] = null;
+                await Task.WhenAll(next.Select(async symbol =>
+                {
+                    if (await Renderer.DrawSymbolAsync(symbol, _closing.Token) is { } png)
+                        _pictures[symbol] = CreateCardWindow.ImageAddress(png);
+                }));
+                StateHasChanged();
+            }
+        }
+        catch (Exception e) when (e is OperationCanceledException or OutsideServiceException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            // The names are enough to choose by.
+        }
+        finally
+        {
+            _isDrawing = false;
+        }
+
+        IEnumerable<string> Wanted()
+        {
+            if (Symbol.Length > 0) yield return Symbol;
+            if (!_isOpen) yield break;
+            foreach (var choice in _shown)
+                yield return $"{choice.Code}-{(Rarity.Length > 0 ? Rarity : "r")}";
+        }
+    }
+
+    public void Dispose() => _closing.Cancel();
+}

@@ -20,10 +20,11 @@ public static class RealCards
         foreach (var other in others)
             front = front with { RulesText = $"{front.RulesText}\n{other.Name} {other.ManaCost} ({other.TypeLine})\n{other.RulesText}".Trim() };
 
+        var symbol = real.SetSymbol ?? "";
         return card with
         {
-            Front = front,
-            Back = real.IsDoubleFaced && real.Faces.Count > 1 ? Fill(card.Back ?? new CustomFace(), real.Faces[1], null) : null,
+            Front = front with { SetSymbol = symbol },
+            Back = real.IsDoubleFaced && real.Faces.Count > 1 ? Fill(card.Back ?? new CustomFace(), real.Faces[1], null) with { SetSymbol = symbol } : null,
         };
     }
 

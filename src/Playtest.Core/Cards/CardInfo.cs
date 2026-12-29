@@ -18,6 +18,9 @@ public sealed record CardInfo(string Name, ImmutableList<CardFace> Faces)
     /// <summary>Colour letters from W, U, B, R and G. Empty for colourless.</summary>
     public string Colors { get; init; } = "";
 
+    /// <summary>The usual printing's set and rarity, such as fic-m. Empty if it has none, and null if it was never asked for.</summary>
+    public string? SetSymbol { get; init; }
+
     /// <summary>True when the second face is printed on the back of the card.</summary>
     public bool IsDoubleFaced { get; init; }
 }

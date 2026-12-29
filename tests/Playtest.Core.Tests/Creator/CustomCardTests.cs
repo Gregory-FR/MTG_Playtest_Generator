@@ -79,7 +79,8 @@ public class CustomCardTests
     {
         ImmutableList<CardFace> faces = [new("Day", "{G}", "Creature — Human", "One."), new("Night", "", "Creature — Wolf", "Two.")];
 
-        var doubleFaced = CustomCard.Create().StartFrom(new CardInfo("Day // Night", faces) { IsDoubleFaced = true, Colors = "G" });
+        var doubleFaced = CustomCard.Create().StartFrom(new CardInfo("Day // Night", faces) { IsDoubleFaced = true, Colors = "G", SetSymbol = "khm-r" });
+        Assert.Equal(("khm-r", "khm-r"), (doubleFaced.Front.SetSymbol, doubleFaced.Back!.SetSymbol));
         Assert.Equal(("Day", "Night"), (doubleFaced.Front.Name, doubleFaced.Back!.Name));
 
         var split = CustomCard.Create().StartFrom(new CardInfo("Day // Night", faces) { Colors = "G" });

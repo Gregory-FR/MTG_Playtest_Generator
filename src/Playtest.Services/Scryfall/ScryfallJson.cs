@@ -13,9 +13,19 @@ internal static class ScryfallJson
         return new CardInfo(Text(card, "name") ?? faces[0].Name, faces)
         {
             Colors = ReadColors(card),
+            SetSymbol = SetSymbol(card),
             IsDoubleFaced = faces.Count > 1 &&
                 Text(card, "layout") is "transform" or "modal_dfc" or "double_faced_token" or "reversible_card",
         };
+    }
+
+    /// <summary>The printing's set and rarity letter, or empty.</summary>
+    public static string SetSymbol(JsonElement card)
+    {
+        var rarity = Text(card, "rarity") switch { "common" => "c", "uncommon" => "u", "rare" => "r", "mythic" => "m", _ => "s" };
+        // Until Exodus, in June 1998, every symbol was printed in black.
+        if (string.CompareOrdinal(Text(card, "released_at") ?? "2", "1998-06") < 0) rarity = "c";
+        return Text(card, "set") is { } set ? $"{set}-{rarity}" : "";
     }
 
     /// <summary>The printed faces, or the card itself when it has only one.</summary>

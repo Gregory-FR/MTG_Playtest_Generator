@@ -33,6 +33,13 @@ public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles
         return await Task.Run(() => DrawNow(face, dpi, cancel), cancel);
     }
 
+    public async Task<byte[]?> DrawSymbolAsync(string symbol, CancellationToken cancel = default)
+    {
+        if (parts?.Sets.FileFor(symbol) is not { } file) return null;
+        await parts.PrepareAsync([file], cancel);
+        return await Task.Run(() => parts.Sets.Open(symbol)?.ToPng(height: 48), cancel);
+    }
+
     private DrawnCard DrawNow(CustomFace face, double dpi, CancellationToken cancel)
     {
         const double bleed = ArtGeometry.MpcBleedMm;

@@ -26,13 +26,20 @@ public sealed class ScryfallCards(ScryfallApi api, string cacheFile) : ICardData
             await LoadCacheAsync(cancel);
 
             var unknown = names
-                .Where(n => !string.IsNullOrWhiteSpace(n) && Known(n) is null)
+                .Where(n => !string.IsNullOrWhiteSpace(n) && Known(n)?.SetSymbol is null) // cards remembered before symbols were are asked for once more
                 .SelectMany(n => Askable(n.Trim()))
                 .DistinctBy(CardNames.Key);
-            foreach (var batch in unknown.Chunk(NamesPerRequest))
+            try
             {
-                await AskAsync(batch, cancel);
-                await SaveCacheAsync(cancel); // after each batch, so a failure later on loses nothing
+                foreach (var batch in unknown.Chunk(NamesPerRequest))
+                {
+                    await AskAsync(batch, cancel);
+                    await SaveCacheAsync(cancel); // after each batch, so a failure later on loses nothing
+                }
+            }
+            catch (OutsideServiceException) when (names.All(n => string.IsNullOrWhiteSpace(n) || Known(n) is not null))
+            {
+                // Everything is known but for some symbols, which can wait.
             }
 
             var found = new Dictionary<string, CardInfo>(StringComparer.OrdinalIgnoreCase);

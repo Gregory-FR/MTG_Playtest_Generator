@@ -1,4 +1,6 @@
 using System.Net;
+using Playtest.Core.Cards;
+using Playtest.Core.Projects;
 using Playtest.Services.Scryfall;
 using Playtest.Services.Tests.Web;
 
@@ -17,9 +19,9 @@ public sealed class ScryfallSetsTests : IDisposable
     {
         data = new object[]
         {
-            new { code = "fin", icon_svg_uri = "https://svgs.scryfall.io/sets/fin.svg?1798434000" },
-            new { code = "pfin", icon_svg_uri = "https://svgs.scryfall.io/sets/fin.svg" },
-            new { code = "fnm", icon_svg_uri = "https://svgs.scryfall.io/sets/dci.svg" },
+            new { code = "fin", name = "Final Fantasy", released_at = "2025-06-13", icon_svg_uri = "https://svgs.scryfall.io/sets/fin.svg?1798434000" },
+            new { code = "pfin", name = "Final Fantasy Promos", released_at = "2025-06-13", icon_svg_uri = "https://svgs.scryfall.io/sets/fin.svg" },
+            new { code = "fnm", name = "Friday Night Magic", released_at = "2000-02-01", icon_svg_uri = "https://svgs.scryfall.io/sets/dci.svg" },
             new { code = "bad", icon_svg_uri = "https://example.com/sets/../../x.svg" },
         },
     }));
@@ -47,5 +49,29 @@ public sealed class ScryfallSetsTests : IDisposable
         Assert.Equal("pfin", await sets.IconAsync("pfin", Cancel));
         Assert.Equal("fin", await sets.IconAsync("fin", Cancel));
         Assert.Single(web.Requests);
+    }
+
+    [Fact]
+    public async Task Symbols_are_listed_once_each_newest_first_and_found_by_any_set_that_wears_them()
+    {
+        var down = Sets(new FakeWeb(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError)));
+        await Assert.ThrowsAsync<OutsideServiceException>(() => down.ListAsync(Cancel));
+
+        var list = await Sets(Web()).ListAsync(Cancel);
+        Assert.Equal([("fin", "Final Fantasy"), ("fnm", "Friday Night Magic")], list.Select(c => (c.Code, c.Name)));
+        Assert.Contains("Final Fantasy Promos", list[0].Names);
+    }
+
+    [Fact]
+    public async Task Art_tells_which_printings_symbol_a_card_wears()
+    {
+        const string id = "8a5d85d7-b8d4-4f2a-9f3c-4c5f6a7b8c9d";
+        var web = new FakeWeb(r => r.RequestUri!.AbsolutePath == $"/cards/{id}"
+            ? FakeScryfall.Json(new { name = "Terra", set = "pfin", rarity = "mythic", released_at = "2025-06-13" })
+            : FakeScryfall.Json(new { data = new[] { new { code = "pfin", icon_svg_uri = "https://svgs.scryfall.io/sets/fin.svg" } } }));
+        var sets = Sets(web);
+        Assert.Equal("fin-m", await sets.OfArtAsync(new ArtRef(ArtKind.Scryfall, $"https://cards.scryfall.io/grid/front/8/a/{id}.webp https://cards.scryfall.io/png/front/8/a/{id}.png", "S"), Cancel));
+        Assert.Null(await sets.OfArtAsync(new ArtRef(ArtKind.Drive, "file", "S"), Cancel));
+        Assert.Equal("", await sets.ForAsync("", Cancel));
     }
 }

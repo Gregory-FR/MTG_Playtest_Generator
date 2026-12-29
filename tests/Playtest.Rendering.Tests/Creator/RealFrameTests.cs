@@ -139,6 +139,17 @@ public sealed class RealFrameTests
         Assert.Null(sets.Open("new-r"));
     }
 
+    [Fact]
+    public async Task A_symbol_can_be_drawn_by_itself_for_choosing()
+    {
+        var parts = new FrameParts(new FakeFramePack());
+        var renderer = new CustomCardRenderer(new NoArt(), new FrameStyles(RealFrames.All(parts)), parts);
+        using var picture = SKBitmap.Decode(await renderer.DrawSymbolAsync("khm-m", Cancel));
+        Assert.Equal(48, picture.Height);
+        Assert.Equal(new SKColor(255, 0, 255), picture.GetPixel(picture.Width / 2, 24));
+        Assert.Null(await renderer.DrawSymbolAsync("not a symbol", Cancel));
+    }
+
     private sealed class OnlyIcons(FakeFramePack pack) : IFramePack
     {
         public IReadOnlySet<string> Names { get; } = new HashSet<string>();

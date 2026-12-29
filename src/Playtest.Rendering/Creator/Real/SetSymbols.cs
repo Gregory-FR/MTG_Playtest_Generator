@@ -98,6 +98,22 @@ internal sealed class SetSymbols(IFramePack pack, FrameParts parts)
 
         private double Scale => Math.Min(SetSymbols.Height / Height, Widest / Width);
 
+        /// <summary>By itself on nothing, this many pixels high.</summary>
+        public byte[] ToPng(int height)
+        {
+            var width = Math.Clamp((int)Math.Ceiling(Width / Height * height), 1, height * 4);
+            using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+            using (var canvas = new SKCanvas(bitmap))
+            {
+                canvas.Clear();
+                // Symbols are never drawn larger than on a card, so the canvas is made to be that size.
+                var space = new RectMm(0, 0, WidthOnCard, WidthOnCard * Height / Width);
+                canvas.Scale((float)Math.Min(width / space.Width, height / space.Height));
+                Draw(canvas, space, isCentred: true);
+            }
+            return bitmap.Encode(SKEncodedImageFormat.Png, 100).ToArray();
+        }
+
         /// <summary>Draws it with its right side at the end of a type line, or in the middle of a spot made for it.</summary>
         public void Draw(SKCanvas canvas, RectMm area, bool isCentred)
         {

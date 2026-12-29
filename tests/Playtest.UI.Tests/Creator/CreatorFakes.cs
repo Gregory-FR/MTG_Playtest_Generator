@@ -88,3 +88,15 @@ internal sealed class FakeCardDatabase : ICardDatabase
         ? throw new OutsideServiceException("The card database can't be reached.")
         : Task.FromResult(new CardLookup(names.Where(Cards.ContainsKey).ToDictionary(n => n, n => Cards[n]), [.. names.Where(n => !Cards.ContainsKey(n))]));
 }
+
+/// <summary>Three sets. The promo one wears the symbol of its main set.</summary>
+internal sealed class FakeSymbols : ISetSymbols
+{
+    public string? OfArt { get; set; }
+
+    public Task<IReadOnlyList<SetSymbolChoice>> ListAsync(CancellationToken cancel = default) => Task.FromResult<IReadOnlyList<SetSymbolChoice>>(
+        [new("fic", "Final Fantasy Commander", "fic Final Fantasy Commander"), new("fin", "Final Fantasy", "fin Final Fantasy"), new("khm", "Kaldheim", "khm Kaldheim")]);
+
+    public Task<string> ForAsync(string printed, CancellationToken cancel = default) => Task.FromResult(printed.StartsWith('p') ? printed[1..] : printed);
+    public Task<string?> OfArtAsync(ArtRef art, CancellationToken cancel = default) => Task.FromResult(OfArt);
+}

@@ -41,6 +41,9 @@ public sealed partial class FrameArt(ScryfallApi api, AllowedHttp images, ICardD
         private static partial Regex Symbol();
     }
 
+    /// <summary>The symbol a chosen frame was given.</summary>
+    internal static string? SymbolOf(ArtRef art) => art.Kind == ArtKind.Frame && Plan.Read(art.Key) is { SetSymbol.Length: > 0 } plan ? plan.SetSymbol : null;
+
     public int Order => 200;
 
     public bool Handles(ArtRef art) => art.Kind == ArtKind.Frame;
@@ -98,20 +101,12 @@ public sealed partial class FrameArt(ScryfallApi api, AllowedHttp images, ICardD
             var holder = face.TryGetProperty("image_uris", out _) ? face : card;
             return holder.TryGetProperty("image_uris", out var sizes) && sizes.ValueKind == JsonValueKind.Object &&
                 (ScryfallArt.ImageAddress(ScryfallJson.Text(sizes, "art")) ?? ScryfallArt.ImageAddress(ScryfallJson.Text(sizes, "art_crop") is { } old ? Plan.Renewed(old) : null)) is { } art
-                ? (art, ScryfallJson.Text(face, "artist") ?? ScryfallJson.Text(card, "artist") ?? "", await SetSymbolAsync(card, cancel)) : null;
+                ? (art, ScryfallJson.Text(face, "artist") ?? ScryfallJson.Text(card, "artist") ?? "", await sets.ForAsync(ScryfallJson.SetSymbol(card), cancel)) : null;
         }
         catch (InvalidOperationException e)
         {
             throw ScryfallApi.Unreadable(e);
         }
-    }
-
-    private async Task<string> SetSymbolAsync(JsonElement card, CancellationToken cancel)
-    {
-        var rarity = ScryfallJson.Text(card, "rarity") switch { "common" => "c", "uncommon" => "u", "rare" => "r", "mythic" => "m", _ => "s" };
-        // Until Exodus, in June 1998, every symbol was printed in black.
-        if (string.CompareOrdinal(ScryfallJson.Text(card, "released_at") ?? "2", "1998-06") < 0) rarity = "c";
-        return ScryfallJson.Text(card, "set") is { } set ? $"{await sets.IconAsync(set, cancel)}-{rarity}" : "";
     }
 
     private async Task<string> FetchArtAsync(Uri address, CancellationToken cancel)

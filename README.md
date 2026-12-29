@@ -75,7 +75,8 @@ sagas and tokens only. A frame is offered for a card only if it was printed in t
 
 Real frames print the set symbol of the printing the art is from, in its rarity colour. Coloured ones for 291 sets
 are in the frame collection. For the rest, new sets included, the app takes the plain one from Scryfall and
-gives it the rarity's colours. A picture added in the card creator is cropped to suit whichever frame is chosen
+gives it the rarity's colours. In the card creator a real card brings its own symbol, and "Set symbol" changes it.
+A picture added in the card creator is cropped to suit whichever frame is chosen
 (`ArtFocus.cs`), until it is moved by hand.
 
 They are kept in the `frames` folder of the app's data. The artwork belongs to Wizards of the Coast,

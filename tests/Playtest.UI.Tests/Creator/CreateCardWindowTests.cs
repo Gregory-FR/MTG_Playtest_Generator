@@ -20,6 +20,7 @@ public sealed class CreateCardWindowTests : BunitContext
     private readonly FakeCards _cards = new();
     private readonly FakeImages _images = new();
     private readonly FakeCardDatabase _database = new();
+    private readonly FakeSymbols _symbols = new();
     private int _closed;
 
     public CreateCardWindowTests()
@@ -119,6 +120,7 @@ public sealed class CreateCardWindowTests : BunitContext
         Assert.Equal(new CustomFace
         {
             Name = "Granny Smith", ManaCost = "2G", TypeLine = "Creature — Human", RulesText = "Reach", FlavorText = "Yum.", Power = "3", Toughness = "4", Artist = "Me",
+            Style = "real-modern", // new cards start on a real frame
         }, saved.Front);
 
         Assert.True(Workspace.CanUndo);
@@ -295,6 +297,70 @@ public sealed class CreateCardWindowTests : BunitContext
         Assert.Contains("My own type", Part(window, "Type line").GetAttribute("aria-label"));
     }
 
+    private void AddTerra()
+    {
+        Services.AddSingleton<ICardDatabase>(_database);
+        Services.AddSingleton<ISetSymbols>(_symbols);
+        _database.Cards["Terra"] = new CardInfo("Terra", [new CardFace("Terra", "{R}", "Creature", "Trance")]) { SetSymbol = "pfic-m" };
+    }
+
+    private static CustomFace FaceIn(IRenderedComponent<CreateCardWindow> window) => Settled(window).FindComponent<CardEditor>().Instance.Face;
+
+    private static void FillInTerra(IRenderedComponent<CreateCardWindow> window)
+    {
+        Do(window, () => Settled(window).Find(".cc-side form input"), e => e.Input("Terra"));
+        Do(window, () => Settled(window).Find(".cc-side form"), e => e.Submit());
+    }
+
+    [Fact]
+    public void A_real_card_brings_its_own_set_symbol_until_another_is_chosen()
+    {
+        AddTerra();
+        var window = Open();
+        FillInTerra(window);
+        window.WaitForAssertion(() => Assert.Equal("fic-m", FaceIn(window).SetSymbol));
+        Assert.Contains("Final Fantasy Commander (the card's own)", Settled(window).Find(".cc-symbol-now").TextContent);
+
+        Do(window, () => Button(window, "Change"), e => e.Click());
+        Do(window, () => Settled(window).Find("[aria-label='Find a set']"), e => e.Input("kaldheim"));
+        Do(window, () => Settled(window).FindAll(".cc-sets button").Single(), e => e.Click());
+        Assert.Equal("khm-m", FaceIn(window).SetSymbol);
+        Do(window, () => Button(window, "Rare"), e => e.Click());
+        Assert.Equal("khm-r", FaceIn(window).SetSymbol);
+        Do(window, () => Button(window, "None"), e => e.Click());
+        Assert.Equal("", FaceIn(window).SetSymbol);
+        Do(window, () => Button(window, "Use the card's own"), e => e.Click());
+        Assert.Equal("fic-m", FaceIn(window).SetSymbol);
+    }
+
+    [Fact]
+    public void Art_from_a_printing_decides_which_set_symbol_the_card_gets()
+    {
+        AddTerra();
+        _symbols.OfArt = "fin-r";
+        var window = Open(new CreateCardStart { CardName = "Terra", RealCardName = "Terra", Art = new ArtRef(ArtKind.Scryfall, "key", "Final Fantasy", PreviewKey: "small") });
+        window.WaitForAssertion(() => Assert.Equal("fin-r", FaceIn(window).SetSymbol));
+        Assert.Contains("(the card's own)", Settled(window).Find(".cc-symbol-now").TextContent);
+    }
+
+    [Fact]
+    public void Both_faces_share_a_symbol_and_a_plain_frame_that_was_chosen_stays()
+    {
+        AddTerra();
+        var window = Open();
+        Do(window, () => Settled(window).FindAll(".cc-more summary")[1], e => e.Click());
+        Do(window, () => Settled(window).FindAll(".cc-style input")[2], e => e.Change("on"));
+        Assert.Contains("Plain frames don't show a set symbol", Settled(window).Markup);
+        FillInTerra(window);
+        window.WaitForAssertion(() => Assert.Equal(("standard", "fic-m"), (FaceIn(window).Style, FaceIn(window).SetSymbol)));
+
+        Do(window, () => Button(window, "Add a second face"), e => e.Click());
+        Assert.Equal("fic-m", FaceIn(window).SetSymbol);
+        Do(window, () => Button(window, "Common"), e => e.Click());
+        Do(window, () => Button(window, "Flip"), e => e.Click());
+        Assert.Equal("fic-c", FaceIn(window).SetSymbol);
+    }
+
     [Fact]
     public void Opening_with_a_card_to_replace_puts_the_result_in_its_place()
     {
@@ -371,17 +437,18 @@ public sealed class CreateCardWindowTests : BunitContext
     public void More_frames_are_only_drawn_once_their_group_is_opened()
     {
         var window = Open();
-        window.WaitForAssertion(() => Assert.Equal(3, Settled(window).FindAll(".cc-style img").Count));
+        window.WaitForAssertion(() => Assert.Single(Settled(window).FindAll(".cc-style img")));
         Assert.Equal(["Showcase frames (1)", "Plain frames (2)"], Settled(window).FindAll(".cc-more summary").Select(s => s.TextContent));
 
         Do(window, () => Settled(window).Find(".cc-more summary"), e => e.Click());
-        window.WaitForAssertion(() => Assert.Equal(4, Settled(window).FindAll(".cc-style img").Count));
+        window.WaitForAssertion(() => Assert.Equal(2, Settled(window).FindAll(".cc-style img").Count));
     }
 
     [Fact]
     public void Frame_and_colour_are_chosen_from_pictures()
     {
         var window = Open();
+        Do(window, () => Settled(window).FindAll(".cc-more summary")[1], e => e.Click());
         window.WaitForAssertion(() => Assert.Equal(3, Settled(window).FindAll(".cc-style img").Count));
         Do(window, () => Settled(window).FindAll(".cc-style input")[3], e => e.Change("on"));
         Do(window, () => Settled(window).Find("[aria-label=Red]"), e => e.Click());
