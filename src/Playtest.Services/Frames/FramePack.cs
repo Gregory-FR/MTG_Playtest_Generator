@@ -6,6 +6,7 @@ using Playtest.Core.Cards;
 using Playtest.Core.Images;
 using Playtest.Rendering.Creator.Real;
 using Playtest.Services.Scryfall;
+using Playtest.Services.Storage;
 using Playtest.Services.Web;
 
 namespace Playtest.Services.Frames;
@@ -72,7 +73,7 @@ public sealed class FramePack : IFramePack, IDisposable
                 var file = await DownloadAsync(name, cancel);
                 if (IsPicture(name))
                     file = (await _sanitizer.SanitizeAsync(new MemoryStream(file), cancel)).Png;
-                await SafeFile.WriteAsync(path, file, cancel);
+                await WholeFile.WriteAsync(path, file, cancel);
             }
             finally
             {

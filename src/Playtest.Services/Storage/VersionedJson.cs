@@ -20,7 +20,7 @@ internal static class VersionedJson
     };
 
     public static Task WriteAsync<T>(string path, T content, CancellationToken cancel) =>
-        SafeFile.WriteAsync(path, JsonSerializer.SerializeToUtf8Bytes(new Envelope<T>(CurrentVersion, content), Options), cancel);
+        WholeFile.WriteAsync(path, JsonSerializer.SerializeToUtf8Bytes(new Envelope<T>(CurrentVersion, content), Options), cancel);
 
     public static async Task<T> ReadAsync<T>(string path, CancellationToken cancel)
     {

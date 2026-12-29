@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Playtest.Core.Cards;
 using Playtest.Rendering.Creator.Real;
 using Playtest.Services.Scryfall;
+using Playtest.Services.Storage;
 using Playtest.Services.Web;
 
 namespace Playtest.Services.Frames;
@@ -53,7 +54,7 @@ public sealed partial class SetIconPack(IFramePack frames, AllowedHttp web, stri
             using var response = await web.GetAsync(new Uri($"https://{Host}/sets/{Path.GetFileName(path)}"));
             if (response.StatusCode == HttpStatusCode.NotFound) return true;
             if (await WebBody.ReadAsync(response, "Scryfall", MaxBytes, CancellationToken.None) is { } file)
-                await SafeFile.WriteAsync(path, file, CancellationToken.None);
+                await WholeFile.WriteAsync(path, file, CancellationToken.None);
             return true;
         }
         catch (Exception e) when (e is OutsideServiceException or IOException or UnauthorizedAccessException)

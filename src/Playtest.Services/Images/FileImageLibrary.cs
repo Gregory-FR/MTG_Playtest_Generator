@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Playtest.Core.Images;
+using Playtest.Services.Storage;
 
 namespace Playtest.Services.Images;
 
@@ -13,7 +14,7 @@ public sealed partial class FileImageLibrary(string folder, IImageSanitizer sani
         var key = Convert.ToHexStringLower(SHA256.HashData(image.Png));
         var path = PathFor(key);
         if (!File.Exists(path))
-            await SafeFile.WriteOnceAsync(path, image.Png, cancel);
+            await WholeFile.WriteOnceAsync(path, image.Png, cancel);
         return key;
     }
 
