@@ -193,10 +193,15 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
     }
 
     /// <summary>Notes where a fetched image is kept. It isn't a choice the person made, so it adds no undo step.</summary>
-    public Task KeepFetchedAsync(ArtRef fetched)
+    public Task KeepFetchedAsync(ArtRef fetched) => AmendAsync(p => p.KeepFetched(fetched));
+
+    /// <summary>Gives cards without art a first picture. Undo then removes a new card in one step, not its art first.</summary>
+    public Task FillArtAsync(string name, ArtRef art) => AmendAsync(p => p.FillArt(name, art));
+
+    private Task AmendAsync(Func<Project, Project> note)
     {
         var before = Project;
-        _history.Amend(p => p.KeepFetched(fetched));
+        _history.Amend(note);
         return ReferenceEquals(before, Project) ? Task.CompletedTask : AfterEditAsync();
     }
 

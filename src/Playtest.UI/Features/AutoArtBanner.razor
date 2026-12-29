@@ -1,0 +1,24 @@
+@* Says that art is being found for new cards, or why it stopped. *@
+@inject AutoArt Auto
+@implements IDisposable
+
+@if (Auto.Problem is { } problem)
+{
+    <div class="banner warning" role="alert">
+        <span class="grow">Some cards have no art yet. @problem</span>
+        <button type="button" @onclick="Auto.DismissProblem">OK</button>
+        <button type="button" class="primary" @onclick="Auto.RunAsync">Try again</button>
+    </div>
+}
+else if (Auto.IsRunning && Auto.Waiting > 0)
+{
+    <div class="banner" role="status">
+        <span class="grow">Finding art. @(Auto.Waiting == 1 ? "1 card" : $"{Auto.Waiting} different cards") to go. You can keep working.</span>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized() => Auto.Changed += OnChanged;
+    public void Dispose() => Auto.Changed -= OnChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+}

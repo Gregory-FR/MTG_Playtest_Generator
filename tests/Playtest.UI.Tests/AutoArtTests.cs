@@ -1,0 +1,96 @@
+using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using Playtest.Core.Cards;
+using Playtest.Core.Images;
+using Playtest.Core.Projects;
+using Playtest.Core.Settings;
+using Playtest.UI.Components;
+using Playtest.UI.Features;
+
+namespace Playtest.UI.Tests;
+
+public sealed class AutoArtTests : BunitContext
+{
+    private readonly FakeFinder _drive = new(ArtKind.Drive, FakeFinder.Option(ArtKind.Drive, "d"), FakeFinder.Option(ArtKind.Drive, "d2"));
+    private readonly FakeFinder _web = new(ArtKind.Scryfall, FakeFinder.Option(ArtKind.Scryfall, "s"), FakeFinder.Option(ArtKind.Scryfall, "s2"));
+
+    private Workspace Workspace => Services.GetRequiredService<Workspace>();
+    private AutoArt Auto => Services.GetRequiredService<AutoArt>();
+    private string?[] Keys => [.. Workspace.Project.Cards.Select(c => c.Art?.Key)];
+
+    private void Use(params IArtFinder[] finders)
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        foreach (var script in new[] { "shortcuts", "art", "gallery" })
+            JSInterop.SetupModule($"./_content/Playtest.UI/{script}.js").Mode = JSRuntimeMode.Loose;
+        Services.AddSingleton<IProjectStore>(new FakeProjects());
+        Services.AddSingleton<ISettingsStore>(new FakeSettings());
+        Services.AddSingleton<ICardRenderer>(new FakeRenderer());
+        Services.AddSingleton<ICardDatabase>(new FakeCards());
+        Services.AddSingleton<IImageLibrary>(new EmptyLibrary());
+        foreach (var finder in finders) Services.AddSingleton(finder);
+        Services.AddPlaytestUi();
+    }
+
+    [Fact]
+    public void Cards_added_by_name_start_with_what_the_popup_counts_as_1()
+    {
+        Use(_web, _drive); // registered out of order on purpose
+        var screen = Render<MainScreen>();
+        screen.FindAll("button").First(b => b.TextContent == "Add cards").Click();
+        screen.Find(".dialog input").Input("Mossy Hollow");
+        screen.Find(".dialog form").Submit();
+
+        screen.WaitForAssertion(() => Assert.Equal(["d"], Keys));
+        screen.WaitForAssertion(() => Assert.NotNull(Workspace.Project.Cards[0].Art!.PreviewKey));
+        Assert.Empty(_drive.Pulls); // full size is still only pulled when asked for
+
+        screen.InvokeAsync(Workspace.UndoAsync);
+        Assert.Empty(Workspace.Project.Cards); // one undo, not one for the art and one for the card
+    }
+
+    [Fact]
+    public async Task Chosen_art_is_kept_and_every_blank_copy_is_filled()
+    {
+        Use(_web);
+        await Workspace.EditAsync(p => p.AddCards("Mossy Hollow", 3));
+        await Workspace.EditAsync(p => p.SetArt(p.Cards[1].Id, FakeFinder.Option(ArtKind.Scryfall, "mine").Art));
+        await Auto.RunAsync();
+        Assert.Equal(["s", "mine", "s"], Keys);
+    }
+
+    [Fact]
+    public async Task A_card_the_Drives_do_not_have_gets_the_next_source()
+    {
+        Use(new FakeFinder(ArtKind.Drive), _web);
+        await Workspace.EditAsync(p => p.AddCards("Family Card"));
+        await Auto.RunAsync();
+        Assert.Equal(["s"], Keys);
+    }
+
+    [Fact]
+    public async Task A_card_with_no_art_anywhere_stays_blank_without_a_fuss()
+    {
+        Use(new FakeFinder(ArtKind.Scryfall));
+        await Workspace.EditAsync(p => p.AddCards("Nobody Knows Me"));
+        await Auto.RunAsync();
+        Assert.Equal([null], Keys);
+        Assert.Null(Auto.Problem);
+    }
+
+    [Fact]
+    public async Task Being_offline_is_explained_and_can_be_tried_again()
+    {
+        Use(_web);
+        _web.Failure = new OutsideServiceException("Scryfall can't be reached.");
+        var screen = Render<MainScreen>();
+        await screen.InvokeAsync(() => Workspace.EditAsync(p => p.AddCards("Mossy Hollow").AddCards("Ember Warden")));
+        await screen.InvokeAsync(Auto.RunAsync);
+        Assert.Contains("Scryfall can't be reached.", screen.Find(".banner").TextContent);
+
+        _web.Failure = null;
+        screen.FindAll("button").Single(b => b.TextContent == "Try again").Click();
+        screen.WaitForAssertion(() => Assert.Equal(["s", "s"], Keys));
+        screen.WaitForAssertion(() => Assert.DoesNotContain("no art yet.", screen.FindAll(".banner").Select(b => b.TextContent)));
+    }
+}

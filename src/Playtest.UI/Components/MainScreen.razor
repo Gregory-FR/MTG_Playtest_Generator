@@ -1,4 +1,5 @@
 @inject Workspace Workspace
+@inject AutoArt Auto
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
@@ -45,10 +46,11 @@
         <div class="banner" role="alert">
             <span class="grow">Unsaved changes to <strong>@recovered.Name</strong> were kept from last time.</span>
             <button type="button" @onclick="Workspace.DiscardRecoveredAsync">Discard</button>
-            <button type="button" class="primary" @onclick="Workspace.RestoreRecoveredAsync">Restore</button>
+            <button type="button" class="primary" @onclick="() => ThenFindArt(Workspace.RestoreRecoveredAsync)">Restore</button>
         </div>
     }
 
+    <AutoArtBanner />
     <FullSizeBanner />
 
     <main>
@@ -82,10 +84,10 @@
     @switch (_window)
     {
         case Window.AddCards:
-            <AddCardsDialog OnAdd="cards => Workspace.EditAsync(p => cards.Aggregate(p, (q, c) => q.AddCards(c.Name, c.Copies)))" OnClose="Close" />
+            <AddCardsDialog OnAdd="cards => ThenFindArt(() => Workspace.EditAsync(p => cards.Aggregate(p, (q, c) => q.AddCards(c.Name, c.Copies))))" OnClose="Close" />
             break;
         case Window.Open:
-            <OpenDialog Workspace="Workspace" OnOpen="id => LeaveProject(() => Workspace.OpenAsync(id))" OnClose="Close" />
+            <OpenDialog Workspace="Workspace" OnOpen="id => LeaveProject(() => ThenFindArt(() => Workspace.OpenAsync(id)))" OnClose="Close" />
             break;
         case Window.SaveAs:
             <NameDialog Title="Save project" Confirm="Save" Name="@Workspace.Project.Name" OnConfirm="SaveAs" OnClose="Close" />
@@ -197,6 +199,13 @@
             ReplaceAllCopies = choice.AllCopies,
         };
         Show(Window.CreateCard);
+    }
+
+    /// <summary>Doesn't wait for the art, which arrives card by card.</summary>
+    private async Task ThenFindArt(Func<Task> bringInCards)
+    {
+        await bringInCards();
+        _ = Auto.RunAsync();
     }
 
     private void Show(Window window) => (_window, _menuOpen) = (window, false);

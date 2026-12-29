@@ -45,6 +45,23 @@ public sealed class ScryfallArtTests : IDisposable
     private async Task<ArtOption> Only(JsonObject card, string name = "Forest") =>
         Assert.Single(await Finder(new FakeWeb(_ => FakeScryfall.Json(new { data = new[] { card } }))).FindAsync(name, Cancel));
 
+    [Theory]
+    [InlineData("Swords to Plowshares", "Real")]
+    [InlineData("Emeritus of Truce", "Other")]
+    [InlineData("Emeritus of Truce // Swords to Plowshares", "Other")]
+    public async Task A_card_that_only_has_the_name_on_its_second_half_is_left_out(string asked, string set)
+    {
+        var real = Printing("Real", "1", "png");
+        real["name"] = "Swords to Plowshares";
+        var other = Printing("Other", "2", "png");
+        other["name"] = "Emeritus of Truce // Swords to Plowshares";
+        other["card_faces"] = new JsonArray(new JsonObject { ["name"] = "Emeritus of Truce" }, new JsonObject { ["name"] = "Swords to Plowshares" });
+        var data = asked == "Swords to Plowshares" ? new[] { other, real } : [other];
+
+        var options = await Finder(new FakeWeb(_ => FakeScryfall.Json(new { data }))).FindAsync(asked, Cancel);
+        Assert.Equal([$"{set} #{(set == "Real" ? 1 : 2)}"], options.Select(o => o.Style));
+    }
+
     [Fact]
     public async Task All_pages_of_printings_are_listed()
     {

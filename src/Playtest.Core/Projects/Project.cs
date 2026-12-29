@@ -61,6 +61,11 @@ public sealed record Project(Guid Id, string Name)
         };
     }
 
+    /// <summary>Gives art to the copies of a card that have none. Art already chosen is never replaced.</summary>
+    public Project FillArt(string name, ArtRef art) => Cards.Exists(c => c.Art is null && IsSameCard(c, name))
+        ? this with { Cards = Cards.ConvertAll(c => c.Art is null && IsSameCard(c, name) ? c with { Art = art } : c) }
+        : this;
+
     /// <summary>Notes where fetched images are kept, on everything that uses this art. Choices don't change.</summary>
     public Project KeepFetched(ArtRef fetched)
     {

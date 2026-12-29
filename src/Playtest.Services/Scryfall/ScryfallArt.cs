@@ -29,7 +29,7 @@ public sealed class ScryfallArt(ScryfallApi api, AllowedHttp images, IImageLibra
         var name = cardName.Replace("\"", "").Replace("\\", "").Trim(); // so a name can't change the search
         if (name.Length == 0) return [];
 
-        var found = new List<ArtOption>();
+        var found = new List<(ArtOption Option, bool IsNamed)>();
         var page = new Uri($"https://{ScryfallApi.Host}/cards/search?q={Uri.EscapeDataString($"!\"{name}\"")}&unique=prints");
         for (var i = 0; i < MaxPages && page is not null; i++)
         {
@@ -39,7 +39,7 @@ public sealed class ScryfallArt(ScryfallApi api, AllowedHttp images, IImageLibra
             try
             {
                 found.AddRange(answer.RootElement.GetProperty("data").EnumerateArray()
-                    .Select(card => ReadPrinting(card, cardName)).OfType<ArtOption>());
+                    .Select(card => (Option: ReadPrinting(card, cardName)!, IsNamed(card, cardName))).Where(p => p.Option is not null));
                 page = answer.RootElement.TryGetProperty("has_more", out var more) && more.ValueKind == JsonValueKind.True &&
                     Uri.TryCreate(ScryfallJson.Text(answer.RootElement, "next_page"), UriKind.Absolute, out var next) ? next : null;
             }
@@ -48,7 +48,17 @@ public sealed class ScryfallArt(ScryfallApi api, AllowedHttp images, IImageLibra
                 throw ScryfallApi.Unreadable(e);
             }
         }
-        return found;
+
+        // Scryfall also finds cards that only have this name on their second half. "Swords to Plowshares" is on
+        // "Emeritus of Truce" too. Those are left out unless they are all there is.
+        return [.. found.Where(p => p.IsNamed || !found.Exists(q => q.IsNamed)).Select(p => p.Option)];
+    }
+
+    private static bool IsNamed(JsonElement card, string askedFor)
+    {
+        var asked = CardNames.Key(askedFor);
+        return asked == CardNames.Key(ScryfallJson.Text(card, "name") ?? "") ||
+            asked == CardNames.Key(ScryfallJson.Text(ScryfallJson.Faces(card)[0], "name") ?? "");
     }
 
     public Task<ArtRef> FetchPreviewAsync(ArtRef art, CancellationToken cancel = default) =>
