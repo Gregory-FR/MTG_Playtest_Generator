@@ -1,0 +1,8 @@
+.drives { display: flex; flex-direction: column; gap: 1rem; }
+.row { align-items: flex-end; }
+table { width: 100%; border-collapse: collapse; font-size: .87rem; table-layout: fixed; }
+caption { text-align: left; padding-bottom: .3rem; }
+th, td { text-align: left; padding: .25rem .5rem .25rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.drive-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .7rem; }
+/* Also the files listed inside a Drive. */
+.drive-list ::deep li { list-style: none; }

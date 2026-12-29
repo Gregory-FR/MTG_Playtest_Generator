@@ -1,0 +1,4 @@
+.drive-note { display: flex; flex-direction: column; gap: .4rem; font-size: .87rem; }
+.row { align-items: flex-end; }
+ul { max-height: 12rem; overflow: auto; margin: .4rem 0 0; padding-left: 1.2rem; }
+summary { cursor: pointer; font-size: .87rem; color: var(--quiet); }

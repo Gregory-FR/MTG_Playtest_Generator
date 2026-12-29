@@ -1,0 +1,6 @@
+li { border: 1px solid var(--line); border-radius: 8px; padding: .7rem; display: flex; flex-direction: column; gap: .5rem; }
+li.broken { border-color: var(--warning); }
+.drive-line { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.drive-name { display: flex; flex-direction: column; min-width: 11rem; overflow-wrap: anywhere; }
+.drive-order { display: flex; flex-direction: column; gap: 2px; }
+.drive-order button { min-height: 1.5rem; padding: 0 .5rem; font-size: .7rem; }
