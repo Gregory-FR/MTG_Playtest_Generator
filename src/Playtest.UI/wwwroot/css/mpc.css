@@ -1,5 +1,0 @@
-/* The card back chooser and the MakePlayingCards export. */
-.stack { display: flex; flex-direction: column; gap: .8rem; }
-.stack .actions { margin-top: .2rem; }
-
-
