@@ -1,5 +1,6 @@
 # Gets the latest version, starts the app and opens it in the browser. Run it by double-clicking Start.cmd.
 # Windows' own PowerShell reads this, so keep it to plain ASCII.
+param([switch]$Updated)
 
 $address = 'http://localhost:5199'
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -18,10 +19,18 @@ if (Test-App) {
     }
 }
 
-Write-Host 'Getting the latest version...'
-git pull --ff-only
-if ($LASTEXITCODE -ne 0) {
-    Write-Host 'Could not get the latest version, so this starts the one you already have.' -ForegroundColor Yellow
+if (-not $Updated) {
+    Write-Host 'Getting the latest version...'
+    $before = git rev-parse HEAD
+    git pull --ff-only
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host 'Could not get the latest version, so this starts the one you already have.' -ForegroundColor Yellow
+    }
+    elseif ((git rev-parse HEAD) -ne $before) {
+        # This script may have changed too, so the new one takes over.
+        & (Join-Path (Get-Location) 'Start.cmd') -Updated
+        exit
+    }
 }
 Write-Host "Version: $(git log -1 --abbrev=7 --format='%h, %cd, %s' --date=short)"
 
