@@ -15,6 +15,9 @@ internal static class Text
     /// <summary>A number for SVG, which always needs a full stop whatever the PC's region.</summary>
     public static string Svg(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
 
+    /// <summary>A picture as an address an image tag can show.</summary>
+    public static string ImageAddress(byte[] png) => $"data:image/png;base64,{Convert.ToBase64String(png)}";
+
     /// <summary>Breaks a name into short lines so it fits on a card.</summary>
     public static IReadOnlyList<string> Wrap(string text, int width, int maxLines)
     {

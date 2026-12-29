@@ -146,7 +146,7 @@
                 await Task.WhenAll(next.Select(async symbol =>
                 {
                     if (await Renderer.DrawSymbolAsync(symbol, _closing.Token) is { } png)
-                        _pictures[symbol] = CreateCardWindow.ImageAddress(png);
+                        _pictures[symbol] = Text.ImageAddress(png);
                 }));
                 StateHasChanged();
             }

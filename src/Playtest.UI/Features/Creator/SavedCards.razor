@@ -73,7 +73,7 @@ else
             try
             {
                 var drawn = await Renderer.DrawAsync((await Store.LoadAsync(card.Id, _closing.Token)).Front, 50, _closing.Token);
-                _pictures[card.Id] = CreateCardWindow.ImageAddress(drawn.Png);
+                _pictures[card.Id] = Text.ImageAddress(drawn.Png);
                 StateHasChanged();
             }
             catch (OperationCanceledException) { return; }

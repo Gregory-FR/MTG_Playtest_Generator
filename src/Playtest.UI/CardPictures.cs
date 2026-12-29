@@ -34,7 +34,7 @@ public sealed class CardPictures(ICardRenderer renderer)
         try
         {
             var png = await renderer.RenderAsync(key.Art, name, key.Card, key.Bleed, ScreenDpi);
-            _pictures[key] = $"data:image/png;base64,{Convert.ToBase64String(png)}";
+            _pictures[key] = Text.ImageAddress(png);
             Changed?.Invoke();
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)

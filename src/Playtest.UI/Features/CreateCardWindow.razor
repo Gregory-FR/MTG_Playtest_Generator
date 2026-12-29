@@ -273,7 +273,6 @@
         .. _drawn!.Warnings.Select(w => w.Message),
     ];
 
-    internal static string ImageAddress(byte[] png) => $"data:image/png;base64,{Convert.ToBase64String(png)}";
     private static string Pressed(bool isOn) => isOn ? "true" : "false";
     private static string Percent(double share) => Text.Svg(Math.Round(share * 100));
 
@@ -355,7 +354,7 @@
     {
         _previewFailed = drawn is null;
         if (drawn is not null)
-            (_drawn, _picture) = (drawn, ImageAddress(drawn.Png));
+            (_drawn, _picture) = (drawn, Text.ImageAddress(drawn.Png));
         StateHasChanged();
     }
 
@@ -388,7 +387,7 @@
                 {
                     var drawn = await Renderer.DrawAsync(Sample(style.OnlyFor ?? style.Id) with { Style = style.Id, Colour = look.Colour, ManaCost = look.Letters, ArtKey = look.ArtKey }, 60, _closing.Token);
                     if (_stylesDrawnFor[style.Id] == look) // or else a newer picture of it is on its way
-                        _stylePictures[style.Id] = ImageAddress(drawn.Png);
+                        _stylePictures[style.Id] = Text.ImageAddress(drawn.Png);
                 }
                 catch (Exception e) when (e is OutsideServiceException or ImageRejectedException) { } // a real frame that can't be downloaded now; the rest still can be drawn
                 StateHasChanged();
