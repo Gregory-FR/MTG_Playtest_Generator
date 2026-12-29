@@ -38,12 +38,17 @@ public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders
     {
         if (_finders.Length == 0) return;
         if (!IsRunning) Problem = null;
-        // Such as cards whose picture couldn't be fetched the last time the project was open.
-        var missing = workspace.Project.Cards.Select(c => c.Art).OfType<ArtRef>()
-            .Where(a => !ArtPreviews.HasPicture(a) && _finders.Any(f => f.Handles(a))).DistinctBy(a => (a.Kind, a.Key)).Select(ShowAsync).ToArray();
+        var missing = ShowMissingAsync();
         await FillAsync();
-        await Task.WhenAll(missing);
+        await missing;
     }
+
+    /// <summary>
+    /// Fetches pictures for art that has none, such as when it couldn't be reached the last time the project
+    /// was open, or when undo brings back art whose picture was deleted.
+    /// </summary>
+    public Task ShowMissingAsync() => Task.WhenAll(workspace.Project.Cards.Select(c => c.Art).OfType<ArtRef>()
+        .Where(a => !ArtPreviews.HasPicture(a) && _finders.Any(f => f.Handles(a))).DistinctBy(a => (a.Kind, a.Key)).Select(ShowAsync).ToArray());
 
     private async Task FillAsync()
     {

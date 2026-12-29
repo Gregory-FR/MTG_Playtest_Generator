@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Playtest.Core.Cards;
 using Playtest.Core.Images;
 using Playtest.Core.Projects;
+using Playtest.Services.Drives;
 using Playtest.Services.Images;
 using Playtest.Services.Scryfall;
 using Playtest.Services.Tests.Images;
@@ -28,7 +29,7 @@ public sealed class ScryfallArtTests : IDisposable
     private ScryfallArt Finder(FakeWeb? api = null, FakeWeb? images = null)
     {
         var none = new FakeWeb(_ => throw new InvalidOperationException("Nothing should be asked here."));
-        return new ScryfallArt(FakeScryfall.Api(api ?? none), new AllowedHttp([ScryfallArt.ImageHost], images ?? none), _library);
+        return new ScryfallArt(FakeScryfall.Api(api ?? none), new ScryfallPictures(new AllowedHttp([ScryfallArt.ImageHost], images ?? none), _library, new FetchedImages(Path.Combine(_folder.Path, "fetched.txt"))), _library);
     }
 
     private static JsonObject Printing(string set, string number, params string[] sizes)
@@ -169,6 +170,21 @@ public sealed class ScryfallArtTests : IDisposable
         await finder.FetchPreviewAsync(art, Cancel);
         await finder.PullFullSizeAsync(art, Cancel);
         Assert.Equal(2, images.Requests.Count); // already here, so not fetched again
+    }
+
+    [Fact]
+    public async Task Art_looked_at_before_isnt_downloaded_again_after_a_restart()
+    {
+        var images = new FakeWeb(_ => new HttpResponseMessage { Content = new ByteArrayContent(TestImages.Make(SKEncodedImageFormat.Webp, 30)) });
+        var art = new ArtRef(ArtKind.Scryfall, $"{Images}small {Images}big", "S");
+        var first = await Finder(images: images).FetchPreviewAsync(art, Cancel);
+        var second = await Finder(images: images).FetchPreviewAsync(art, Cancel);
+        Assert.Equal(first.PreviewKey, second.PreviewKey);
+        Assert.Single(images.Requests);
+
+        File.Delete(Path.Combine(_folder.Path, first.PreviewKey + ".png"));
+        await Finder(images: images).FetchPreviewAsync(art, Cancel);
+        Assert.Equal(2, images.Requests.Count); // its picture was gone
     }
 
     [Theory]

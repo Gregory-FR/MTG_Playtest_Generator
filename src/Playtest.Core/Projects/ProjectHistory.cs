@@ -19,6 +19,9 @@ public sealed class ProjectHistory(Project project, bool isSaved = false)
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
 
+    /// <summary>Everything undo and redo can bring back.</summary>
+    public IEnumerable<Project> OtherSteps => _undo.Concat(_redo);
+
     /// <summary>True once there is something that would be lost. An untouched new project has nothing to lose.</summary>
     public bool HasUnsavedChanges => _saved is null ? _startsUnsaved || CanUndo : !ReferenceEquals(_saved, Current);
 

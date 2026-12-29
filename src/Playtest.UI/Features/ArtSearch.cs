@@ -73,7 +73,8 @@ internal static class ArtProblem
     public static string Describe(Exception e) => e switch
     {
         OutsideServiceException or Core.Images.ImageRejectedException or SavedFileException => e.Message,
-        IOException or UnauthorizedAccessException => "The picture couldn't be saved. Check that the disk isn't full.",
+        // The PC's own reason, as guessing at one sends people looking in the wrong place.
+        IOException or UnauthorizedAccessException => $"A file on this PC couldn't be opened or saved. {e.Message}",
         _ => "Something went wrong while getting this art. Try again.",
     };
 }

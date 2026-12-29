@@ -26,7 +26,8 @@ internal sealed class FakeFramePack(IReadOnlySet<string>? names = null, string? 
     public byte[] Read(string name)
     {
         if (!_fetched.ContainsKey(name))
-            throw new InvalidOperationException($"{name} was used without being fetched first.");
+            throw name.StartsWith("icons/", StringComparison.Ordinal) ? new DirectoryNotFoundException() : // as on a new PC
+                new InvalidOperationException($"{name} was used without being fetched first.");
         if (name.StartsWith("icons/", StringComparison.Ordinal))
             return icon!.Length > 0 ? Encoding.UTF8.GetBytes(icon) : throw new FileNotFoundException();
         if (name.EndsWith(".svg", StringComparison.Ordinal))

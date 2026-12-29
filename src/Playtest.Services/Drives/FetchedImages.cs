@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace Playtest.Services.Drives;
 
 /// <summary>
-/// Remembers which library image each Drive file became, so nothing is fetched again after a restart.
+/// Remembers which library image each file from the internet became, so nothing is fetched again after a restart.
 /// A plain text file with one line added per fetch: rewriting a long list each time would be slow,
 /// and losing it only means fetching again.
 /// </summary>

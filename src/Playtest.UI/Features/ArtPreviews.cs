@@ -8,12 +8,24 @@ namespace Playtest.UI.Features;
 public sealed class ArtPreviews(IEnumerable<IArtFinder> finders)
 {
     private readonly ConcurrentDictionary<(ArtKind, string), ArtRef> _ready = new();
+    private readonly HashSet<string> _deleted = [];
 
     /// <summary>The same art with whatever images are already here.</summary>
-    public ArtRef Known(ArtRef art) =>
-        art.LibraryKey is null && _ready.TryGetValue((art.Kind, art.Key), out var ready)
+    public ArtRef Known(ArtRef art)
+    {
+        lock (_deleted) art = art.WithoutImages(_deleted);
+        return art.LibraryKey is null && _ready.TryGetValue((art.Kind, art.Key), out var ready)
             ? art with { PreviewKey = art.PreviewKey ?? ready.PreviewKey }
             : art;
+    }
+
+    /// <summary>These images are gone from the library, so they are fetched again if they are wanted again.</summary>
+    public void Forget(IReadOnlySet<string> keys)
+    {
+        lock (_deleted) _deleted.UnionWith(keys);
+        foreach (var (art, ready) in _ready)
+            if (ready.PreviewKey is { } key && keys.Contains(key)) _ready.TryRemove(art, out _);
+    }
 
     public static bool HasPicture(ArtRef art) => art.IsReadyToPrint || art.PreviewKey is not null;
 
@@ -27,6 +39,8 @@ public sealed class ArtPreviews(IEnumerable<IArtFinder> finders)
         try
         {
             var ready = await finder.FetchPreviewAsync(art, cancel);
+            // The same picture has the same key each time, so it counts as here again.
+            lock (_deleted) _deleted.ExceptWith(new[] { ready.PreviewKey, ready.LibraryKey }.OfType<string>());
             _ready[(art.Kind, art.Key)] = ready;
             return (ready, null);
         }

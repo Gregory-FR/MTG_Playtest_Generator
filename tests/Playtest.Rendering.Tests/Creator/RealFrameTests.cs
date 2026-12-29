@@ -140,6 +140,17 @@ public sealed class RealFrameTests
     }
 
     [Fact]
+    public async Task A_symbol_that_was_not_fetched_yet_is_no_error_and_appears_once_it_is()
+    {
+        var pack = new FakeFramePack(null, """<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100"/></svg>""");
+        var parts = new FrameParts(pack);
+        var sets = new SetSymbols(new OnlyIcons(pack), parts);
+        Assert.Null(sets.Open("new-r"));
+        await parts.PrepareAsync(["icons/new.svg"], Cancel);
+        Assert.NotNull(sets.Open("new-r"));
+    }
+
+    [Fact]
     public async Task A_symbol_can_be_drawn_by_itself_for_choosing()
     {
         var parts = new FrameParts(new FakeFramePack());

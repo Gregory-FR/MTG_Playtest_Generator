@@ -3,18 +3,15 @@ using Playtest.Core.Cards;
 using Playtest.Core.Images;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
-using Playtest.Services.Web;
 
 namespace Playtest.Services.Scryfall;
 
 /// <summary>Offers every printing Scryfall knows of a card. Images are used whole, artist and copyright line included.</summary>
-/// <param name="images">May contact only <see cref="ImageHost"/>.</param>
-public sealed class ScryfallArt(ScryfallApi api, AllowedHttp images, IImageLibrary library) : IArtFinder, IDisposable
+public sealed class ScryfallArt(ScryfallApi api, ScryfallPictures pictures, IImageLibrary library) : IArtFinder
 {
     public const string ImageHost = "cards.scryfall.io";
 
     private const int MaxPages = 20; // 175 printings each, far more than any card has
-    private const long MaxImageBytes = 30 * 1024 * 1024;
 
     // Best first. Widths are listed only where Scryfall documents them.
     private static readonly string[] PreviewSizes = ["grid", "display", "normal"];
@@ -77,10 +74,7 @@ public sealed class ScryfallArt(ScryfallApi api, AllowedHttp images, IImageLibra
     {
         var addresses = ReadKey(art.Key)
             ?? throw new OutsideServiceException("This art's address isn't one the app can use. Choose the art again.");
-        using var response = await images.GetAsync(pick(addresses), cancel);
-        var file = await WebBody.ReadAsync(response, "Scryfall", MaxImageBytes, cancel)
-            ?? throw new ImageRejectedException(ImageRejection.FileTooLarge);
-        return with(art, await library.AddAsync(new MemoryStream(file), cancel));
+        return with(art, await pictures.GetAsync(pick(addresses), cancel));
     }
 
     private static ArtOption? ReadPrinting(JsonElement card, string askedFor)
@@ -142,6 +136,4 @@ public sealed class ScryfallArt(ScryfallApi api, AllowedHttp images, IImageLibra
     internal static Uri? ImageAddress(string? text) =>
         Uri.TryCreate(text, UriKind.Absolute, out var address) && address.Scheme == Uri.UriSchemeHttps &&
         address.IsDefaultPort && address.UserInfo.Length == 0 && address.Host == ImageHost ? address : null;
-
-    public void Dispose() => images.Dispose();
 }

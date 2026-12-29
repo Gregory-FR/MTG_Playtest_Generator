@@ -9,6 +9,7 @@ using Playtest.Rendering.Creator.Frames;
 using Playtest.Rendering.Creator.Real;
 using Playtest.Rendering.Tests.Creator;
 using Playtest.Services.Images;
+using Playtest.Services.Drives;
 using Playtest.Services.Scryfall;
 using Playtest.Services.Tests.Web;
 using Playtest.Services.Web;
@@ -45,7 +46,7 @@ public sealed class FrameArtTests : IDisposable
     }
 
     private FrameArt Finder(FakeWeb api, string typeLine = "Creature") =>
-        new(FakeScryfall.Api(api), new AllowedHttp([ScryfallArt.ImageHost], _images), new Cards(typeLine), _renderer, _library,
+        new(FakeScryfall.Api(api), new ScryfallPictures(new AllowedHttp([ScryfallArt.ImageHost], _images), _library, new FetchedImages(Path.Combine(_folder.Path, "fetched.txt"))), new Cards(typeLine), _renderer, _library,
             new ScryfallSets(FakeScryfall.Api(new FakeWeb(_ => FakeScryfall.Json(new { data = Array.Empty<object>() }))), new HashSet<string>(), Path.Combine(_folder.Path, "sets.json")));
 
     private static FakeWeb Api(string crop = Crop) => new(_ =>

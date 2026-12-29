@@ -14,6 +14,6 @@ public interface IFramePack
     string? IconFor(string set) => null;
 
     /// <summary>A file fetched before.</summary>
-    /// <exception cref="FileNotFoundException">There was no such icon.</exception>
+    /// <exception cref="IOException">There was no such icon, or it hasn't been fetched.</exception>
     byte[] Read(string name);
 }

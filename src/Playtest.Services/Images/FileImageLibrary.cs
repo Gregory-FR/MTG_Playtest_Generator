@@ -13,13 +13,26 @@ public sealed partial class FileImageLibrary(string folder, IImageSanitizer sani
         var key = Convert.ToHexStringLower(SHA256.HashData(image.Png));
         var path = PathFor(key);
         if (!File.Exists(path))
-            await SafeFile.WriteAsync(path, image.Png, cancel);
+            await SafeFile.WriteOnceAsync(path, image.Png, cancel);
         return key;
     }
 
     public bool Contains(string key) => KeyPattern().IsMatch(key) && File.Exists(PathFor(key));
 
     public Stream OpenRead(string key) => File.OpenRead(PathFor(key));
+
+    public bool Remove(string key)
+    {
+        try
+        {
+            File.Delete(PathFor(key));
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     // Keys can arrive in a project file from someone else, so only our own hash format becomes a path.
     private string PathFor(string key) => KeyPattern().IsMatch(key)

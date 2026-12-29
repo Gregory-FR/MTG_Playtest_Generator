@@ -41,9 +41,9 @@ internal sealed class SetSymbols(IFramePack pack, FrameParts parts)
             {
                 picture = SimpleSvg.Read(pack.Read(file));
             }
-            catch (Exception e) when (isIcon && e is FileNotFoundException or InvalidDataException)
+            catch (Exception e) when ((isIcon && e is IOException) || e is InvalidDataException)
             {
-                return null; // a card is still a card without its symbol
+                return null; // a card is still a card without its symbol, or this is only measuring before anything is fetched
             }
             picture = _open[name] = isIcon ? Colour(picture, rarity) : picture;
         }

@@ -186,6 +186,12 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
     /// <summary>Gives cards without art a first picture. Undo then removes a new card in one step, not its art first.</summary>
     public Task FillArtAsync(string name, ArtRef art) => AmendAsync(p => p.FillArt(name, art));
 
+    /// <summary>Everything undo and redo can bring back.</summary>
+    public IEnumerable<Project> OtherSteps => _history.OtherSteps;
+
+    /// <summary>Notes that images were deleted, so that undo fetches them again.</summary>
+    public Task ForgetImagesAsync(IReadOnlySet<string> keys) => AmendAsync(p => p.ForgetImages(keys));
+
     private Task AmendAsync(Func<Project, Project> note)
     {
         var before = Project;

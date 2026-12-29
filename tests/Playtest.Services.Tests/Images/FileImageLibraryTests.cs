@@ -30,6 +30,17 @@ public sealed class FileImageLibraryTests : IDisposable
     }
 
     [Fact]
+    public async Task A_removed_image_is_gone_and_can_be_added_again()
+    {
+        var key = await Add(TestImages.Make(SKEncodedImageFormat.Png));
+        Assert.True(_library.Remove(key));
+        Assert.False(_library.Contains(key));
+        Assert.Empty(_folder.Files);
+        Assert.True(_library.Remove(key)); // already gone is just as good
+        Assert.Equal(key, await Add(TestImages.Make(SKEncodedImageFormat.Png)));
+    }
+
+    [Fact]
     public async Task A_rejected_file_leaves_nothing_on_disk()
     {
         await Assert.ThrowsAsync<ImageRejectedException>(() => Add(Encoding.ASCII.GetBytes("MZ not an image")));
@@ -45,5 +56,6 @@ public sealed class FileImageLibraryTests : IDisposable
     {
         Assert.False(_library.Contains(key));
         Assert.Throws<ArgumentException>(() => _library.OpenRead(key));
+        Assert.Throws<ArgumentException>(() => _library.Remove(key));
     }
 }

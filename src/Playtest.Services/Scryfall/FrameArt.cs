@@ -1,11 +1,9 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Playtest.Core.Cards;
 using Playtest.Core.Creator;
 using Playtest.Core.Images;
 using Playtest.Core.Projects;
-using Playtest.Services.Web;
 
 namespace Playtest.Services.Scryfall;
 
@@ -13,14 +11,9 @@ namespace Playtest.Services.Scryfall;
 /// Offers a card in every real frame that suits it, around the art the card has now. The art comes from
 /// Scryfall and the frame from the frame pack; the card is put together here.
 /// </summary>
-/// <param name="images">May contact only <see cref="ScryfallArt.ImageHost"/>.</param>
-public sealed partial class FrameArt(ScryfallApi api, AllowedHttp images, ICardDatabase cards, ICustomCardRenderer renderer, IImageLibrary library, ScryfallSets sets) : IArtFinder, ICardRemaker, IDisposable
+public sealed partial class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDatabase cards, ICustomCardRenderer renderer, IImageLibrary library, ScryfallSets sets) : IArtFinder, ICardRemaker
 {
     private const double PreviewDpi = 220;
-    private const long MaxImageBytes = 30 * 1024 * 1024;
-
-    // The art's address to its key in the library. All the frames of a card share one picture.
-    private readonly ConcurrentDictionary<string, string> _fetched = new();
 
     /// <summary>What a frame's key holds.</summary>
     /// <param name="Art">Scryfall's address for the art, or a picture of the person's own in the library.</param>
@@ -163,10 +156,7 @@ public sealed partial class FrameArt(ScryfallApi api, AllowedHttp images, ICardD
         if (address.StartsWith(Plan.Own, StringComparison.Ordinal))
             return library.Contains(address[Plan.Own.Length..]) ? address[Plan.Own.Length..]
                 : throw new OutsideServiceException("The picture on this card isn't on this PC. Choose it again.");
-        if (_fetched.TryGetValue(address, out var have) && library.Contains(have)) return have;
-        using var response = await images.GetAsync(new Uri(address), cancel);
-        var file = await WebBody.ReadAsync(response, "Scryfall", MaxImageBytes, cancel) ?? throw new ImageRejectedException(ImageRejection.FileTooLarge);
-        return _fetched[address] = await library.AddAsync(new MemoryStream(file), cancel);
+        return await pictures.GetAsync(new Uri(address), cancel); // all the frames of a card share one picture
     }
 
     private async Task<(int Width, int Height)> SizeAsync(string key, CancellationToken cancel)
@@ -176,6 +166,4 @@ public sealed partial class FrameArt(ScryfallApi api, AllowedHttp images, ICardD
         var read = await stream.ReadAtLeastAsync(start, start.Length, throwOnEndOfStream: false, cancel);
         return ImageHeader.TryRead(start.AsSpan(0, read)) is { } image ? (image.Width, image.Height) : throw new ImageRejectedException(ImageRejection.NotAnImage);
     }
-
-    public void Dispose() => images.Dispose();
 }

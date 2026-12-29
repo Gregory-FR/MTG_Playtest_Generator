@@ -1,5 +1,6 @@
 @inject Workspace Workspace
 @inject AutoArt Auto
+@inject ArtCleanup Cleanup
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
@@ -182,8 +183,8 @@
             "backs" => Do(() => _showBacks = !_showBacks),
             "help" => Do(() => Show(Window.Shortcuts)),
             "imported" or "import-refused" or "import-empty" or "import-too-long" => Do(() => _add?.OnImport(action)),
-            "undo" => Workspace.UndoAsync(),
-            "redo" => Workspace.RedoAsync(),
+            "undo" => StepBack(Workspace.UndoAsync),
+            "redo" => StepBack(Workspace.RedoAsync),
             _ => Task.CompletedTask,
         });
         StateHasChanged();
@@ -229,6 +230,12 @@
     {
         await bringInCards();
         _ = Auto.RunAsync();
+    }
+
+    private async Task StepBack(Func<Task> step)
+    {
+        await step();
+        _ = Auto.ShowMissingAsync();
     }
 
     private void Show(Window window) => _window = window;

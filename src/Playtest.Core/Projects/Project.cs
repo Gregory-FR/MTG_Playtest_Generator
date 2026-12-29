@@ -84,6 +84,21 @@ public sealed record Project(Guid Id, string Name)
             : art;
     }
 
+    /// <summary>Notes that these images are no longer in the library. The art is still chosen, and can be fetched again.</summary>
+    public Project ForgetImages(IReadOnlySet<string> keys)
+    {
+        var changed = false;
+        var next = this with { Cards = Cards.ConvertAll(c => c with { Art = Strip(c.Art), Back = Strip(c.Back) }), Back = Strip(Back)! };
+        return changed ? next : this;
+
+        ArtRef? Strip(ArtRef? art)
+        {
+            var left = art?.WithoutImages(keys);
+            changed |= !ReferenceEquals(left, art);
+            return left;
+        }
+    }
+
     private CardEntry Find(Guid cardId) =>
         Cards.Find(c => c.Id == cardId) ?? throw new ArgumentException("That card is not in this project.", nameof(cardId));
 
