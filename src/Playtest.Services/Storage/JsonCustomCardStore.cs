@@ -21,7 +21,7 @@ public sealed class JsonCustomCardStore(string folder) : ICustomCardStore
             var savedAt = new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
             try
             {
-                var card = await ReadAsync(id, cancel);
+                var card = await LoadAsync(id, cancel);
                 found.Add(new CustomCardSummary(id, card.DisplayName, card.Front.TypeLine, savedAt));
             }
             catch (SavedFileException e)
@@ -32,7 +32,9 @@ public sealed class JsonCustomCardStore(string folder) : ICustomCardStore
         return found.OrderByDescending(c => c.SavedAt).ToArray();
     }
 
-    public Task<CustomCard> LoadAsync(Guid id, CancellationToken cancel = default) => ReadAsync(id, cancel);
+    public async Task<CustomCard> LoadAsync(Guid id, CancellationToken cancel = default) =>
+        // A file that was copied and renamed by hand is a separate card, so its name decides which one it is.
+        await VersionedJson.ReadAsync<CustomCard>(PathFor(id), cancel) with { Id = id };
 
     public Task SaveAsync(CustomCard card, CancellationToken cancel = default) =>
         VersionedJson.WriteAsync(PathFor(card.Id), card, cancel);
@@ -45,8 +47,4 @@ public sealed class JsonCustomCardStore(string folder) : ICustomCardStore
     }
 
     private string PathFor(Guid id) => Path.Combine(_cards, $"{id:D}.json");
-
-    private async Task<CustomCard> ReadAsync(Guid id, CancellationToken cancel) =>
-        // A file that was copied and renamed by hand is a separate card, so its name decides which one it is.
-        await VersionedJson.ReadAsync<CustomCard>(PathFor(id), cancel) with { Id = id };
 }

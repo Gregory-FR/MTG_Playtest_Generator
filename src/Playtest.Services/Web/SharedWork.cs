@@ -37,7 +37,7 @@ public sealed class SharedWork<TKey, T>(int atOnce) where TKey : notnull
 
             if (isStopping) // everyone else gave up on it, so wait for it to end and start afresh
             {
-                await job.Task.WaitAsync(cancel).ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+                await Task.WhenAny(job.Task.WaitAsync(cancel)); // never throws, however it ends
                 continue;
             }
 

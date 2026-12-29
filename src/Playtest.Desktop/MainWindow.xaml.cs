@@ -19,8 +19,8 @@ public partial class MainWindow : Window
         services.AddWpfBlazorWebView();
         services.AddPlaytest(App.DataFolder);
         services.AddPlaytestUi();
-        services.AddSingleton<Core.Storage.IFolderPicker>(new WindowsFolderPicker(this));
-        services.AddSingleton<IFileSaver, DialogFileSaver>();
+        services.AddSingleton<IFolderPicker>(new WindowsFolderPicker(this));
+        services.AddSingleton<IFileSaver>(new DialogFileSaver(this));
         Web.Services = services.BuildServiceProvider();
 
         Web.BlazorWebViewInitializing += (_, e) => e.UserDataFolder = Path.Combine(App.DataFolder, "WebView");
