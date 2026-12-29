@@ -8,9 +8,8 @@ using Playtest.Core.Images;
 using Playtest.Core.Projects;
 using Playtest.Core.Settings;
 using Playtest.UI.State;
-using Playtest.UI.Tests.Creator;
 
-namespace Playtest.UI.Tests;
+namespace Playtest.UI.Tests.TestSupport;
 
 /// <summary>The app's screens over invented services. A test adds the art finders it needs.</summary>
 public abstract class AppTests : BunitContext

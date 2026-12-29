@@ -3,8 +3,9 @@ using Playtest.Core.Images;
 using Playtest.Core.Projects;
 using Playtest.UI.Features.Art;
 using Playtest.UI.State;
+using Playtest.UI.Tests.TestSupport;
 
-namespace Playtest.UI.Tests;
+namespace Playtest.UI.Tests.Features.Art;
 
 public sealed class ArtCleanupTests : IDisposable
 {
@@ -19,7 +20,7 @@ public sealed class ArtCleanupTests : IDisposable
     private readonly FakeProjects _projects = new();
     private readonly FakeSettings _settings = new();
     private readonly FakeImages _library = new();
-    private readonly Creator.FakeMadeCards _made = new();
+    private readonly FakeMadeCards _made = new();
     private readonly FakeFinder _web = new(ArtKind.Scryfall);
     private readonly StillClock _clock = new();
     private readonly Workspace _workspace;

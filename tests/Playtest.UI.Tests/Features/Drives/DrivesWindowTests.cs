@@ -7,8 +7,9 @@ using Playtest.Core.Projects;
 using Playtest.Core.Settings;
 using Playtest.UI.Features.Drives;
 using Playtest.UI.State;
+using Playtest.UI.Tests.TestSupport;
 
-namespace Playtest.UI.Tests;
+namespace Playtest.UI.Tests.Features.Drives;
 
 internal sealed class FakeDrives : IDriveSources
 {

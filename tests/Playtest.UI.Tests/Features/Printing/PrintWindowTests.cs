@@ -9,8 +9,9 @@ using Playtest.Core.Projects;
 using Playtest.Core.Storage;
 using Playtest.UI.Features.Printing;
 using Playtest.UI.State;
+using Playtest.UI.Tests.TestSupport;
 
-namespace Playtest.UI.Tests;
+namespace Playtest.UI.Tests.Features.Printing;
 
 public sealed class PrintWindowTests : BunitContext
 {

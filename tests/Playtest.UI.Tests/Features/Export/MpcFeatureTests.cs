@@ -7,8 +7,9 @@ using Playtest.Core.Projects;
 using Playtest.Core.Storage;
 using Playtest.UI.Pages;
 using Playtest.UI.State;
+using Playtest.UI.Tests.TestSupport;
 
-namespace Playtest.UI.Tests;
+namespace Playtest.UI.Tests.Features.Export;
 
 /// <summary>Choosing the card back and exporting for MakePlayingCards.</summary>
 public sealed class MpcFeatureTests : AppTests

@@ -10,8 +10,9 @@ using Playtest.Core.Images;
 using Playtest.Core.Projects;
 using Playtest.UI.Features.Creator;
 using Playtest.UI.State;
+using Playtest.UI.Tests.TestSupport;
 
-namespace Playtest.UI.Tests.Creator;
+namespace Playtest.UI.Tests.Features.Creator;
 
 public sealed class CreateCardWindowTests : AppTests
 {

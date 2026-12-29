@@ -1,8 +1,9 @@
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
 using Playtest.UI.State;
+using Playtest.UI.Tests.TestSupport;
 
-namespace Playtest.UI.Tests;
+namespace Playtest.UI.Tests.State;
 
 public class WorkspaceTests
 {

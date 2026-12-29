@@ -4,7 +4,7 @@ using Playtest.Core.Creator;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
 
-namespace Playtest.UI.Tests.Creator;
+namespace Playtest.UI.Tests.TestSupport;
 
 /// <summary>Answers with a "picture" that is just the face's title, so tests can see which face is on screen.</summary>
 internal sealed class FakeCreatorRenderer : ICustomCardRenderer

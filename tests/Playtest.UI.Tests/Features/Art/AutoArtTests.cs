@@ -5,8 +5,9 @@ using Playtest.Core.Projects;
 using Playtest.UI.Features.Art;
 using Playtest.UI.Pages;
 using Playtest.UI.State;
+using Playtest.UI.Tests.TestSupport;
 
-namespace Playtest.UI.Tests;
+namespace Playtest.UI.Tests.Features.Art;
 
 public sealed class AutoArtTests : AppTests
 {

@@ -7,7 +7,7 @@ using Playtest.Core.Layout;
 using Playtest.Core.Projects;
 using Playtest.Core.Settings;
 
-namespace Playtest.UI.Tests;
+namespace Playtest.UI.Tests.TestSupport;
 
 internal sealed class FakeProjects : IProjectStore
 {

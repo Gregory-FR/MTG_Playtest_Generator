@@ -3,8 +3,9 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Playtest.Core.Cards;
 using Playtest.UI.Features.AddCards;
+using Playtest.UI.Tests.TestSupport;
 
-namespace Playtest.UI.Tests;
+namespace Playtest.UI.Tests.Features.AddCards;
 
 public sealed class AddCardsPanelTests : BunitContext
 {
