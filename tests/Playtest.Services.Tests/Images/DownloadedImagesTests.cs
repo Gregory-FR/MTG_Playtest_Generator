@@ -26,11 +26,12 @@ public sealed class DownloadedImagesTests : IDisposable
         var frame = Put('a', width, height);
         Put('b', width + 1, height); // someone's own picture
         Put('c', width, height, isNew: true); // drawn since the app was opened
+        var downloaded = Put('d', 5, 5);
         var list = new FetchedImages(Path.Combine(_folder.Path, "fetched.txt"), new FileImageLibrary(_folder.Path, new WorkerImageSanitizer()), 1);
-        await list.GetAsync("0123456789", fullSize: true, _ => Task.FromResult(new FetchedImages.Image(new string('d', 64), 5, 5)), TestContext.Current.CancellationToken);
+        await list.GetAsync("0123456789", fullSize: true, _ => Task.FromResult(downloaded), TestContext.Current.CancellationToken);
 
         var images = new DownloadedImages([list], _folder.Path);
-        Assert.Equal([frame, new string('d', 64)], images.TakeFromBefore().Order());
+        Assert.Equal([frame, downloaded], images.TakeFromBefore().Order());
         Assert.Empty(images.TakeFromBefore());
         Assert.Empty(new DownloadedImages([], Path.Combine(_folder.Path, "none")).TakeFromBefore());
     }

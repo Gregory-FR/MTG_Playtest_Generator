@@ -27,15 +27,23 @@ public sealed partial class FetchedImages(string path, IImageLibrary library, in
         _images.GetValueOrDefault((fileId, fullSize)) is { } image && library.Contains(image.LibraryKey) ? image : null;
 
     /// <summary>The image, fetched only if it isn't here yet. Everyone who asks for it at the same time shares one fetch.</summary>
-    /// <param name="fetch">Puts the image in the library.</param>
-    public async Task<Image> GetAsync(string fileId, bool fullSize, Func<CancellationToken, Task<Image>> fetch, CancellationToken cancel) =>
+    /// <param name="fetch">Puts the image in the library and returns its key.</param>
+    public async Task<Image> GetAsync(string fileId, bool fullSize, Func<CancellationToken, Task<string>> fetch, CancellationToken cancel) =>
         Have(fileId, fullSize) ?? await _work.RunAsync((fileId, fullSize), async stop =>
         {
             if (Have(fileId, fullSize) is { } ready) return ready; // someone else just finished it
-            var image = await fetch(stop);
+            var image = Measure(await fetch(stop));
             Add(fileId, fullSize, image);
             return image;
         }, cancel);
+
+    private Image Measure(string key)
+    {
+        using var stream = library.OpenRead(key);
+        return ImageHeader.TryReadPng(stream) is { } header
+            ? new Image(key, header.Width, header.Height)
+            : throw new ImageRejectedException(ImageRejection.Damaged);
+    }
 
     private void Add(string fileId, bool fullSize, Image image)
     {

@@ -23,10 +23,10 @@ public sealed partial class DriveDownloads(AllowedHttp previews, AllowedHttp fil
     public FetchedImages.Image? Have(string fileId, bool fullSize) => fetched.Have(fileId, fullSize);
 
     public Task<FetchedImages.Image> PreviewAsync(DriveFile file, CancellationToken cancel) =>
-        fetched.GetAsync(file.Id, fullSize: false, async stop => Measure(await FetchPreviewAsync(file, stop)), cancel);
+        fetched.GetAsync(file.Id, fullSize: false, stop => FetchPreviewAsync(file, stop), cancel);
 
     public Task<FetchedImages.Image> FullSizeAsync(string fileId, CancellationToken cancel) =>
-        fetched.GetAsync(fileId, fullSize: true, async stop => Measure(await FetchFullSizeAsync(fileId, stop)), cancel);
+        fetched.GetAsync(fileId, fullSize: true, stop => FetchFullSizeAsync(fileId, stop), cancel);
 
     private async Task<string> FetchPreviewAsync(DriveFile file, CancellationToken cancel)
     {
@@ -92,14 +92,6 @@ public sealed partial class DriveDownloads(AllowedHttp previews, AllowedHttp fil
         : page.Contains("virus", StringComparison.OrdinalIgnoreCase)
             ? "Google Drive says it can't scan this file for viruses, so the app left it alone."
         : "Google Drive sent a web page instead of this file, so it was not used. Try again later.";
-
-    private FetchedImages.Image Measure(string key)
-    {
-        using var stream = library.OpenRead(key);
-        return ImageHeader.TryReadPng(stream) is { } header
-            ? new FetchedImages.Image(key, header.Width, header.Height)
-            : throw new ImageRejectedException(ImageRejection.Damaged);
-    }
 
     [GeneratedRegex(@"=s[0-9]+\z")]
     private static partial Regex SizeEnding();

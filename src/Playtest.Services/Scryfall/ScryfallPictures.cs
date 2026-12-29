@@ -24,9 +24,7 @@ public sealed class ScryfallPictures(AllowedHttp web, IImageLibrary library, Fet
         {
             using var response = await web.GetAsync(address, stop);
             var file = await WebBody.ReadAsync(response, "Scryfall", MaxBytes, stop) ?? throw new ImageRejectedException(ImageRejection.FileTooLarge);
-            var key = await library.AddAsync(new MemoryStream(file), stop);
-            var header = ImageHeader.TryRead(file) ?? throw new ImageRejectedException(ImageRejection.NotAnImage);
-            return new FetchedImages.Image(key, header.Width, header.Height);
+            return await library.AddAsync(new MemoryStream(file), stop);
         }, cancel);
         return image.LibraryKey;
     }
