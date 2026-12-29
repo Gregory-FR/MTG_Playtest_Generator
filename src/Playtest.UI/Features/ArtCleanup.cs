@@ -18,7 +18,7 @@ public sealed partial class ArtCleanup : IDisposable
     private readonly IProjectStore _projects;
     private readonly IImageLibrary _library;
     private readonly ArtPreviews _previews;
-    private readonly ICustomCardStore? _made;
+    private readonly ICustomCardStore _made;
     private readonly IDownloadedImages? _downloaded;
     private readonly TimeProvider _time;
 
@@ -28,11 +28,11 @@ public sealed partial class ArtCleanup : IDisposable
     private bool _wasUnsaved;
     private CancellationTokenSource? _waiting;
 
-    public ArtCleanup(Workspace workspace, IProjectStore projects, IImageLibrary library, ArtPreviews previews, IEnumerable<ICustomCardStore> made,
-        IEnumerable<IDownloadedImages> downloaded, TimeProvider? time = null)
+    public ArtCleanup(Workspace workspace, IProjectStore projects, IImageLibrary library, ArtPreviews previews, ICustomCardStore made,
+        IDownloadedImages? downloaded = null, TimeProvider? time = null)
     {
-        (_workspace, _projects, _library, _previews, _made, _time) = (workspace, projects, library, previews, made.FirstOrDefault(), time ?? TimeProvider.System);
-        _downloaded = downloaded.FirstOrDefault();
+        (_workspace, _projects, _library, _previews, _made, _time) = (workspace, projects, library, previews, made, time ?? TimeProvider.System);
+        _downloaded = downloaded;
         (_before, _wasUnsaved) = (workspace.Project, workspace.HasUnsavedChanges);
         workspace.Changed += OnChanged;
     }
@@ -148,7 +148,6 @@ public sealed partial class ArtCleanup : IDisposable
             used.UnionWith(ImagesIn(await _projects.LoadAsync(file.Id)));
         if (await _projects.LoadRecoveryAsync() is { } unsaved)
             used.UnionWith(ImagesIn(unsaved));
-        if (_made is null) return used;
         foreach (var file in await _made.ListAsync())
         {
             var card = await _made.LoadAsync(file.Id);

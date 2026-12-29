@@ -1,10 +1,10 @@
-@using Microsoft.Extensions.DependencyInjection
 @using Playtest.Core.Cards
 @using Playtest.Core.Images
 @inject ICustomCardRenderer Renderer
 @inject ICustomCardStore Store
 @inject IImageLibrary Library
-@inject IServiceProvider Services
+@inject ICardDatabase Database
+@inject ISetSymbols SetSymbols
 @inject IEnumerable<IArtFinder> Finders
 @inject ArtPreviews Previews
 @implements IDisposable
@@ -40,17 +40,10 @@
             {
                 <form class="cc-group" @onsubmit="LookUp">
                     <h3>Start from a real card</h3>
-                    @if (_database is null)
-                    {
-                        <p class="hint">Looking up real cards isn't available in this version. Type the text on the card instead.</p>
-                    }
-                    else
-                    {
-                        <div class="row">
-                            <input class="grow" aria-label="Real card name" placeholder="Card name" maxlength="@CustomFace.MaxLineLength" @bind="_realName" @bind:event="oninput" />
-                            <button type="submit">Fill in</button>
-                        </div>
-                    }
+                    <div class="row">
+                        <input class="grow" aria-label="Real card name" placeholder="Card name" maxlength="@CustomFace.MaxLineLength" @bind="_realName" @bind:event="oninput" />
+                        <button type="submit">Fill in</button>
+                    </div>
                     @if (_lookUpMessage is not null)
                     {
                         <p class="hint" role="status">@_lookUpMessage</p>
@@ -197,7 +190,6 @@
     private readonly Dictionary<string, string> _stylePictures = [];
     private CardEditor? _editor;
     private CardPreview _preview = null!;
-    private ICardDatabase? _database;
 
     private CustomCard _card = CustomCard.Create();
     private CustomCard? _saved; // how the card was when it was last safe to close, or null if it never was
@@ -287,7 +279,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _database = Services.GetService<ICardDatabase>();
         _preview = new CardPreview(Renderer, ShowPreview);
         if (Start?.Card is { } whole)
             (_card, _ownSymbol) = (whole, whole.Front.SetSymbol);
@@ -314,7 +305,7 @@
         Redraw();
         if (Start?.Art is { LibraryKey: null, PreviewKey: null } unseen)
             _ = ShowPreviewOf(unseen);
-        if (_realName.Length > 0 && _database is not null)
+        if (_realName.Length > 0)
         {
             await FillIn();
             _saved = _card; // nothing of the person's own is lost by closing now
@@ -479,15 +470,14 @@
     private async Task FindOwnSymbol(string usual)
     {
         ChooseSymbol(_ownSymbol = usual);
-        if (Services.GetService<ISetSymbols>() is not { } symbols) return;
         string? found = null;
         try
         {
             if (Start?.Art is { } art && _card.Front.Name == Start.RealCardName)
-                found = await symbols.OfArtAsync(art, _closing.Token);
+                found = await SetSymbols.OfArtAsync(art, _closing.Token);
         }
         catch (OutsideServiceException) { } // the usual one will do
-        found ??= await symbols.ForAsync(usual, _closing.Token);
+        found ??= await SetSymbols.ForAsync(usual, _closing.Token);
         // Another may have been chosen meanwhile.
         if (Face.SetSymbol == _ownSymbol)
             ChooseSymbol(found);
@@ -524,7 +514,7 @@
         _lookUpMessage = $"Looking for {name}…";
         try
         {
-            var found = await _database!.FindAsync([name], _closing.Token);
+            var found = await Database.FindAsync([name], _closing.Token);
             if (found.Found.Values.FirstOrDefault() is not { } real)
             {
                 _lookUpMessage = $"No real card called {name} was found. Check the spelling.";

@@ -4,7 +4,6 @@ using Bunit;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Playtest.Core.Cards;
 using Playtest.Core.Creator;
 using Playtest.Core.Images;
@@ -244,13 +243,6 @@ public sealed class CreateCardWindowTests : AppTests
         window.WaitForAssertion(() => Assert.Contains("Only a small preview", Settled(window).Markup));
         Assert.Equal(["d"], finder.Previews);
         Assert.Empty(finder.Pulls); // full size only when asked for
-    }
-
-    [Fact]
-    public void Without_a_card_database_the_real_card_box_is_explained()
-    {
-        Services.RemoveAll<ICardDatabase>();
-        Assert.Contains("isn't available in this version", Open().Markup);
     }
 
     [Fact]

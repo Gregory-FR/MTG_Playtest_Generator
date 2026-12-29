@@ -29,7 +29,7 @@ public sealed class ArtCleanupTests : IDisposable
     {
         _workspace = new Workspace(_projects, _settings);
         _previews = new ArtPreviews([_web]);
-        _cleanup = new ArtCleanup(_workspace, _projects, _library, _previews, [_made], [new Downloaded("a-full", "left-behind")], _clock);
+        _cleanup = new ArtCleanup(_workspace, _projects, _library, _previews, _made, new Downloaded("a-full", "left-behind"), _clock);
     }
 
     public void Dispose() => _cleanup.Dispose();

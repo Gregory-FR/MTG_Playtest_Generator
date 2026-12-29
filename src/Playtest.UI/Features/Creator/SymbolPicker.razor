@@ -1,7 +1,7 @@
 @using Playtest.Core.Cards
 @implements IDisposable
 @inject ICustomCardRenderer Renderer
-@inject IServiceProvider Services
+@inject ISetSymbols Symbols
 
 @* The set symbol at the end of the type line. It is the card's own until another is chosen. *@
 <div class="cc-group">
@@ -58,7 +58,6 @@
 
     private readonly Dictionary<string, string?> _pictures = [];
     private readonly CancellationTokenSource _closing = new();
-    private ISetSymbols? _symbols;
     private IReadOnlyList<SetSymbolChoice> _all = [];
     private IReadOnlyList<SetSymbolChoice> _shown = [];
     private string _search = "";
@@ -78,11 +77,7 @@
     private string Set => SetRarity.Split(Symbol).Set;
     private string Rarity => SetRarity.Split(Symbol).Rarity;
 
-    protected override async Task OnInitializedAsync()
-    {
-        _symbols = Services.GetService(typeof(ISetSymbols)) as ISetSymbols;
-        await LoadAsync();
-    }
+    protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override void OnParametersSet() => _ = DrawAsync();
 
@@ -101,7 +96,7 @@
     {
         try
         {
-            _all = _symbols is null ? [] : await _symbols.ListAsync(_closing.Token);
+            _all = await Symbols.ListAsync(_closing.Token);
             Filter();
         }
         catch (OperationCanceledException) { }

@@ -1,11 +1,12 @@
 @* What a right-click on a card offers. *@
-@using Microsoft.Extensions.DependencyInjection
 @using Playtest.Core.Creator
 @using Playtest.Core.Images
 @using Playtest.UI.Features.Creator
 @inject ArtPreviews Previews
 @inject IImageLibrary Library
-@inject IServiceProvider Services
+@inject ICardRemaker Remaker
+@inject ICustomCardRenderer Renderer
+@inject ICustomCardStore Store
 @implements IDisposable
 
 <div class="menu-shade" @onclick="OnClose" @oncontextmenu="OnClose" @oncontextmenu:preventDefault="true"></div>
@@ -16,14 +17,11 @@
     {
         <label class="tick"><input type="checkbox" disabled="@_isBusy" @bind="_allCopies" /> Change all @Copies copies</label>
     }
-    @if (_remaker is not null)
-    {
-        <button type="button" role="menuitem" disabled="@_isBusy" @onclick="() => Run(FullArtAsync)">Make it full art</button>
-        <label class="cc-file @(_isBusy ? "off" : "")">Use my own picture…
-            <InputFile OnChange="e => Run(() => OwnPictureAsync(() => Open(e.File)))" accept="image/png,image/jpeg,image/webp" disabled="@_isBusy" />
-        </label>
-        <button type="button" role="menuitem" disabled="@_isBusy" @onclick="() => Run(EditAsync)">Open in the card creator…</button>
-    }
+    <button type="button" role="menuitem" disabled="@_isBusy" @onclick="() => Run(FullArtAsync)">Make it full art</button>
+    <label class="cc-file @(_isBusy ? "off" : "")">Use my own picture…
+        <InputFile OnChange="e => Run(() => OwnPictureAsync(() => Open(e.File)))" accept="image/png,image/jpeg,image/webp" disabled="@_isBusy" />
+    </label>
+    <button type="button" role="menuitem" disabled="@_isBusy" @onclick="() => Run(EditAsync)">Open in the card creator…</button>
     <button type="button" role="menuitem" disabled="@_isBusy" @onclick="OnGallery">See all the art…</button>
     @if (_message is not null)
     {
@@ -33,7 +31,6 @@
 
 @code {
     private readonly CancellationTokenSource _closing = new();
-    private ICardRemaker? _remaker;
     private ElementReference _menu;
     private bool _allCopies, _isBusy;
     private string? _message;
@@ -55,13 +52,11 @@
     // A card made in the creator has text of its own, so it goes back there and not to the real card.
     private bool IsMadeHere => Card.Art is { Kind: ArtKind.Custom };
 
-    protected override void OnInitialized() => _remaker = Services.GetService<ICardRemaker>();
-
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
         await _menu.FocusAsync(preventScroll: true);
-        if (Dropped is { } open && _remaker is not null)
+        if (Dropped is { } open)
         {
             var work = Run(() => OwnPictureAsync(open));
             StateHasChanged();
@@ -98,7 +93,7 @@
         if (IsMadeHere)
             await OpenCreatorAsync(await LoadAsync(), FullArt);
         else
-            await UseAsync(await _remaker!.FullArtAsync(Card.Name, Card.Art, _closing.Token));
+            await UseAsync(await Remaker.FullArtAsync(Card.Name, Card.Art, _closing.Token));
     }
 
     private Task<Stream> Open(IBrowserFile file) => file.Size > ImageLimits.Default.MaxFileBytes
@@ -112,12 +107,12 @@
         if (IsMadeHere)
             await OpenCreatorAsync(await LoadAsync(), f => f with { ArtKey = picture, Crop = ArtCrop.Automatic, Artist = "" });
         else
-            await UseAsync(await _remaker!.WithPictureAsync(Card.Name, Card.Art, picture, _closing.Token));
+            await UseAsync(await Remaker.WithPictureAsync(Card.Name, Card.Art, picture, _closing.Token));
     }
 
     private async Task EditAsync() => await OpenCreatorAsync(IsMadeHere
         ? await LoadAsync()
-        : CustomCard.Create() with { Front = await _remaker!.FaceAsync(Card.Name, Card.Art, _closing.Token) with { Nickname = Card.Nickname } }, f => f);
+        : CustomCard.Create() with { Front = await Remaker.FaceAsync(Card.Name, Card.Art, _closing.Token) with { Nickname = Card.Nickname } }, f => f);
 
     private async Task UseAsync(ArtRef art)
     {
@@ -136,16 +131,16 @@
     private async Task<CustomCard> LoadAsync()
     {
         var isSecond = Card.Art!.Key.EndsWith("/2", StringComparison.Ordinal);
-        if (!Guid.TryParse(isSecond ? Card.Art.Key[..^2] : Card.Art.Key, out var id) || Services.GetService<ICustomCardStore>() is not { } store)
+        if (!Guid.TryParse(isSecond ? Card.Art.Key[..^2] : Card.Art.Key, out var id))
             throw new Core.Cards.OutsideServiceException("This card isn't in your card library, so it can't be changed.");
-        var card = await store.LoadAsync(id, _closing.Token);
+        var card = await Store.LoadAsync(id, _closing.Token);
         // A second face is a card of its own on the sheet. Copies that stay as they are keep the saved card to themselves.
         if (isSecond && card.Back is { } back)
             return CustomCard.Create() with { Front = back };
         return Copies > 1 && !_allCopies ? card with { Id = Guid.NewGuid() } : card;
     }
 
-    private CustomFace FullArt(CustomFace face) => Services.GetRequiredService<ICustomCardRenderer>().FullArtStyle(face) is { } style
+    private CustomFace FullArt(CustomFace face) => Renderer.FullArtStyle(face) is { } style
         ? face with { Style = style.Id, Crop = ArtCrop.Automatic }
         : throw new Core.Cards.OutsideServiceException(FrameStyleIds.NoFullArt);
 
