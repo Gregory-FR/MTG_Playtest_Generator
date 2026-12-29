@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Playtest.Core.Projects;
 using Playtest.Core.Storage;
-using Playtest.Services;
 
 namespace Playtest.Services.Tests;
 
