@@ -42,7 +42,7 @@ internal sealed class SetSymbols(IFramePack pack, FrameParts parts)
             }
             catch (Exception e) when ((isIcon && e is IOException) || e is InvalidDataException)
             {
-                return null; // a card can do without its symbol, and measuring comes before fetching
+                return null; // a card can do without its symbol
             }
             picture = _open[name] = isIcon ? Colour(picture, rarity) : picture;
         }

@@ -33,7 +33,8 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
 
     public int ArtDpi(CustomFace face, int width, int height)
     {
-        var area = _styles.Find(face.Style).Layout(face, FramePalette.For(face)).Art;
+        // The set symbol doesn't change the art's area, and may not have been fetched yet.
+        var area = _styles.Find(face.Style).Layout(face with { SetSymbol = "" }, FramePalette.For(face)).Art;
         return (int)Math.Round(width / face.Crop.Place(width, height, area).Width * ArtGeometry.MmPerInch);
     }
 
