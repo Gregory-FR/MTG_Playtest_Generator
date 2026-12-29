@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components.Forms;
@@ -56,6 +57,17 @@ public sealed class CardMenuTests : BunitContext
 
     private static IElement Item(IRenderedComponent<MainScreen> screen, string text) =>
         screen.FindAll(".card-menu button").Single(b => b.TextContent.StartsWith(text, StringComparison.Ordinal));
+
+    // The sheet under an open menu closes it on a click, so a menu below that sheet can't be used at all.
+    [Fact]
+    public void The_menu_lies_above_the_sheet_that_closes_it()
+    {
+        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "app.css"));
+        int Layer(string rule) => int.Parse(Regex.Match(css, $@"^\.{rule} \{{[^}}]*z-index: (\d+)", RegexOptions.Multiline).Groups[1].Value);
+
+        Assert.True(Layer("menu-items") > Layer("menu-shade"));
+        Assert.DoesNotMatch(@"\.card-menu \{[^}]*z-index", css);
+    }
 
     [Fact]
     public async Task Full_art_goes_on_one_card_or_all_copies_and_undoes_in_one_go()

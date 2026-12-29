@@ -163,7 +163,7 @@ main { flex: 1; min-height: 0; display: flex; position: relative; }
 .projects .open { display: flex; flex-direction: column; text-align: left; min-width: 0; }
 .projects .open strong { overflow: hidden; text-overflow: ellipsis; }
 
-.card-menu { position: fixed; z-index: 2; width: 16rem; outline: none; }
+.card-menu { position: fixed; width: 16rem; outline: none; }
 .card-menu strong { padding: .3rem .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-menu .tick { display: flex; flex-direction: row; align-items: center; gap: .5rem; }
 .card-menu .tick input { margin: 0; min-height: 0; }
