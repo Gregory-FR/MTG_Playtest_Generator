@@ -1,0 +1,140 @@
+@using Playtest.Core.Cards
+@using Playtest.Core.Images
+@implements IDisposable
+@inject ICustomCardRenderer Renderer
+
+@* Every frame style, with a small picture in this card's colour and art. *@
+<div class="cc-styles">
+    @foreach (var style in In(StyleGroup.Main))
+    {
+        @StyleChoice(style)
+    }
+</div>
+@foreach (var (group, name) in MoreStyles)
+{
+    if (In(group).ToArray() is not { Length: > 0 } styles) continue;
+    <details class="cc-more" open="@_openGroups.Contains(group)">
+        <summary @onclick="() => ToggleGroup(group)" @onclick:preventDefault="true">@name (@styles.Length)</summary>
+        <div class="cc-styles">
+            @foreach (var style in styles)
+            {
+                @StyleChoice(style)
+            }
+        </div>
+    </details>
+}
+
+@code {
+    private readonly Dictionary<string, string> _pictures = [];
+
+    /// <summary>What each style's small picture shows: this colour, these letters and this art.</summary>
+    private readonly Dictionary<string, (CardColour, string, string?)> _drawnFor = [];
+    private readonly CancellationTokenSource _closing = new();
+    private bool _isDrawing;
+
+    // Most of the time goes on downloads, so a few go on together.
+    private const int AtOnce = 3;
+
+    [Parameter, EditorRequired] public CustomFace Face { get; set; } = null!;
+    [Parameter] public EventCallback<CustomFace> FaceChanged { get; set; }
+
+    /// <summary>Real frames first. One that's no longer offered stays for a card that uses it.</summary>
+    private IEnumerable<FrameStyleInfo> Styles => Renderer.Styles.Where(s => !s.IsRetired || s.Id == Face.Style).OrderByDescending(s => s.IsReal);
+
+    private enum StyleGroup { Main, Showcase, Kinds, Plain }
+
+    private static readonly (StyleGroup, string)[] MoreStyles =
+        [(StyleGroup.Showcase, "Showcase frames"), (StyleGroup.Kinds, "Frames for planeswalkers, sagas and tokens"), (StyleGroup.Plain, "Plain frames")];
+
+    // Small pictures are only made for groups that are open, as each real frame has to be downloaded.
+    private readonly HashSet<StyleGroup> _openGroups = [StyleGroup.Main];
+
+    private IEnumerable<FrameStyleInfo> In(StyleGroup group) => Styles.Where(s => GroupOf(s) == group);
+
+    private StyleGroup GroupOf(FrameStyleInfo style) => style switch
+    {
+        { IsReal: false } => StyleGroup.Plain,
+        { OnlyFor: { } kind } => kind == FrameStyleIds.For(Face.TypeLine) ? StyleGroup.Main : StyleGroup.Kinds,
+        { IsShowcase: true } => StyleGroup.Showcase,
+        _ => StyleGroup.Main,
+    };
+
+    protected override void OnInitialized()
+    {
+        if (Styles.FirstOrDefault(s => s.Id == Face.Style) is { } style)
+            _openGroups.Add(GroupOf(style));
+    }
+
+    protected override void OnParametersSet() => _ = DrawAsync();
+
+    private void ToggleGroup(StyleGroup group)
+    {
+        if (!_openGroups.Remove(group))
+            _openGroups.Add(group);
+        _ = DrawAsync();
+    }
+
+    private RenderFragment StyleChoice(FrameStyleInfo style) => @<label class="cc-style @(style.Id == Face.Style ? "on" : "")" @key="style.Id">
+        <input type="radio" name="cc-style" checked="@(style.Id == Face.Style)" @onchange="() => FaceChanged.InvokeAsync(Face with { Style = style.Id })" />
+        <span class="cc-thumb">
+            @if (_pictures.GetValueOrDefault(style.Id) is { } picture)
+            {
+                <img src="@picture" alt="" />
+            }
+        </span>
+        @NameOf(style)
+    </label>;
+
+    /// <summary>Small pictures of every frame style with this card's colour and art.</summary>
+    private async Task DrawAsync()
+    {
+        if (_isDrawing) return;
+        _isDrawing = true;
+        try
+        {
+            await Task.WhenAll(Enumerable.Range(0, AtOnce).Select(_ => DrawSomeAsync()));
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            // The names of the styles are enough to choose by.
+        }
+        finally
+        {
+            _isDrawing = false;
+        }
+
+        async Task DrawSomeAsync()
+        {
+            // The next one is worked out each time, so a change of colour or a group just opened is seen to at once.
+            while (Styles.FirstOrDefault(s => _openGroups.Contains(GroupOf(s)) && (!_drawnFor.TryGetValue(s.Id, out var had) || had != Look())) is { } style)
+            {
+                var look = Look();
+                _drawnFor[style.Id] = look;
+                try
+                {
+                    var drawn = await Renderer.DrawAsync(Sample(style.OnlyFor ?? style.Id) with { Style = style.Id, Colour = look.Colour, ManaCost = look.Letters, ArtKey = look.ArtKey }, 60, _closing.Token);
+                    if (_drawnFor[style.Id] == look) // or else a newer picture of it is on its way
+                        _pictures[style.Id] = Text.ImageAddress(drawn.Png);
+                }
+                catch (Exception e) when (e is OutsideServiceException or ImageRejectedException) { } // a real frame that can't be downloaded now; the rest still can be drawn
+                StateHasChanged();
+            }
+        }
+
+        (CardColour Colour, string Letters, string? ArtKey) Look() => (CardColours.For(Face), ManaText.ColoursIn(Face.ManaCost), Face.ArtKey);
+    }
+
+    /// <summary>Some of the app's own frames share a name with a real one.</summary>
+    private string NameOf(FrameStyleInfo style) => !style.IsReal && Renderer.Styles.Any(s => s.IsReal && s.Name == style.Name) ? $"{style.Name} (plain)" : style.Name;
+
+    private static CustomFace Sample(string style) => style switch
+    {
+        FrameStyleIds.Planeswalker => new() { Style = style, Name = "Name", TypeLine = "Planeswalker", RulesText = "+1: Rules text.\n−2: Rules text.\n−7: Rules text.", Loyalty = "4" },
+        FrameStyleIds.Saga => new() { Style = style, Name = "Name", TypeLine = "Saga", RulesText = "I — Rules text.\nII — Rules text.\nIII — Rules text." },
+        FrameStyleIds.Land => new() { Style = style, Name = "Name", TypeLine = "Land", RulesText = "{T}: Rules text." },
+        FrameStyleIds.Token => new() { Style = style, Name = "Name", TypeLine = "Token", Power = "1", Toughness = "1" },
+        _ => new() { Style = style, Name = "Name", TypeLine = "Type", RulesText = "Rules text goes here.", Power = "2", Toughness = "2" },
+    };
+
+    public void Dispose() => _closing.Cancel();
+}
