@@ -6,7 +6,7 @@ namespace Playtest.Rendering.Tests.Creator;
 
 public class ArtFocusTests
 {
-    /// <summary>A figure on a plain wall: a head at (240, 100) on a tall body.</summary>
+    // A head at (240, 100) on a tall body.
     private static SKImage Figure(int width = 700, int height = 760, float headX = 240)
     {
         using var bitmap = new SKBitmap(width, height);
@@ -50,7 +50,7 @@ public class ArtFocusTests
         Assert.InRange(Y(65), seen.Y, seen.Y + seen.Height * .2);
         Assert.InRange(X(205), seen.X, seen.Right);
         Assert.InRange(X(275), seen.X, seen.Right);
-        // The picture reaches the other three sides, and isn't stretched.
+        // It reaches the other three sides, and isn't stretched.
         Assert.True(placed.X <= area.X + 1e-6 && placed.Right >= area.Right - 1e-6 && placed.Bottom >= area.Bottom - 1e-6);
         Assert.Equal(700.0 / 760, placed.Width / placed.Height, 6);
     }
@@ -75,7 +75,7 @@ public class ArtFocusTests
     [Fact]
     public void A_full_scene_is_enlarged_only_as_far_as_a_full_art_card_needs()
     {
-        // Busy everywhere but for a calm strip on top, as a scene with sky has.
+        // Busy but for a calm strip on top, as a scene with sky has.
         using var bitmap = new SKBitmap(626, 457);
         var random = new Random(5);
         for (var y = 0; y < 457; y++)

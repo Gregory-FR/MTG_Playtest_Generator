@@ -3,7 +3,6 @@ using Playtest.Core.Creator;
 
 namespace Playtest.Rendering.Creator;
 
-/// <summary>Turns a face's text into the rows its frame shows.</summary>
 internal static partial class TextRows
 {
     public static IReadOnlyList<TextRow> For(CustomFace face, BadgeKind badges)
@@ -32,7 +31,7 @@ internal static partial class TextRows
         return rows;
     }
 
-    /// <summary>Straight quote marks as printed ones: opening after a space, bracket or dash, closing elsewhere.</summary>
+    // Opening after a space, bracket or dash, closing elsewhere.
     public static string Curl(string text) => OpeningQuote().Replace(text, m => m.Value == "\"" ? "“" : "‘").Replace('"', '”').Replace('\'', '’');
 
     [GeneratedRegex(@"(?<=\A|[\s(\[—“])[""'](?=\S)", RegexOptions.CultureInvariant)]

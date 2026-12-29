@@ -3,7 +3,7 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Frames;
 
-/// <summary>What a themed frame draws with. Everything is in millimetres from the card's cut corner.</summary>
+// In millimetres from the card's cut corner.
 internal sealed class Brush(SKCanvas canvas, FrameLayout layout, FramePalette colours)
 {
     public static readonly RectMm Card = new(0, 0, CardFormat.Standard.WidthMm, CardFormat.Standard.HeightMm);
@@ -23,7 +23,6 @@ internal sealed class Brush(SKCanvas canvas, FrameLayout layout, FramePalette co
         return path.Detach();
     }
 
-    /// <summary>A bar whose ends bulge outwards.</summary>
     public static SKPath Bulged(RectMm a, double bulge)
     {
         using var path = new SKPathBuilder();
@@ -86,7 +85,7 @@ internal sealed class Brush(SKCanvas canvas, FrameLayout layout, FramePalette co
         Pen.Shape(canvas, shape, fill, edge, width);
     }
 
-    /// <summary>The frame colour, going from one to the other across a two-colour card.</summary>
+    // Goes from one colour to the other across a two-colour card.
     public void Ground(RectMm area, double corner, Func<SKColor, SKColor>? tone = null, bool deep = false, byte strength = 255)
     {
         tone ??= c => c;
@@ -99,7 +98,6 @@ internal sealed class Brush(SKCanvas canvas, FrameLayout layout, FramePalette co
         canvas.DrawPath(shape, paint);
     }
 
-    /// <summary>A line in the frame colour, brighter or darker as asked.</summary>
     public void GroundLine(SKPath shape, double width, Func<SKColor, SKColor>? tone = null)
     {
         tone ??= c => c;
@@ -110,7 +108,6 @@ internal sealed class Brush(SKCanvas canvas, FrameLayout layout, FramePalette co
         canvas.DrawPath(shape, line);
     }
 
-    /// <summary>Shades an area from one colour to another.</summary>
     public void Fade(RectMm area, double corner, (double X, double Y) from, (double X, double Y) to, params SKColor[] shades)
     {
         using var paint = new SKPaint { IsAntialias = true };
@@ -120,12 +117,11 @@ internal sealed class Brush(SKCanvas canvas, FrameLayout layout, FramePalette co
         canvas.DrawPath(shape, paint);
     }
 
-    /// <summary>Uneven speckles or streaks, like stone, paper or brushed metal.</summary>
-    /// <param name="fineX">How often it changes across, per millimetre. Different numbers give streaks.</param>
+    // fineX: changes across, per millimetre. Different from fineY gives streaks.
     public void Grain(RectMm area, double corner, SKColor colour, double strength, double fineX = .5, double fineY = .5, int seed = 1)
     {
         using var noise = SKShader.CreatePerlinNoiseFractalNoise((float)fineX, (float)fineY, 4, seed);
-        // The noise's red decides how much of the one colour shows.
+        // The noise's red decides how much of the colour shows.
         using var tint = SKColorFilter.CreateColorMatrix([
             0, 0, 0, 0, colour.Red / 255f,
             0, 0, 0, 0, colour.Green / 255f,
@@ -136,7 +132,7 @@ internal sealed class Brush(SKCanvas canvas, FrameLayout layout, FramePalette co
         canvas.DrawPath(shape, paint);
     }
 
-    /// <summary>Light from the top left on a raised edge, or a sunken one the other way round.</summary>
+    // Lit from the top left.
     public void Bevel(RectMm a, double width, bool isRaised, byte strength = 120)
     {
         var (light, dark) = (SKColors.White.WithAlpha(strength), SKColors.Black.WithAlpha(strength));
@@ -158,7 +154,7 @@ internal sealed class Brush(SKCanvas canvas, FrameLayout layout, FramePalette co
         canvas.DrawPath(shape, line);
     }
 
-    /// <summary>Draws the same corner ornament in all four corners. It is drawn for the top left, with 0,0 in the corner.</summary>
+    // Draws for the top left, with 0,0 in the corner.
     public void Corners(RectMm area, Action draw)
     {
         foreach (var (x, y, flipX, flipY) in new[] { (area.X, area.Y, 1, 1), (area.Right, area.Y, -1, 1), (area.X, area.Bottom, 1, -1), (area.Right, area.Bottom, -1, -1) })
@@ -182,7 +178,6 @@ internal sealed class Brush(SKCanvas canvas, FrameLayout layout, FramePalette co
         canvas.DrawPath(shape, line);
     }
 
-    /// <summary>Paints only inside the given area, or only outside it.</summary>
     public void Within(SKPath area, bool inside, Action draw)
     {
         canvas.Save();

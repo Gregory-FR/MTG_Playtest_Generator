@@ -1,16 +1,13 @@
 namespace Playtest.Core.Layout;
 
-/// <summary>
-/// Cancels out a printer that stretches or shrinks the page. A factor above 1 enlarges the
-/// page sent to the printer, for a printer whose output comes out small.
-/// </summary>
+/// <summary>A factor above 1 enlarges the page, for a printer whose output comes out small.</summary>
 public sealed record PrinterCorrection(double X, double Y)
 {
     public const double MaxAdjustment = 0.05;
 
     public static PrinterCorrection None { get; } = new(1, 1);
 
-    /// <summary>Works out the correction from the test sheet's rulers.</summary>
+    /// <summary>From the test sheet's rulers.</summary>
     public static PrinterCorrection FromMeasurement(
         double rulerXMm, double measuredXMm, double rulerYMm, double measuredYMm) =>
         new(Factor(rulerXMm, measuredXMm), Factor(rulerYMm, measuredYMm));

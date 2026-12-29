@@ -1,9 +1,9 @@
 namespace Playtest.Core.Layout;
 
-/// <summary>One card position. <see cref="Card"/> is what the die cuts; <see cref="Bleed"/> is what is printed.</summary>
+/// <summary><see cref="Card"/> is what the die cuts; <see cref="Bleed"/> is what is printed.</summary>
 public sealed record SheetSlot(int Index, int Row, int Column, RectMm Card, RectMm Bleed);
 
-/// <summary>A 3 x 3 block of cards centred on a page, with neighbouring bleeds touching.</summary>
+/// <summary>A 3 x 3 block centred on the page, with neighbouring bleeds touching.</summary>
 public sealed class SheetLayout
 {
     public const int Columns = 3;
@@ -41,19 +41,19 @@ public sealed class SheetLayout
 
     public IReadOnlyList<SheetSlot> Slots { get; }
 
-    /// <summary>Distance from one card to the next across the strip.</summary>
+    /// <summary>From one card to the next, across the strip.</summary>
     public double PitchXMm { get; }
 
-    /// <summary>Distance from one card to the next down the page, which is also the strip height.</summary>
+    /// <summary>From one card to the next, down the page. Also the strip height.</summary>
     public double PitchYMm { get; }
 
-    /// <summary>Heights of the four straight cuts that leave three strips of three cards.</summary>
+    /// <summary>The four straight cuts that leave three strips of three cards.</summary>
     public IReadOnlyList<double> GuillotineCutsYMm { get; }
 
     public double SideMarginMm => Block.X;
     public double TopMarginMm => Block.Y;
 
-    /// <summary>False when the block, after printer correction, is larger than the page.</summary>
+    /// <summary>Includes the printer correction.</summary>
     public bool Fits =>
         Block.Width * Profile.Correction.X <= Paper.WidthMm + Tolerance &&
         Block.Height * Profile.Correction.Y <= Paper.HeightMm + Tolerance;
@@ -73,7 +73,7 @@ public sealed class SheetLayout
 
     public static int SheetsNeeded(int cards) => (Math.Max(0, cards) + CardsPerSheet - 1) / CardsPerSheet;
 
-    /// <summary>Moves a point on the page to where it must be sent so it prints in the right place.</summary>
+    /// <summary>Where a point must be sent to print in the right place.</summary>
     public (double X, double Y) ToPrinter(double xMm, double yMm)
     {
         var (cx, cy) = (Paper.WidthMm / 2, Paper.HeightMm / 2);

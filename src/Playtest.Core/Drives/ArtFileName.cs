@@ -4,18 +4,18 @@ using System.Text.RegularExpressions;
 
 namespace Playtest.Core.Drives;
 
-/// <summary>What a file name says about the art, such as "Forest 2 (Full art).png".</summary>
-/// <param name="CardName">Without brackets or version. The two halves of a split card are joined with " // ".</param>
-/// <param name="Label">What the brackets say: a style or language in some Drives, an artist in others.</param>
+/// <summary>What a file name says, such as "Forest 2 (Full art).png".</summary>
+/// <param name="CardName">The halves of a split card are joined with " // ".</param>
+/// <param name="Label">What the brackets say: a style, a language or an artist.</param>
 /// <param name="Version">Tells apart several files for the same card.</param>
 public sealed partial record ArtFileName(string CardName, string? Label, int? Version)
 {
     private const string SplitJoin = " // ";
 
-    /// <summary>The whole name, brackets included, for the few cards that really have brackets in their name.</summary>
+    /// <summary>With brackets, for the few real names that have them.</summary>
     internal string Whole { get; private init; } = "";
 
-    /// <summary>With its last number kept, for cards whose real name ends in one. Null if there was none.</summary>
+    /// <summary>With its last number, for real names that end in one. Null if there was none.</summary>
     internal string? Numbered { get; private init; }
 
     public static bool IsUsableImage(string fileName) => ImageEnding().IsMatch(fileName);
@@ -53,11 +53,11 @@ public sealed partial record ArtFileName(string CardName, string? Label, int? Ve
         };
     }
 
-    /// <summary>Splits "Fire // Ice", or a name with "&amp;", into its halves. Null when there is only one part.</summary>
+    /// <summary>Null when there is only one part.</summary>
     internal static string[]? Halves(string name, string mark) =>
         name.Split(mark, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is { Length: > 1 } parts ? parts : null;
 
-    // Brackets are often left open or nested by mistake, so this counts them instead of looking for neat pairs.
+    // Brackets are often left open or nested by mistake, so this counts them.
     private static (string Outside, List<string> Labels) SeparateBrackets(string text)
     {
         var (outside, label, labels, depth) = (new StringBuilder(), new StringBuilder(), new List<string>(), 0);

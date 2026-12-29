@@ -4,7 +4,7 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Tests.Printing;
 
-/// <summary>Draws pages at 20 pixels per mm and measures them. The PDF is drawn by the same code.</summary>
+// At 20 pixels per mm. The PDF is drawn by the same code.
 public class SheetDrawingTests
 {
     private const int Scale = 20;
@@ -44,7 +44,7 @@ public class SheetDrawingTests
         });
     }
 
-    /// <summary>The red area in mm.</summary>
+    // In mm.
     private static (double Left, double Top, double Right, double Bottom) Red(SKBitmap page)
     {
         int left = int.MaxValue, top = int.MaxValue, right = 0, bottom = 0;

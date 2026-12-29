@@ -31,7 +31,7 @@ public class TextTests
     [Fact]
     public void A_symbol_stays_with_the_punctuation_after_it()
     {
-        // Try many widths: a colon must never start a line.
+        // At any width, a colon must never start a line.
         for (var width = 8.0; width < 40; width += .7)
         {
             var block = Fit("Pay {1}{W/U}: Add {G}, or {T}: Rest.", new RectMm(0, 0, width, 80));

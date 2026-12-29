@@ -4,35 +4,31 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator;
 
-/// <summary>
-/// One look for a card. A style says where things go and draws the frame; the text, symbols
-/// and art are drawn the same way for all of them.
-/// </summary>
+// Says where things go and draws the frame. Text, symbols and art are drawn the same way for every style.
 internal interface IFrameStyle
 {
     FrameStyleInfo Info { get; }
 
     FrameLayout Layout(CustomFace face, FramePalette colours);
 
-    /// <summary>True when the frame was printed for cards like this one, in these colours.</summary>
+    // The frame was printed for cards like this one, in these colours.
     bool Suits(CustomFace face) => true;
 
-    /// <summary>The files from the frame pack that this face needs before it can be drawn.</summary>
+    // Files from the frame pack that must be fetched before drawing.
     IReadOnlyList<string> Parts(CustomFace face) => [];
 
-    /// <summary>Draws everything behind the art, out to the edge of the bleed.</summary>
+    // Out to the edge of the bleed.
     void DrawBehindArt(SKCanvas canvas, FrameLayout layout, FramePalette colours);
 
-    /// <summary>Draws the boxes the text goes in, over the art.</summary>
     void DrawOverArt(SKCanvas canvas, FrameLayout layout, FramePalette colours);
 }
 
 internal enum BadgeKind { None, Loyalty, Chapter }
 
-/// <summary>Where the parts of a card go, in millimetres from its cut corner.</summary>
+// In millimetres from the card's cut corner.
 internal sealed record FrameLayout
 {
-    /// <summary>Boxes as drawn. Text is kept a little way inside them.</summary>
+    // Boxes as drawn. Text is kept a little way inside them.
     public required RectMm Title { get; init; }
     public required RectMm RealName { get; init; }
     public required RectMm Type { get; init; }
@@ -41,52 +37,50 @@ internal sealed record FrameLayout
     public required RectMm SmallPrint { get; init; }
     public required RectMm Art { get; init; }
 
-    /// <summary>Art carries on down to here, in millimetres, behind boxes that are see-through.</summary>
+    // Art carries on down to here, behind see-through boxes.
     public double? ArtRunsTo { get; init; }
 
-    /// <summary>The small print has nothing but art behind it, so it needs a dark edge to be read.</summary>
+    // Only art is behind the small print, so it needs a dark edge to be read.
     public bool HasPrintOnArt { get; init; }
 
-    /// <summary>How much of each corner of the art is cut off.</summary>
+    // Cut off each corner of the art.
     public double ArtCorner { get; init; }
 
     public required SKColor BoxInk { get; init; }
     public required SKColor SmallPrintInk { get; init; }
 
-    /// <summary>For the name and type line, when they aren't on the same colour as the text.</summary>
+    // For the name and type line, when not the text's colour.
     public SKColor? TitleInk { get; init; }
 
-    /// <summary>For the type line, when it differs from the name.</summary>
+    // For the type line, when not the name's colour.
     public SKColor? TypeInk { get; init; }
 
-    /// <summary>The box in the bottom corner. Left out, it follows the ink.</summary>
+    // The corner box. If null, it follows the ink.
     public (SKColor Fill, SKColor Edge, SKColor Ink)? StatsBox { get; init; }
     public bool CentreTitle { get; init; }
 
-    /// <summary>Toughness goes under power, not beside it.</summary>
+    // Toughness goes under power, not beside it.
     public bool HasStackedStats { get; init; }
     public BadgeKind Badges { get; init; }
     public double MaxTextSize { get; init; } = 3.1;
 
-    /// <summary>Where the middle of each cost symbol goes, first to last, for a frame that doesn't have them in the title bar.</summary>
+    // The middle of each cost symbol, first to last, for a frame without them in the title bar.
     internal IReadOnlyList<(double X, double Y)>? CostSpots { get; init; }
 
-    /// <summary>Fonts, sizes and symbols.</summary>
     internal Lettering Letters { get; init; } = Lettering.Own;
 
-    /// <summary>Set by frames made from pictures, which bring their own boxes and badges.</summary>
+    // For frames made from pictures, which bring their own boxes and badges.
     internal Real.RealDetails? Real { get; init; }
 
-    /// <summary>With art behind the text, a short text gets a smaller box so more of the art shows.</summary>
+    // With art behind it, a short text gets a smaller box so more of the art shows.
     public double? ShrinkTextTo { get; init; }
 
-    /// <summary>True when there is a text box to draw.</summary>
     public bool HasText { get; init; } = true;
 
-    /// <summary>A large mana symbol for basic lands.</summary>
+    // For basic lands.
     public (string Code, RectMm Area)? Emblem { get; init; }
 
-    /// <summary>The same layout with a text box this high. The type line stays on top of it.</summary>
+    // The type line stays on top of the box.
     public FrameLayout WithTextHeight(double height)
     {
         var drop = Text.Height - Math.Clamp(height, ShrinkTextTo ?? Text.Height, Text.Height);

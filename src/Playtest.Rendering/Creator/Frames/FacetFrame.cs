@@ -4,7 +4,7 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Frames;
 
-/// <summary>What our own frames share: a cut-gem look made of flat angled shapes and boxes with cut corners.</summary>
+// What our own frames share: flat angled shapes and boxes with cut corners.
 internal abstract class FacetFrame : IFrameStyle
 {
     protected static readonly SKColor DarkInk = new(0x1C, 0x1A, 0x1E);
@@ -55,7 +55,7 @@ internal abstract class FacetFrame : IFrameStyle
             canvas.DrawRect(all, ground);
         }
 
-        // Large flat facets, lighter towards the top left as if lit from there.
+        // Lighter towards the top left, as if lit from there.
         Facet(SKColors.White, 26, (all.Left, all.Top), (40, all.Top), (all.Left, 30));
         Facet(SKColors.White, 16, (all.Left, all.Top), (all.Right, all.Top), (20, 50), (all.Left, 62));
         Facet(SKColors.Black, 22, (all.Right, 26), (all.Right, all.Bottom), (30, all.Bottom));
@@ -69,7 +69,7 @@ internal abstract class FacetFrame : IFrameStyle
         }
     }
 
-    /// <summary>The type line sits on the text box like a lid. With no text it is a box of its own.</summary>
+    // The type line sits on the text box like a lid. With no text it is a box of its own.
     protected static void DrawTypeAndText(SKCanvas canvas, FrameLayout layout, FramePalette colours, byte strength = 255)
     {
         var tinted = colours with { Panel = colours.Lid };

@@ -1,6 +1,5 @@
 namespace Playtest.Core.Layout;
 
-/// <summary>A rectangle in millimetres, measured from the top left of the page.</summary>
 public readonly record struct RectMm(double X, double Y, double Width, double Height)
 {
     public double Right => X + Width;

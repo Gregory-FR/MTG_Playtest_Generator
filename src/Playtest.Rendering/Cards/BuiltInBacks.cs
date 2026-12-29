@@ -4,16 +4,13 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Cards;
 
-/// <summary>
-/// Card backs drawn in code, all our own designs. The patterned ones look the same upside down,
-/// so a turned card doesn't give itself away. The outer 4 mm is one colour, so a slightly off-centre cut hardly shows.
-/// Units are millimetres from the card's cut corner.
-/// </summary>
+// The patterned ones look the same upside down, so a turned card doesn't give itself away. The outer 4 mm is
+// one colour, so an off-centre cut hardly shows. Units are millimetres from the card's cut corner.
 internal static class BuiltInBacks
 {
     private const float Inset = 4;
 
-    /// <summary>Returns false if there is no such back.</summary>
+    // False if there is no such back.
     public static bool TryDraw(SKCanvas canvas, ArtRef art, CardFormat card)
     {
         if (!CardBacks.IsBuiltIn(art))
@@ -33,7 +30,6 @@ internal static class BuiltInBacks
                 canvas.DrawLine(x, (float)card.HeightMm, x + (float)card.HeightMm, 0, stripe);
         });
 
-    /// <summary>Rows of cut-gem diamonds in teal.</summary>
     private static void DrawFacets(SKCanvas canvas, CardFormat card) =>
         DrawPanel(canvas, card, new(0x0B, 0x1F, 0x24), new(0x12, 0x3A, 0x42), new(0x8F, 0xC9, 0xC4), panel =>
         {
@@ -49,7 +45,7 @@ internal static class BuiltInBacks
             }
         });
 
-    // Opposite quarters share a colour, which keeps the pattern the same upside down.
+    // Opposite quarters share a colour, so the pattern is the same upside down.
     private static void DrawGem(SKCanvas canvas, float x, float y, float w, float h)
     {
         var (light, dark, core) = (new SKColor(0x2C, 0x76, 0x7C), new SKColor(0x1A, 0x50, 0x59), new SKColor(0x3E, 0x92, 0x93));
@@ -63,7 +59,6 @@ internal static class BuiltInBacks
         canvas.DrawPath(outline, edge);
     }
 
-    /// <summary>Flowing plum and rose lines.</summary>
     private static void DrawWaves(SKCanvas canvas, CardFormat card) =>
         DrawPanel(canvas, card, new(0x1E, 0x12, 0x25), new(0x33, 0x1D, 0x3D), new(0xD9, 0xA9, 0xBC), panel =>
         {
@@ -91,7 +86,6 @@ internal static class BuiltInBacks
             }
         });
 
-    /// <summary>One eight-pointed silver star on slate blue, with fine rays.</summary>
     private static void DrawStar(SKCanvas canvas, CardFormat card) =>
         DrawPanel(canvas, card, new(0x10, 0x17, 0x2B), new(0x1B, 0x27, 0x47), new(0xB9, 0xC4, 0xD9), panel =>
         {
@@ -108,7 +102,7 @@ internal static class BuiltInBacks
             DrawPoints(canvas, middle, 21, 0);
         });
 
-    // Each point is split into a light and a dark half, like a folded paper star.
+    // Each point has a light and a dark half, like a folded paper star.
     private static void DrawPoints(SKCanvas canvas, SKPoint middle, float length, float turn)
     {
         for (var i = 0; i < 4; i++)

@@ -3,10 +3,7 @@ using Playtest.Core.Layout;
 
 namespace Playtest.Core.Projects;
 
-/// <summary>
-/// Everything saved in one project. Values never change in place: each edit returns a new
-/// project, which is what makes undo simple. Art sources are app settings and are not here.
-/// </summary>
+/// <summary>Values never change in place, which is what makes undo simple.</summary>
 public sealed record Project(Guid Id, string Name)
 {
     public const int MaxCopiesPerAdd = 999;
@@ -23,7 +20,6 @@ public sealed record Project(Guid Id, string Name)
 
     public Project Rename(string name) => this with { Name = CleanName(name) };
 
-    /// <summary>The same contents as a separate project.</summary>
     public Project CopyAs(string name) => this with { Id = Guid.NewGuid(), Name = CleanName(name) };
 
     public Project AddCards(string name, int copies = 1)
@@ -41,14 +37,13 @@ public sealed record Project(Guid Id, string Name)
 
     public Project RemoveCard(Guid cardId) => this with { Cards = Cards.RemoveAll(c => c.Id == cardId) };
 
-    /// <summary>Every copy of the same card, including the one asked about.</summary>
+    /// <summary>Includes the card asked about.</summary>
     public IReadOnlyList<CardEntry> CopiesOf(Guid cardId)
     {
         var name = Find(cardId).Name;
         return Cards.Where(c => IsSameCard(c, name)).ToArray();
     }
 
-    /// <summary>True when changing every copy would overwrite art that differs between them.</summary>
     public bool CopiesHaveDifferentArt(Guid cardId) => CopiesOf(cardId).Select(c => c.Art).Distinct().Count() > 1;
 
     public Project SetArt(Guid cardId, ArtRef? art, bool allCopies = false)
@@ -61,12 +56,12 @@ public sealed record Project(Guid Id, string Name)
         };
     }
 
-    /// <summary>Gives art to the copies of a card that have none. Art already chosen is never replaced.</summary>
+    /// <summary>Never replaces art already chosen.</summary>
     public Project FillArt(string name, ArtRef art) => Cards.Exists(c => c.Art is null && IsSameCard(c, name))
         ? this with { Cards = Cards.ConvertAll(c => c.Art is null && IsSameCard(c, name) ? c with { Art = art } : c) }
         : this;
 
-    /// <summary>Notes where fetched images are kept, on everything that uses this art. Choices don't change.</summary>
+    /// <summary>Notes where fetched images are kept, on everything that uses this art.</summary>
     public Project KeepFetched(ArtRef fetched)
     {
         var cards = Cards;
@@ -84,7 +79,7 @@ public sealed record Project(Guid Id, string Name)
             : art;
     }
 
-    /// <summary>Notes that these images are no longer in the library. The art is still chosen, and can be fetched again.</summary>
+    /// <summary>The art stays chosen, and can be fetched again.</summary>
     public Project ForgetImages(IReadOnlySet<string> keys)
     {
         var changed = false;

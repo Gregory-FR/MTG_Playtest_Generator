@@ -7,7 +7,7 @@ public class SheetLayoutTests
     private static SheetLayout Make(PaperSize paper, double bleed) =>
         SheetLayout.Create(paper, new CutterProfile { BleedMm = bleed });
 
-    // The figures agreed in the scope of work.
+    // Figures agreed in the scope of work.
     [Theory]
     [InlineData("US Letter", 1, 10.45, 4.7, true)]
     [InlineData("US Letter", 1.5, 8.95, 3.2, true)]

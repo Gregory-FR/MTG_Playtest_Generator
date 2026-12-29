@@ -4,10 +4,7 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Real;
 
-/// <summary>
-/// The real frames the app offers. Every position was measured from the pictures themselves and
-/// from scans of printed cards.
-/// </summary>
+// Every position was measured from the pictures themselves and from scans of printed cards.
 internal static partial class RealFrames
 {
     private const string Folder = "img/frames/", M15 = Folder + "m15/", New = M15 + "new/";
@@ -177,10 +174,10 @@ internal static partial class RealFrames
 
     internal static IReadOnlyList<RealPlan> Plans { get; } = [.. Usual, .. Showcases().Select(p => p with { IsShowcase = p.OnlyFor is null })];
 
-    /// <summary>Every real frame, in the order to offer them.</summary>
+    // In the order to offer them.
     public static IReadOnlyList<IFrameStyle> All(FrameParts parts) => [.. Plans.Select(p => new RealFrame(p, parts))];
 
-    /// <summary>Pale bands across the box, every other one darker.</summary>
+    // Every other band is darker.
     private static void LoyaltyBand(RowDrawing r)
     {
         const double left = 7, right = 59, bottom = 81;
@@ -191,7 +188,6 @@ internal static partial class RealFrames
         r.Canvas.DrawRect(new RectMm(left, from, right - left, to - from).ToSkia(), band);
     }
 
-    /// <summary>A loyalty ability's cost, in its own shape.</summary>
     private static void LoyaltyRow(RowDrawing r)
     {
         if (r.Row.Badge is not { } cost) return;
@@ -203,7 +199,6 @@ internal static partial class RealFrames
         Centre(r, cost, TextRole.Beleren, 2.5, 6.35, area.CentreY - (cost[0] == '−' ? .5 : .15), White);
     }
 
-    /// <summary>A chapter: its numbers down the ribbon and a faint line above.</summary>
     private static void ChapterRow(RowDrawing r)
     {
         if (r.Index > 0)

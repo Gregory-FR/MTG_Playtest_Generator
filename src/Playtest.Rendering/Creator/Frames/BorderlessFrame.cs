@@ -4,7 +4,6 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Frames;
 
-/// <summary>Art over the whole card, with dark see-through boxes.</summary>
 internal sealed class BorderlessFrame : FacetFrame
 {
     private static readonly SKColor Night = new(0x12, 0x13, 0x18);
@@ -25,7 +24,7 @@ internal sealed class BorderlessFrame : FacetFrame
 
     public override void DrawOverArt(SKCanvas canvas, FrameLayout layout, FramePalette colours)
     {
-        // Darken the bottom so the small print can be read over any art.
+        // So the small print can be read over any art.
         using (var shade = new SKPaint())
         {
             using var fade = SKShader.CreateLinearGradient(new(0, 68), new(0, 84), [Night.WithAlpha(0), Night.WithAlpha(215)], SKShaderTileMode.Clamp);

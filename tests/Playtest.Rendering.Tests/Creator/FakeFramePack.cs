@@ -5,12 +5,11 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Tests.Creator;
 
-/// <summary>Stands in for the downloaded frames: plain pictures, one symbol shape and this PC's own font.</summary>
+// Plain pictures, one symbol shape and this PC's own font.
 internal sealed class FakeFramePack(IReadOnlySet<string>? names = null, string? icon = null) : IFramePack
 {
     private readonly ConcurrentDictionary<string, bool> _fetched = new();
 
-    /// <summary>Has everything, unless told otherwise.</summary>
     public IReadOnlySet<string> Names { get; } = names ?? new Everything();
     public ICollection<string> Fetched => _fetched.Keys;
 
@@ -44,7 +43,7 @@ internal sealed class FakeFramePack(IReadOnlySet<string>? names = null, string? 
         return bitmap.Encode(SKEncodedImageFormat.Png, 100).ToArray();
     }
 
-    /// <summary>A half-clear colour that depends on the name.</summary>
+    // Half clear, and depends on the name.
     public static SKColor Colour(string name) => Path.GetFileNameWithoutExtension(name) switch
     {
         "u" or "lu" => new(0, 0, 255),

@@ -4,7 +4,6 @@ namespace Playtest.Core.Export;
 
 public enum MpcProblemKind { NoArt, PreviewOnly, PictureMissing }
 
-/// <summary>Something that would print badly.</summary>
 /// <param name="Name">The card's name, or "Card back".</param>
 /// <param name="Count">How many physical cards it affects.</param>
 public sealed record MpcProblem(string Name, int Count, MpcProblemKind Kind)
@@ -17,20 +16,19 @@ public sealed record MpcProblem(string Name, int Count, MpcProblemKind Kind)
     };
 }
 
-/// <param name="ParentFolder">New folders are made inside this one. Nothing already there is changed.</param>
-/// <param name="SplitLargeOrder">Allows more cards than one order can hold, by making numbered parts.</param>
+/// <param name="ParentFolder">New folders go inside it. Nothing already there is changed.</param>
+/// <param name="SplitLargeOrder">Allows more cards than one order can hold, as numbered parts.</param>
 public sealed record MpcExportRequest(
     Project Project, string ParentFolder, int Dpi = MpcOrder.DefaultDpi, bool SplitLargeOrder = false);
 
 public readonly record struct MpcProgress(int Done, int Total);
 
-/// <summary>One finished folder, ready to upload as one order.</summary>
+/// <summary>Ready to upload as one order.</summary>
 public sealed record MpcFolder(string Path, int CardCount);
 
-/// <summary>The export stopped and left nothing behind. The message is written for the person using the app.</summary>
+/// <summary>Nothing is left behind. The message is shown to the person.</summary>
 public sealed class MpcExportException(string message, Exception? inner = null) : Exception(message, inner);
 
-/// <summary>Makes a folder of card pictures to upload to MakePlayingCards by hand.</summary>
 public interface IMpcExporter
 {
     IReadOnlyList<MpcProblem> Check(Project project);

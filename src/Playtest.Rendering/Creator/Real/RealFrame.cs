@@ -4,23 +4,20 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Real;
 
-/// <summary>How a frame shows two colours, copied from printed two-colour cards.</summary>
+// Copied from printed two-colour cards.
 internal enum TwoColours
 {
-    /// <summary>All gold, apart from what the frame's own masks pick out.</summary>
+    // Apart from what the frame's own masks pick out.
     Gold,
 
-    /// <summary>One colour on the left and the other on the right.</summary>
     Halves,
 
-    /// <summary>Halves, with gold behind the name and the type line.</summary>
+    // Gold behind the name and the type line.
     HalvesWithGoldBars,
 
-    /// <summary>Gold, with the text box in halves.</summary>
     GoldWithHalvedText,
 }
 
-/// <summary>A real frame: which pictures it is made of and where the parts of a card go on it.</summary>
 /// <param name="Frame">The picture for a colour: w, u, b, r, g, m (gold), a (artifact), v (vehicle), c (colourless), l (land), or l and a colour or m.</param>
 internal sealed record RealPlan(string Id, string Name, Func<string, string> Frame, FrameLayout Layout)
 {
@@ -28,67 +25,63 @@ internal sealed record RealPlan(string Id, string Name, Func<string, string> Fra
     public bool IsShowcase { get; init; }
     public bool IsFullArt { get; init; }
 
-    /// <summary>Marks the thin coloured lines, the text box and the outer frame, so each can come from another colour's picture.</summary>
+    // Masks for the thin coloured lines, the text box and the outer frame, so each can come from another colour's picture.
     public string? Pinline { get; init; }
     public string? Rules { get; init; }
     public string? Outer { get; init; }
 
     public TwoColours TwoColours { get; init; }
 
-    /// <summary>For a frame with a place made for the set symbol. Otherwise it ends the type line.</summary>
+    // If null, the symbol ends the type line.
     public RectMm? SymbolSpot { get; init; }
 
-    /// <summary>A different picture for legendary cards.</summary>
     public Func<string, string>? LegendFrame { get; init; }
 
-    /// <summary>The picture carried on past the cut edge, for frames that reach it. It is a little bigger than a card.</summary>
+    // Carries on past the cut edge, so it is a little bigger than a card.
     public Func<string, string>? Margin { get; init; }
 
-    /// <summary>For a frame printed on only some cards.</summary>
     public Func<CustomFace, bool> IsFor { get; init; } = _ => true;
 
-    /// <summary>See-through boxes that need something pale behind them, or dark art would hide the text.</summary>
+    // See-through boxes need something pale behind them, or dark art would hide the text.
     public bool HasPaleBoxes { get; init; }
 
-    /// <summary>The colours dark enough for white writing on their bars and corner box.</summary>
+    // Letters of the colours dark enough for white writing on their bars and corner box.
     public string WhiteTitlesOn { get; init; } = "";
 
     public Func<string, string>? Corner { get; init; }
 
-    /// <summary>Where the whole corner picture goes, with its shadow.</summary>
+    // The whole corner picture, with its shadow.
     public RectMm CornerArea { get; init; }
     public Func<string, string>? Crown { get; init; }
     public RectMm CrownArea { get; init; } = new(1.38, 1.657, 60.24, 15.42);
 
-    /// <summary>A crown that stands clear of the frame needs the black border put back behind it.</summary>
+    // A crown clear of the frame needs the black border put back behind it.
     public bool HasBlackBehindCrown { get; init; }
 
-    /// <summary>With art right to the sides, a crown has no legs reaching down over it.</summary>
+    // With art right to the sides, a crown has no legs over it.
     public bool HasCrownLegs { get; init; } = true;
 
-    /// <summary>For small print straight on the frame: true for the colours it has to be white on.</summary>
+    // True for the colours on which small print straight on the frame has to be white.
     public Func<string, bool> HasDarkSides { get; init; } = _ => false;
 
-    /// <summary>Extra pictures, such as loyalty badges.</summary>
+    // Such as loyalty badges.
     public IReadOnlyList<string> Extras { get; init; } = [];
     public Action<RowDrawing>? DrawRow { get; init; }
 
-    /// <summary>A background for each row, kept to the shape of this mask.</summary>
+    // A background for each row, kept to the shape of RowsMask.
     public Action<RowDrawing>? DrawBand { get; init; }
     public string? RowsMask { get; init; }
 
-    /// <summary>A thin line above flavour text, as on cards since 2015.</summary>
+    // As on cards since 2015.
     public bool HasFlavorLine { get; init; }
 }
 
-/// <summary>One row of the text box, for a frame that draws its own badges.</summary>
+// For a frame that draws its own badges.
 internal sealed record RowDrawing(SKCanvas Canvas, FrameParts Parts, FrameLayout Layout, int Index, bool IsLast, TextRow Row, RectMm Area);
 
-/// <summary>What the writing needs from a picture frame.</summary>
-/// <param name="SetSymbol">The symbol at the end of the type line.</param>
 internal sealed record RealDetails(RealPlan Plan, FrameParts Parts, RealLook Look, SetSymbols.SetSymbol? SetSymbol)
 {
-    /// <summary>What the type line has to leave free for the symbol.</summary>
+    // What the type line has to leave free.
     public double SetSymbolRoom => SetSymbol is null || Plan.SymbolSpot is not null ? 0 : SetSymbol.WidthOnCard + 1;
 
     public void DrawSetSymbol(SKCanvas canvas, FrameLayout layout)
@@ -127,10 +120,9 @@ internal sealed record RealDetails(RealPlan Plan, FrameParts Parts, RealLook Loo
     }
 }
 
-/// <summary>Builds a card from the real frame pictures.</summary>
 internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
 {
-    /// <param name="Areas">Only these parts of the picture, as boxes with rounded ends.</param>
+    // Areas: only these parts of the picture, as boxes with rounded ends.
     private sealed record Layer(string Picture, string? Mask = null, bool IsRightHalf = false, RectMm[]? Areas = null);
 
     public RealPlan Plan => plan;
@@ -210,7 +202,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
     internal static string? CornerFor(RealPlan plan, FrameParts parts, RealLook look) =>
         plan.Corner is { } corner ? FirstThere(parts, corner, look.IsVehicle && look.Colours.Length == 0 ? "v" : Single(look, isPart: true)) : null;
 
-    /// <summary>The crown of a legendary card, or its left and right halves.</summary>
+    // One crown, or its left and right halves.
     private IReadOnlyList<string> Crowns(RealLook look)
     {
         if (plan.Crown is not { } crown || !look.IsLegendary) return [];
@@ -222,7 +214,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
 
     private bool IsHalved(RealLook look) => look.Colours.Length == 2 && plan.TwoColours != TwoColours.Gold;
 
-    /// <summary>The one letter that sums up a card.</summary>
+    // The one letter that sums up a card.
     private static string Single(RealLook look, bool isPart = false) => look switch
     {
         { IsLand: true } => isPart ? "l" : look.Colours.Length switch { 0 => "l", 1 => "l" + look.Colours, _ => "lm" },
@@ -271,7 +263,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
             ?? throw new InvalidOperationException($"The {plan.Id} frame has no picture for {letter}.");
     }
 
-    /// <summary>Not every frame was printed in every colour, so the nearest one stands in.</summary>
+    // Not every frame was printed in every colour, so the nearest one stands in.
     private static string? FirstThere(FrameParts parts, Func<string, string> file, string letter)
     {
         string[] tries = letter switch
@@ -291,14 +283,14 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
 
     private void DrawTitleBar(SKCanvas canvas, RealLook look)
     {
-        // The bar itself starts above the crown's lower edge, so it goes back over the black.
+        // The bar starts above the crown's lower edge, so it goes back over the black.
         canvas.Save();
         canvas.ClipRect(new RectMm(3.4, 4.05, 56.2, 1).ToSkia());
         DrawLayers(canvas, look);
         canvas.Restore();
     }
 
-    /// <summary>Puts the whole frame together before it goes over the art, which shows through parts of it.</summary>
+    // Put together before it goes over the art, which shows through parts of it.
     private void DrawLayers(SKCanvas canvas, RealLook look)
     {
         canvas.SaveLayer();
@@ -321,7 +313,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
         }
         if (layer.IsRightHalf && layer.Mask is null)
         {
-            // Takes the place of what is under it, bit by bit, also where the frame is see-through.
+            // Replaces what is under it, also where the frame is see-through.
             using (var fade = RightHalf(SKBlendMode.DstOut))
                 canvas.DrawRect(all, fade);
             using var add = new SKPaint { BlendMode = SKBlendMode.Plus };
@@ -351,7 +343,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
         canvas.DrawRect(area, paint);
     }
 
-    /// <summary>Real two-colour cards blend in the middle rather than meeting at a line.</summary>
+    // Real two-colour cards blend in the middle rather than meeting at a line.
     private static SKPaint RightHalf(SKBlendMode blend)
     {
         using var across = SKShader.CreateLinearGradient(new((float)(Card.WidthMm * .4), 0), new((float)(Card.WidthMm * .6), 0), [SKColors.Transparent, SKColors.Black], SKShaderTileMode.Clamp);
@@ -370,7 +362,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
         canvas.Restore();
     }
 
-    /// <summary>Draws a card-sized picture, with its edge carried on into the bleed.</summary>
+    // Carries the picture's edge on into the bleed.
     private void Fill(SKCanvas canvas, SKRect area, string name, SKBlendMode blend)
     {
         var picture = parts.Picture(name);

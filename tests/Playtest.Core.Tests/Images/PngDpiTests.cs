@@ -5,7 +5,7 @@ namespace Playtest.Core.Tests.Images;
 
 public class PngDpiTests
 {
-    // Chunk contents don't matter here, only that they are carried over untouched.
+    // Contents don't matter here, only that they are carried over untouched.
     private static byte[] Png(params byte[][] chunks) =>
         [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. chunks.SelectMany(c => c)];
 
@@ -23,7 +23,7 @@ public class PngDpiTests
     {
         var result = PngDpi.Set(Png(Header, Chunk("IDAT", 1, 2), Chunk("IEND")), 72);
 
-        // 72 DPI is 2835 dots per metre. The checksum was worked out separately with Python's zlib.
+        // 72 DPI is 2835 dots per metre. The checksum comes from Python's zlib.
         byte[] size = [0, 0, 0, 9, (byte)'p', (byte)'H', (byte)'Y', (byte)'s', 0, 0, 0x0B, 0x13, 0, 0, 0x0B, 0x13, 1, 0x00, 0x9A, 0x9C, 0x18];
         Assert.Equal(Png(Header, size, Chunk("IDAT", 1, 2), Chunk("IEND")), result);
     }

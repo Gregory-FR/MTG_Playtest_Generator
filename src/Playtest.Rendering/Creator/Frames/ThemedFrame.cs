@@ -3,8 +3,7 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Frames;
 
-/// <summary>A frame described by where things go and two short drawing steps. <see cref="AlternateFrames"/> lists them.
-/// Real frames have taken their place, so they are only drawn for cards that already use them.</summary>
+// Real frames are offered instead, so these are only drawn for cards that already use them.
 internal sealed class ThemedFrame(string id, string name, Func<FramePalette, FrameLayout> plan, Action<Brush> behindArt, Action<Brush> overArt) : IFrameStyle
 {
     public FrameStyleInfo Info { get; } = new(id, name) { IsRetired = true };
@@ -18,7 +17,7 @@ internal sealed class ThemedFrame(string id, string name, Func<FramePalette, Fra
             FrameStyleIds.Saga => BadgeKind.Chapter,
             _ => BadgeKind.None,
         };
-        // Planeswalkers and stories have a lot to say, so the art gives up some room.
+        // Badges come with a lot of text, so the art gives up some room.
         if (badges != BadgeKind.None && layout.HasText)
         {
             const double more = 8;

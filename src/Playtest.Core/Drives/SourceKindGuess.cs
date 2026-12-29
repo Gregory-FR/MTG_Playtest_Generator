@@ -3,10 +3,7 @@ using Playtest.Core.Settings;
 
 namespace Playtest.Core.Drives;
 
-/// <summary>
-/// Suggests what a Drive holds from its file names. Art-only Drives credit the artist in brackets
-/// on nearly every file; finished-card Drives leave them out or name a style. The person has the last word.
-/// </summary>
+/// <summary>Art-only Drives credit an artist in brackets on nearly every file. Finished-card Drives leave brackets out or name a style.</summary>
 public static partial class SourceKindGuess
 {
     public static ArtSourceKind For(IEnumerable<DriveFile> files)

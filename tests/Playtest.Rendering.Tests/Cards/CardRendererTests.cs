@@ -47,7 +47,7 @@ public class CardRendererTests
     [Fact]
     public async Task Art_with_its_own_bleed_is_trimmed_so_the_card_stays_true_to_size()
     {
-        // 10 pixels per mm. The red card is 63 x 88 mm with blue bleed around it.
+        // 10 pixels per mm: a red 63 x 88 mm card with blue bleed around it.
         var art = Art(694, 944, c =>
         {
             c.Clear(SKColors.Blue);
@@ -81,7 +81,7 @@ public class CardRendererTests
     [Fact]
     public async Task A_plain_picture_fills_the_card_without_being_squashed()
     {
-        // A wide picture with a square in the middle. Filling 91 mm of height makes the square 45.5 mm.
+        // Filling 91 mm of height makes the square in the middle 45.5 mm.
         var art = Art(1000, 500, c =>
         {
             c.Clear(SKColors.Blue);

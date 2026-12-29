@@ -2,7 +2,6 @@ using Playtest.Core.Images;
 
 namespace Playtest.Rendering.Tests;
 
-/// <summary>Has only the pictures a test puts in it.</summary>
 internal sealed class FakeLibrary : IImageLibrary
 {
     public Dictionary<string, byte[]> Images { get; } = [];

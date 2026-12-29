@@ -1,9 +1,8 @@
 namespace Playtest.Core.Layout;
 
-/// <summary>Works out whether card art already has bleed around it.</summary>
 public static class ArtGeometry
 {
-    /// <summary>MakePlayingCards' bleed, an eighth of an inch, which finished card art is usually made with.</summary>
+    /// <summary>MakePlayingCards' bleed, an eighth of an inch. Finished card art usually has it.</summary>
     public const double MpcBleedMm = 3.175;
 
     public const double MmPerInch = 25.4;

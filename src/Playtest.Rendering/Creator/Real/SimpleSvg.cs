@@ -6,17 +6,13 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Real;
 
-/// <summary>
-/// Reads plain shapes, flat or shaded, from an SVG and nothing else. Links, scripts, style sheets and
-/// anything it doesn't know are never followed or run: the file is refused.
-/// </summary>
+// Reads plain shapes, flat or shaded. Links, scripts, style sheets and anything unknown are never followed or run: the file is refused.
 internal static partial class SimpleSvg
 {
     private const string Svg = "http://www.w3.org/2000/svg";
     private static readonly HashSet<string> Ignored = ["defs", "metadata", "title", "desc", "linearGradient", "radialGradient"];
     private static readonly HashSet<string> Gradients = ["linearGradient", "radialGradient"];
 
-    /// <exception cref="InvalidDataException">The file holds something other than plain shapes.</exception>
     public static SKPicture Read(byte[] file)
     {
         try
@@ -42,7 +38,7 @@ internal static partial class SimpleSvg
         }
     }
 
-    /// <summary>How to paint a shape. Shapes take it from the group they are in unless they say otherwise.</summary>
+    // Shapes take it from their group unless they say otherwise.
     private sealed record Paint(string Fill, bool IsEvenOdd, string Stroke, float StrokeWidth, string Join, string Cap, float FillOpacity, float StrokeOpacity)
     {
         public static readonly Paint Default = new("#000000", false, "none", 1, "miter", "butt", 1, 1);
@@ -70,7 +66,7 @@ internal static partial class SimpleSvg
         }
         else if (name == "use")
         {
-            // A copy of another shape in the same file. A few deep is plenty, and stops a copy of itself.
+            // A few copies deep is plenty, and stops a shape copying itself.
             if (Target(element) is not { } id || !named.TryGetValue(id, out var shape) || copies >= 4) throw new InvalidDataException("This SVG copies a shape it hasn't got.");
             canvas.Translate(Length(element, "x"), Length(element, "y"));
             Draw(canvas, shape, Read(element, paint), named, copies + 1);
@@ -83,7 +79,7 @@ internal static partial class SimpleSvg
         canvas.Restore();
     }
 
-    /// <summary>The part of this same file an element points at. Never anything outside it.</summary>
+    // Only ever in this same file.
     private static string? Target(XElement element) =>
         element.Attributes().FirstOrDefault(a => a.Name.LocalName == "href")?.Value is ['#', .. var id] ? id : null;
 
@@ -111,7 +107,7 @@ internal static partial class SimpleSvg
         canvas.DrawPath(path, stroke);
     }
 
-    /// <summary>A flat colour or one of the file's own gradients. Null for none.</summary>
+    // A flat colour or one of the file's own gradients. Null for none.
     private static SKPaint? Colour(string text, float opacity, SKRect shape, IReadOnlyDictionary<string, XElement> named)
     {
         if (text == "none") return null;
@@ -200,7 +196,7 @@ internal static partial class SimpleSvg
         Value(element, "fill-opacity") is { } fill ? Single(fill) : above.FillOpacity,
         Value(element, "stroke-opacity") is { } stroke ? Single(stroke) : above.StrokeOpacity);
 
-    /// <summary>A setting from an element's style, or else from the attribute of that name.</summary>
+    // From the element's style, or else its attribute.
     private static string? Value(XElement element, string name) =>
         ((string?)element.Attribute("style") ?? "").Split(';').Select(s => s.Split(':', 2, StringSplitOptions.TrimEntries)).LastOrDefault(s => s.Length == 2 && s[0] == name)?[1]
         ?? ((string?)element.Attribute(name))?.Trim();

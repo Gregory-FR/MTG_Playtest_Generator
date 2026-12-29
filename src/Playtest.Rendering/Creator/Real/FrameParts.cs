@@ -2,7 +2,6 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Real;
 
-/// <summary>Opens files from the frame pack and keeps the recent ones ready to draw.</summary>
 internal sealed class FrameParts(IFramePack pack)
 {
     // A frame is about 23 MB once open, and one card can need six of them.
@@ -55,7 +54,7 @@ internal sealed class FrameParts(IFramePack pack)
             _openBytes += image.Info.BytesSize64;
             while (_openBytes > MaxOpenBytes && _recent.Count > 1)
             {
-                // Another card may still be drawing with it, so it is left for the garbage collector.
+                // Another card may still be drawing with it, so the garbage collector frees it.
                 if (_open.Remove(_recent[0], out var old))
                     _openBytes -= old.Info.BytesSize64;
                 _recent.RemoveAt(0);

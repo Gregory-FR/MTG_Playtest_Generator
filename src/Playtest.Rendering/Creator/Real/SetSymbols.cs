@@ -5,15 +5,14 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Real;
 
-/// <summary>The real set symbols, in the colour of the card's rarity.</summary>
 internal sealed class SetSymbols(IFramePack pack, FrameParts parts)
 {
     private const string Folder = "img/setSymbols/official/";
 
-    /// <summary>The usual height on a card, and the widest one may be. Millimetres.</summary>
+    // The usual height on a card, and the widest allowed. Millimetres.
     private const double Height = 3.7, Widest = 7.4;
 
-    // The colours the printed ones have, from side to side.
+    // As printed, from side to side.
     private static readonly Dictionary<string, SKColor[]> Shades = new()
     {
         ["u"] = Shade(0x536E78, 0x829BA5, 0xD9EAF3),
@@ -24,11 +23,10 @@ internal sealed class SetSymbols(IFramePack pack, FrameParts parts)
 
     private readonly ConcurrentDictionary<string, SKPicture> _open = new();
 
-    /// <summary>The files a symbol needs: none or one.</summary>
+    // Null if there is no such symbol.
     public string? FileFor(string symbol) => Find(symbol)?.File;
 
-    /// <summary>The symbol ready to draw, or null if there is none.</summary>
-    /// <param name="symbol">A set's code and a rarity letter, such as khm-m.</param>
+    // Null if there is no such symbol, or it hasn't been fetched.
     public SetSymbol? Open(string symbol)
     {
         if (Find(symbol) is not var (file, rarity, isIcon)) return null;
@@ -44,7 +42,7 @@ internal sealed class SetSymbols(IFramePack pack, FrameParts parts)
             }
             catch (Exception e) when ((isIcon && e is IOException) || e is InvalidDataException)
             {
-                return null; // a card is still a card without its symbol, or this is only measuring before anything is fetched
+                return null; // a card can do without its symbol, and measuring comes before fetching
             }
             picture = _open[name] = isIcon ? Colour(picture, rarity) : picture;
         }
@@ -60,7 +58,7 @@ internal sealed class SetSymbols(IFramePack pack, FrameParts parts)
         return pack.IconFor(set) is { } icon ? (icon, rarity, true) : null;
     }
 
-    /// <summary>Gives a plain black symbol its rarity's colours: black edged with white for commons, or shaded and edged with black.</summary>
+    // Commons are black edged with white, the others shaded and edged with black.
     private static SKPicture Colour(SKPicture icon, string rarity)
     {
         var (width, height) = (icon.CullRect.Width, icon.CullRect.Height);
@@ -91,15 +89,13 @@ internal sealed class SetSymbols(IFramePack pack, FrameParts parts)
     private static SKColor[] Shade(uint side, uint between, uint middle) =>
         [.. new[] { side, between, middle, between, side }.Select(c => new SKColor(c | 0xFF000000))];
 
-    /// <summary>One symbol, as a picture or a drawing.</summary>
     internal sealed record SetSymbol(SKImage? Image, SKPicture? Drawing, double Width, double Height)
     {
-        /// <summary>How wide it is on a card.</summary>
         public double WidthOnCard => Width * Scale;
 
         private double Scale => Math.Min(SetSymbols.Height / Height, Widest / Width);
 
-        /// <summary>By itself on nothing, this many pixels high.</summary>
+        // On a clear background.
         public byte[] ToPng(int height)
         {
             var width = Math.Clamp((int)Math.Ceiling(Width / Height * height), 1, height * 4);
@@ -107,7 +103,7 @@ internal sealed class SetSymbols(IFramePack pack, FrameParts parts)
             using (var canvas = new SKCanvas(bitmap))
             {
                 canvas.Clear();
-                // Symbols are never drawn larger than on a card, so the canvas is made to be that size.
+                // Symbols are never drawn larger than on a card, so the canvas is that size.
                 var space = new RectMm(0, 0, WidthOnCard, WidthOnCard * Height / Width);
                 canvas.Scale((float)Math.Min(width / space.Width, height / space.Height));
                 Draw(canvas, space, isCentred: true);
@@ -115,7 +111,7 @@ internal sealed class SetSymbols(IFramePack pack, FrameParts parts)
             return bitmap.Encode(SKEncodedImageFormat.Png, 100).ToArray();
         }
 
-        /// <summary>Draws it with its right side at the end of a type line, or in the middle of a spot made for it.</summary>
+        // At the right end of a type line, or in the middle of its own spot.
         public void Draw(SKCanvas canvas, RectMm area, bool isCentred)
         {
             var scale = isCentred ? Math.Min(Scale, Math.Min(area.Width / Width, area.Height / Height)) : Scale;

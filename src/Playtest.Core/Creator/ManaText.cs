@@ -2,12 +2,12 @@ using System.Text;
 
 namespace Playtest.Core.Creator;
 
-/// <summary>Reads mana and tap symbols written as codes in curly brackets, such as {2} or {W/U}.</summary>
+/// <summary>Symbols are codes in curly brackets, such as {2} or {W/U}.</summary>
 public static class ManaText
 {
     private const string Colours = "WUBRG";
 
-    /// <summary>A symbol starts here: returns its code without brackets and where the text carries on, or null.</summary>
+    /// <summary>The code without brackets and where the text carries on, or null if no symbol starts here.</summary>
     public static (string Code, int Next)? SymbolAt(string text, int start)
     {
         if (start >= text.Length || text[start] != '{')
@@ -19,11 +19,10 @@ public static class ManaText
         return code.Any(c => char.IsWhiteSpace(c) || c == '{') ? null : (code.ToUpperInvariant(), end + 1);
     }
 
-    /// <summary>The symbols among the words of a text.</summary>
     public static IEnumerable<string> SymbolsIn(string text) =>
         Enumerable.Range(0, text.Length).Select(i => SymbolAt(text, i)?.Code).OfType<string>();
 
-    /// <summary>The symbols in a mana cost. Also accepts the quick way of typing it, such as 2GG.</summary>
+    /// <summary>Also accepts the quick way of typing it, such as 2GG.</summary>
     public static IReadOnlyList<string> Cost(string cost)
     {
         var codes = new List<string>();
@@ -56,7 +55,7 @@ public static class ManaText
         }
     }
 
-    /// <summary>The colour letters used in a cost, always in the order W, U, B, R, G.</summary>
+    /// <summary>Always in the order WUBRG.</summary>
     public static string ColoursIn(string cost)
     {
         var used = Cost(cost).SelectMany(c => c.Split('/')).ToHashSet();

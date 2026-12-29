@@ -3,7 +3,6 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Frames;
 
-/// <summary>Tall art down the left, with the story's chapters beside it.</summary>
 internal sealed class SagaFrame : FacetFrame
 {
     public override FrameStyleInfo Info { get; } = new(FrameStyleIds.Saga, "Saga");

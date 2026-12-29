@@ -4,12 +4,12 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator;
 
-/// <summary>All the writing on a face: worked out first, so boxes can fit it, then drawn over the frame.</summary>
+// Worked out first, so boxes can fit it, then drawn over the frame.
 internal sealed class FaceText
 {
     public const string SmallPrintLine = "Playtest card, not for sale";
 
-    /// <summary>Below this, in millimetres, print is hard to read across a table. About 6 points.</summary>
+    // Millimetres, about 6 points. Smaller print is hard to read across a table.
     private const double ReadableSize = 2.1;
     private const double SmallestSize = 1.6;
 
@@ -63,7 +63,7 @@ internal sealed class FaceText
         _block = TextBlock.Fit(rows, inside, layout.MaxTextSize, SmallestSize, l.BadgeWidth, l.RowGap, l);
         if (layout.Real is not null && face.Stats.Length > 0)
         {
-            // Real cards keep their text clear of the corner box. Raise it a little at a time until it is.
+            // As on real cards, text stays clear of the corner box: raise it until it does.
             for (var less = .4; _block.Touches(layout.Stats) && less <= 6; less += .4)
                 _block = TextBlock.Fit(rows, inside with { Height = inside.Height - less }, layout.MaxTextSize, SmallestSize, l.BadgeWidth, l.RowGap, l);
         }
@@ -118,7 +118,7 @@ internal sealed class FaceText
         }
         AddLine(CardPart.Title, "name", _layout.Letters.Title, _face.Title, bar with { Width = bar.Width - (width > 0 ? width + 1 : 0) }, _layout.Letters.TitleSize, _layout.CentreTitle, _layout.TitleInk);
 
-        // The cost always has somewhere to click, even when there isn't one, but not on top of the name.
+        // An empty cost still has somewhere to click, but not on top of the name.
         var spare = bar.Right - _lines.Select(l => l.X + Pen.Measure(l.Role, l.Text, l.Size) * l.Squeeze).LastOrDefault(bar.X);
         var clickable = Math.Max(width + 2, Math.Clamp(spare, 4, 9));
         _regions.Add(new(CardPart.Title, bar with { Width = bar.Width - clickable }));
@@ -187,7 +187,7 @@ internal sealed class FaceText
             _warnings.Add(new(part, $"The {what} is long, so it's printed very small."));
     }
 
-    /// <summary>Makes a line fit by shrinking it, then narrowing the letters, then cutting off the end.</summary>
+    // Shrinks the line, then narrows the letters, then cuts off the end.
     private static Line FitLine(TextRole role, string text, double x, double baseline, double width, double size, double smallest, SKColor? ink)
     {
         var natural = Pen.Measure(role, text, size);
@@ -229,7 +229,7 @@ internal sealed class FaceText
         if (codes.Count == 0) return;
         if (_layout.CostSpots is { } spots)
         {
-            // A longer cost than there are places for keeps to the last few, closer together.
+            // With more symbols than places, the rest go down from the last place.
             for (var i = 0; i < codes.Count; i++)
             {
                 var spot = spots[Math.Min(i, spots.Count - 1)];
@@ -281,7 +281,7 @@ internal sealed class FaceText
             {
                 using var line = Pen.Line(rule, .18);
                 var y = (float)(area.Y - _layout.Letters.RowGap / 2);
-                // Flavour text gets a short centred rule; abilities are divided right across.
+                // Flavour text gets a short rule; abilities are divided right across.
                 var cut = row.IsFlavor && row.Badge is null ? area.Width * .3 : 0;
                 canvas.DrawLine((float)(area.X + cut), y, (float)(area.Right - cut), y, line);
             }
@@ -313,7 +313,6 @@ internal sealed class FaceText
         var a = _layout.Stats;
         using var shape = _face.StatsKind switch
         {
-            // A long gem for loyalty, a shield for defense and a cut box for power and toughness.
             StatsKind.Loyalty => Pen.Facet(a, a.Height / 2),
             StatsKind.Defense => Pen.Polygon((a.X + 1.5, a.Y), (a.Right - 1.5, a.Y), (a.Right - 1.5, a.Y + 3.4), (a.CentreX, a.Bottom + .4), (a.X + 1.5, a.Y + 3.4)),
             _ => Pen.Facet(a, 1.3),

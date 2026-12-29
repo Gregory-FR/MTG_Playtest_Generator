@@ -2,10 +2,9 @@ using Playtest.Core.Cards;
 
 namespace Playtest.Core.Creator;
 
-/// <summary>Fills in a custom card from a real one. Everything stays editable afterwards.</summary>
 public static class RealCards
 {
-    /// <summary>The same card with the real card's text. Art, artist and any nickname are kept.</summary>
+    /// <summary>Art, artist and any nickname are kept.</summary>
     public static CustomCard StartFrom(this CustomCard card, CardInfo real)
     {
         if (real.Faces.IsEmpty)

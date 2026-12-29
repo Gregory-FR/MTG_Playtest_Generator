@@ -2,14 +2,14 @@ using System.Buffers.Binary;
 
 namespace Playtest.Core.Images;
 
-/// <summary>Records the printed size inside a PNG, which the drawing library leaves out.</summary>
+/// <summary>Records the printed size inside a PNG, which SkiaSharp leaves out.</summary>
 public static class PngDpi
 {
     private const int SignatureLength = 8;
     private const int HeaderChunkLength = 25; // the first chunk, always 13 bytes of data
     private const int ChunkOverhead = 12;     // length, type and checksum
 
-    /// <summary>The same picture with its dots per inch set, replacing any it already had.</summary>
+    /// <summary>Replaces any size the picture already had.</summary>
     public static byte[] Set(ReadOnlySpan<byte> png, double dpi)
     {
         if (ImageHeader.TryRead(png) is not { Kind: ImageKind.Png })
@@ -49,7 +49,6 @@ public static class PngDpi
         to.Write(chunk);
     }
 
-    /// <summary>The checksum the PNG standard asks for on every chunk.</summary>
     private static uint Crc32(ReadOnlySpan<byte> data)
     {
         var crc = 0xFFFFFFFFu;

@@ -2,7 +2,7 @@ namespace Playtest.Core.Images;
 
 public enum ImageRejection { NotAnImage, FileTooLarge, TooManyPixels, Damaged, TookTooLong, UsedTooMuchMemory }
 
-/// <summary>An image failed the safety checks. The message is written for the person using the app.</summary>
+/// <summary>The message is shown to the person.</summary>
 public sealed class ImageRejectedException(ImageRejection reason) : Exception(Describe(reason))
 {
     public ImageRejection Reason { get; } = reason;
@@ -19,7 +19,7 @@ public sealed class ImageRejectedException(ImageRejection reason) : Exception(De
     };
 }
 
-/// <summary>A PNG written by our own code from the original's pixels. Nothing else from the original survives.</summary>
+/// <summary>Written by our own code from the original's pixels. Nothing else from it survives.</summary>
 public sealed record CleanImage(byte[] Png, int Width, int Height);
 
 public interface IImageSanitizer

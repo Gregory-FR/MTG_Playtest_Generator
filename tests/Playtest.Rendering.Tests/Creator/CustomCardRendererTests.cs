@@ -43,7 +43,7 @@ public class CustomCardRendererTests
     private static int Difference(SKColor a, SKColor b) =>
         Math.Abs(a.Red - b.Red) + Math.Abs(a.Green - b.Green) + Math.Abs(a.Blue - b.Blue);
 
-    /// <summary>Red on the left half and blue on the right.</summary>
+    // Red on the left half, blue on the right.
     private void AddArt(string key, int width, int height)
     {
         using var bitmap = new SKBitmap(width, height);
@@ -251,7 +251,7 @@ public class CustomCardRendererTests
         Assert.True(real.Y >= title.Bottom - .01 && real.Height < title.Height && real.Width < title.Width + 10);
         Assert.True(Difference(At(pixels, real.X + .5, real.CentreY), FramePalette.For(CardColour.Green).Deep) < 12);
 
-        // Switched on but still empty: there is somewhere to type it, and nothing extra is drawn.
+        // Switched on but empty: somewhere to type it, and nothing extra drawn.
         Assert.NotNull((await Draw(Full with { Nickname = "" })).AreaOf(CardPart.RealName));
         Assert.Equal((await Draw(Full)).Png, (await Draw(Full with { Nickname = "" })).Png);
     }

@@ -1,20 +1,18 @@
 namespace Playtest.Core.Cards;
 
-/// <summary>Suggests real card names while one is being typed.</summary>
 public interface ICardNames
 {
-    /// <summary>The likeliest names, best first. Never fails: without a list of names there are simply no suggestions.</summary>
+    /// <summary>Best first. Never fails: without a list of names there are no suggestions.</summary>
     Task<IReadOnlyList<string>> SuggestAsync(string typed, int most, CancellationToken cancel = default);
 }
 
-/// <summary>Every card name, ready to be searched on each key press.</summary>
 public sealed class CardNameIndex(IEnumerable<string> names)
 {
     private const int FewestLetters = 2;
 
     private readonly (string Name, string Key)[] _names = [.. names.Select(n => (n, CardNames.Key(n))).OrderBy(n => n.n, StringComparer.OrdinalIgnoreCase)];
 
-    /// <summary>The exact name comes first, then names that start like it, then ones with such a word, then the rest.</summary>
+    /// <summary>Best first: the exact name, then ones that start like it, then ones with such a word, then the rest.</summary>
     public IReadOnlyList<string> Best(string typed, int most)
     {
         if (string.IsNullOrWhiteSpace(typed)) return [];
@@ -22,7 +20,7 @@ public sealed class CardNameIndex(IEnumerable<string> names)
         if (key.Length < FewestLetters) return [];
         return [.. _names.Where(n => n.Key.Contains(key, StringComparison.Ordinal))
             .Select(n => (n.Name, Rank: Rank(n.Name, n.Key, key)))
-            .OrderBy(n => n.Rank).Take(most).Select(n => n.Name)]; // OrderBy keeps the alphabetical order within a rank
+            .OrderBy(n => n.Rank).Take(most).Select(n => n.Name)]; // a stable sort, so each rank stays alphabetical
     }
 
     private static int Rank(string name, string whole, string key)

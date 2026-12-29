@@ -3,7 +3,6 @@ using System.Text;
 
 namespace Playtest.Core.Storage;
 
-/// <summary>Turns any card or project name into one Windows accepts as a file or folder name.</summary>
 public static class SafeFileName
 {
     private static readonly HashSet<string> Reserved = new(
@@ -13,7 +12,7 @@ public static class SafeFileName
         ],
         StringComparer.OrdinalIgnoreCase);
 
-    /// <param name="fallback">Used when nothing in the name can be kept.</param>
+    /// <param name="fallback">For when nothing in the name can be kept.</param>
     public static string From(string name, string fallback, int maxLength = 60)
     {
         var safe = new StringBuilder();
@@ -31,7 +30,7 @@ public static class SafeFileName
                 safe.Append(rune);
         }
 
-        // Windows silently drops dots and spaces at the end, so the name would not match.
+        // Windows silently drops dots and spaces at the end, so the name wouldn't match.
         var result = safe.ToString().Trim().TrimEnd('.', ' ');
         if (result.Trim('-', ' ').Length == 0)
             return fallback;
@@ -48,7 +47,7 @@ public static class SafeFileName
             text.Append('-');
     }
 
-    // These include marks that reverse the text, which can disguise what a file is.
+    // Includes marks that reverse the text, which can disguise what a file is.
     private static bool IsInvisible(Rune rune) => Rune.GetUnicodeCategory(rune) is
         UnicodeCategory.Control or UnicodeCategory.Format or
         UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;

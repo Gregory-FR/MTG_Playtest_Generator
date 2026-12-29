@@ -5,7 +5,7 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Cards;
 
-/// <summary>Only ever opens images from the library, which have already passed the safety checks.</summary>
+/// <summary>Opens only the library's images, which have passed the safety checks.</summary>
 public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
 {
     private static readonly SKSamplingOptions Smooth = new(SKCubicResampler.Mitchell);
@@ -19,7 +19,7 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
             using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
             using (var canvas = new SKCanvas(bitmap))
             {
-                // From here on, one unit is a millimetre and 0,0 is the card's cut corner.
+                // One unit is now a millimetre, and 0,0 the card's cut corner.
                 canvas.Scale((float)(width / all.Width), (float)(height / all.Height));
                 canvas.Translate((float)bleedMm, (float)bleedMm);
                 Draw(canvas, art, name, card, bleedMm);
@@ -53,7 +53,7 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
         var target = new SKRect(-artBleed, -artBleed, (float)card.WidthMm + artBleed, (float)card.HeightMm + artBleed);
         if (!IsCardShaped(image, card))
         {
-            // A plain picture. Fill the card and trim what hangs over, rather than squash it.
+            // A plain picture: trim what hangs over, rather than squash it.
             var all = card.WithBleed(bleedMm);
             var scale = Math.Max((float)all.Width / image.Width, (float)all.Height / image.Height);
             canvas.DrawImage(image, SKRect.Create(
@@ -62,7 +62,7 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
         }
         else if (artBleed < bleedMm)
         {
-            // Not enough bleed in the art, so continue it outwards as a mirror image.
+            // Not enough bleed in the art, so mirror it outwards.
             var toCard = SKMatrix.CreateScale(target.Width / image.Width, target.Height / image.Height)
                 .PostConcat(SKMatrix.CreateTranslation(target.Left, target.Top));
             using var mirror = image.ToShader(SKShaderTileMode.Mirror, SKShaderTileMode.Mirror, Smooth, toCard);
@@ -75,7 +75,7 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
         }
     }
 
-    /// <summary>Within a tenth, which allows for bleed and careless cropping.</summary>
+    // Within a tenth, for bleed and careless cropping.
     private static bool IsCardShaped(SKImage image, CardFormat card) =>
         Math.Abs((double)image.Width / image.Height / (card.WidthMm / card.HeightMm) - 1) < .1;
 
@@ -89,7 +89,7 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
         return image.ReadPixels(info, target.GetPixels(), info.RowBytes, x, y) ? target.GetPixel(0, 0) : null;
     }
 
-    /// <summary>Some scans have white paper around their rounded corners instead of nothing.</summary>
+    // Some scans have white paper around their rounded corners instead of nothing.
     private static bool HasWhiteCorners(SKImage image, CardFormat card)
     {
         var (right, bottom) = (image.Width - 1, image.Height - 1);
@@ -102,7 +102,7 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
 
     private static SKImage CutCorners(SKImage image, CardFormat card)
     {
-        // A little rounder than the card, to take off the blurred edge as well.
+        // A little rounder than the card, to take off the blurred edge too.
         var radius = (float)(card.CornerRadiusMm * 1.25 / card.WidthMm * image.Width);
         using var surface = SKSurface.Create(new SKImageInfo(image.Width, image.Height, SKColorType.Rgba8888, SKAlphaType.Premul))
             ?? throw new InvalidDataException("There isn't enough memory to draw this image.");

@@ -1,10 +1,10 @@
 namespace Playtest.Core.Drives;
 
-/// <param name="Style">What to show for this file, from its brackets or its folder.</param>
+/// <param name="Style">From the file's brackets or its folder.</param>
 /// <param name="IsExact">False when only a plural, or one side of an "&amp;", differs.</param>
 public sealed record ArtNameMatch(DriveFile File, string Style, bool IsExact);
 
-/// <summary>Finds a card's art by file name. Built once per Drive, so each lookup is instant however big the Drive is.</summary>
+/// <summary>Built once per Drive, so each lookup is fast however big it is.</summary>
 public sealed class ArtNameIndex
 {
     private enum Reading { Normal, Numbered, Whole }
@@ -41,7 +41,7 @@ public sealed class ArtNameIndex
         if (found.Count > 0)
             return [.. found.Select(e => new ArtNameMatch(e.File, StyleOf(e), true))];
 
-        // Near matches could be another card, so they only appear when this Drive has nothing better, and say so.
+        // Near matches could be another card, so they only appear when nothing is better, and say so.
         string[] parts = [cardName, .. ArtFileName.Halves(cardName, "//") ?? []];
         return [.. Collect(_loose, parts.Select(CardNameKey.Loose))
             .Select(e => new ArtNameMatch(e.File, $"{StyleOf(e)} (file named {e.Name.CardName})", false))];

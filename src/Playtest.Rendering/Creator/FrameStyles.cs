@@ -4,7 +4,7 @@ using Playtest.Rendering.Creator.Real;
 
 namespace Playtest.Rendering.Creator;
 
-/// <summary>Every frame style the app has, in the order they are offered. Add another here.</summary>
+// In the order they are offered.
 internal sealed class FrameStyles
 {
     private readonly Dictionary<string, IFrameStyle> _byId;
@@ -21,6 +21,6 @@ internal sealed class FrameStyles
 
     public IReadOnlyList<IFrameStyle> All { get; }
 
-    /// <summary>A card saved with a style that has since gone still has to be drawn.</summary>
+    // A card saved with a style that has since gone still has to be drawn.
     public IFrameStyle Find(string id) => _byId.GetValueOrDefault(id) ?? _byId[FrameStyleIds.Standard];
 }

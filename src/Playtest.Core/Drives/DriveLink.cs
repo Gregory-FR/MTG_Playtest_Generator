@@ -3,19 +3,19 @@ using System.Text.RegularExpressions;
 
 namespace Playtest.Core.Drives;
 
-/// <summary>Reads the folder ID out of whatever the person pasted. Only the ID is ever kept or used.</summary>
+/// <summary>Only the ID is ever kept or used.</summary>
 public static partial class DriveLink
 {
     private const string Help = "Paste the link to a shared Google Drive folder. It looks like https://drive.google.com/drive/folders/…";
 
-    /// <param name="problem">Why it was refused, written for the person using the app.</param>
+    /// <param name="problem">Shown to the person.</param>
     public static bool TryReadFolderId(string text, [NotNullWhen(true)] out string? id, [NotNullWhen(false)] out string? problem)
     {
         (id, problem) = Read(text.Trim());
         return id is not null;
     }
 
-    /// <summary>True for text shaped like a Drive ID. IDs can arrive in a project file, so they are checked before use.</summary>
+    /// <summary>IDs can arrive in a project file, so they are checked before use.</summary>
     public static bool IsId(string text) => IdPattern().IsMatch(text);
 
     private static (string? Id, string? Problem) Read(string text)

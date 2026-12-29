@@ -2,18 +2,16 @@ using Playtest.Core.Layout;
 
 namespace Playtest.Rendering.Creator.Real;
 
-/// <summary>The special frames of single sets, and more kinds of planeswalker, saga and token.</summary>
 internal static partial class RealFrames
 {
-    /// <summary>For art behind everything: down to the text box, where it carries on in <see cref="FrameLayout.ArtRunsTo"/>.</summary>
+    // Down to the text box, where the art carries on in ArtRunsTo.
     private static RectMm BehindTitle => new(-Bleed, -Bleed, 63 + 2 * Bleed, 57 + Bleed);
 
-    /// <summary>A crown given by how wide and high its picture is, in the middle of the card.</summary>
+    // In the middle of the card.
     private static RectMm Crown(double y, double width, double height) => new((63 - width) / 2, y, width, height);
 
     private static string Up(string letter) => letter.ToUpperInvariant();
 
-    /// <summary>White writing in every box.</summary>
     private static FrameLayout InWhite(FrameLayout layout) => layout with { BoxInk = White, StatsBox = (White, White, White) };
 
     private static RealPlan Showcase(string id, string name, string folder, FrameLayout? layout = null, TwoColours two = TwoColours.HalvesWithGoldBars) =>

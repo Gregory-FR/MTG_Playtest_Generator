@@ -5,7 +5,6 @@ using Playtest.Core.Layout;
 
 namespace Playtest.Core.Export;
 
-/// <summary>What MakePlayingCards accepts, and how to place an order there by hand.</summary>
 public static class MpcOrder
 {
     public const int MaxCards = 612;
@@ -19,7 +18,7 @@ public static class MpcOrder
 
     public static (int Width, int Height) PixelSize(int dpi) => Card.PixelSize(ArtGeometry.MpcBleedMm, dpi);
 
-    // The site's exact button wording hasn't been confirmed, so the text says it may differ.
+    // The site's exact wording hasn't been confirmed, so the text says it may differ.
     public static ImmutableArray<string> Steps(int cards) =>
     [
         "On the MakePlayingCards website, start a new order for Custom Game Cards, 63 x 88 mm.",

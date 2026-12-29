@@ -7,7 +7,7 @@ public class PrinterCorrectionTests
     [Fact]
     public void A_card_prints_at_true_size_on_a_printer_that_shrinks()
     {
-        // This printer turns 150 mm into 148.5 mm across, and 200 mm into 201 mm down.
+        // 150 mm came out as 148.5 mm across, and 200 mm as 201 mm down.
         var correction = PrinterCorrection.FromMeasurement(150, 148.5, 200, 201);
         var layout = SheetLayout.Create(PaperSize.A4, new CutterProfile { Correction = correction });
         var card = layout.Slots[0].Card;

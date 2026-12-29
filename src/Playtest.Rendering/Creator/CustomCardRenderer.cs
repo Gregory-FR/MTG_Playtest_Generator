@@ -11,7 +11,7 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
     internal static readonly SKSamplingOptions Shrinking = new(SKFilterMode.Linear, SKMipmapMode.Linear);
     private static readonly SKSamplingOptions Enlarging = new(SKCubicResampler.Mitchell);
 
-    /// <summary>Art looks soft in print below this many dots per inch.</summary>
+    /// <summary>Art looks soft in print below this.</summary>
     public const double SharpEnoughDpi = 250;
 
     private const double PreviewBelowDpi = 400;
@@ -60,7 +60,7 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
         DrawnCard drawn;
         using (var canvas = new SKCanvas(bitmap))
         {
-            // From here on, one unit is a millimetre and 0,0 is the card's cut corner.
+            // One unit is now a millimetre, and 0,0 the card's cut corner.
             canvas.Scale((float)(width / all.Width), (float)(height / all.Height));
             canvas.Translate((float)bleed, (float)bleed);
             var art = _art.Open(face.ArtKey, isPreview: dpi < PreviewBelowDpi);
@@ -105,7 +105,7 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
         var isCarriedUp = focus is { CanGrowUp: true } && picture.Y > layout.Art.Y;
         if (isCarriedUp)
         {
-            // The clear strip at the top of the picture, back and forth, up to the top of the card.
+            // The picture's clear top strip, back and forth, up to the top of the card.
             using var strip = art.Image.Subset(new SKRectI(0, 0, art.Image.Width, Math.Max(1, (int)(focus!.PlainTop * art.Image.Height))));
             using var more = strip.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Mirror, sampling, toCard);
             using var paint = new SKPaint { Shader = more };
@@ -114,7 +114,7 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
         canvas.Restore();
         if (layout.ArtRunsTo is { } bottom && bottom > layout.Art.Bottom)
         {
-            // What is left of the picture first, then the same again upside down, which nobody can tell behind text.
+            // What is left of the picture, then the same upside down, which nobody can tell behind text.
             using var more = art.Image.ToShader(SKShaderTileMode.Mirror, SKShaderTileMode.Mirror, sampling, toCard);
             using var paint = new SKPaint { Shader = more };
             canvas.DrawRect(new RectMm(layout.Art.X, layout.Art.Bottom - .1, layout.Art.Width, bottom - layout.Art.Bottom + .1).ToSkia(), paint);
@@ -122,7 +122,7 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
         return new PlacedArt(layout.Art, picture) { IsCarriedUp = isCarriedUp };
     }
 
-    /// <summary>The part of the art between the boxes, where it can be seen.</summary>
+    // Where no box covers the art.
     private static RectMm Seen(FrameLayout layout)
     {
         var art = layout.Art;

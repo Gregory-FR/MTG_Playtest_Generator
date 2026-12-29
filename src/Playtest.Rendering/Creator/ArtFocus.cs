@@ -4,33 +4,27 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator;
 
-/// <summary>
-/// Finds what a picture is of, so it can be cropped to suit any frame without being asked.
-/// It goes by what stands out from the background. All numbers are shares of the picture.
-/// </summary>
-/// <param name="Subject">Around everything that stands out.</param>
+/// <summary>A picture's subject, judged by what stands out from the background. All numbers are shares of the picture.</summary>
 /// <param name="HeadX">The middle of the subject's top part, which on a person is the head.</param>
-/// <param name="PlainTop">How much of the picture, from the top, is nothing but background.</param>
-/// <param name="IsPlain">There is one plain background. Otherwise it is a full scene, where the subject is only a guess.</param>
-/// <param name="Columns">How much stands out in each column of the small copy looked at.</param>
+/// <param name="PlainTop">How much, from the top, is nothing but background.</param>
+/// <param name="IsPlain">There is one plain background. In a full scene the subject is only a guess.</param>
+/// <param name="Columns">How much stands out in each column of the small copy.</param>
 internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, bool IsPlain, IReadOnlyList<double> Columns)
 {
     private const int LookAt = 160;
     private const double Headroom = .07, MostZoom = 2.2;
     private static readonly ConditionalWeakTable<SKImage, ArtFocus> Known = [];
 
-    /// <summary>A picture with a clear strip of background on top can be carried on upwards with more of the same.</summary>
+    // More of the same background can be added on top.
     public bool CanGrowUp => PlainTop > .02;
 
     public static ArtFocus Of(SKImage picture) => Known.GetValue(picture, Find);
 
-    /// <summary>Where the whole picture goes.</summary>
-    /// <param name="area">What the picture has to cover.</param>
-    /// <param name="seen">The part of it that no box is in front of.</param>
+    // seen: the part of the area that no box is in front of.
     public RectMm Place(double pictureWidth, double pictureHeight, RectMm area, RectMm seen)
     {
         var least = Math.Max(area.Width / pictureWidth, area.Height / pictureHeight);
-        // Rather a little larger than a head behind the title, but never so large that it goes soft for nothing.
+        // Rather a little larger than a head behind the title, but no larger than that, as it goes soft.
         for (var zoom = 1.0; zoom <= MostZoom; zoom += .02)
             if (Try(least * zoom) is { } fits)
                 return fits;
@@ -48,9 +42,9 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, b
 
             var highest = area.Bottom - height;
             var lowest = CanGrowUp ? double.MaxValue : area.Y;
-            // A full scene isn't enlarged for that: the guess is too rough, and more of the scene is better.
+            // A full scene isn't enlarged for that, as the guess is too rough.
             if (!force && IsPlain && y < highest - .01) return null;
-            // Without spare background, cutting a little off the top is better than a much larger picture.
+            // Cutting a little off the top is better than a much larger picture.
             if (!force && y > lowest + .12 * seen.Height) return null;
             y = Math.Max(highest, Math.Min(y, lowest));
 
@@ -60,7 +54,7 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, b
         }
     }
 
-    /// <summary>The middle of the strip, this wide, that shows most of the subject and keeps the head in it.</summary>
+    // The middle of the strip this wide that shows most of the subject and keeps the head in it.
     private double MiddleFor(double width)
     {
         if (width >= 1) return .5;
@@ -72,7 +66,7 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, b
             for (var i = 0; i < Columns.Count; i++)
                 if (Math.Abs((i + .5) / Columns.Count - middle) <= width / 2)
                     shows += Columns[i];
-            shows *= 1 - .3 * Math.Abs(middle - HeadX) / width; // between equals, the head nearer the middle
+            shows *= 1 - .3 * Math.Abs(middle - HeadX) / width; // between equals, the one nearer the head
             if (shows > most) (best, most) = (middle, shows);
         }
         return best;
@@ -91,7 +85,7 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, b
         var pixels = small.Pixels;
         SKColor At(int x, int y) => pixels[y * width + x];
 
-        // The background is whatever most of the top edge and the upper sides are.
+        // The background is what most of the top edge and the upper sides are.
         var edge = Enumerable.Range(0, width).Select(x => At(x, 0))
             .Concat(Enumerable.Range(0, height / 2).SelectMany(y => new[] { At(0, y), At(width - 1, y) })).ToArray();
         var ground = new SKColor(Median(edge.Select(c => c.Red)), Median(edge.Select(c => c.Green)), Median(edge.Select(c => c.Blue)));
@@ -104,7 +98,7 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, b
                 var detail = Apart(At(x - 1, y), At(x + 1, y)) + Apart(At(x, y - 1), At(x, y + 1));
                 weights[x, y] = isPlain
                     ? Math.Clamp(Math.Max(Apart(At(x, y), ground), detail) - 40, 0, 150)
-                    // In a full scene, detail away from the edges is the best guess there is.
+                    // In a full scene, detail away from the edges is the best guess.
                     : Math.Max(0, detail - 30) * Math.Sin(Math.PI * x / width) * Math.Sin(Math.PI * y / height);
             }
 
@@ -115,7 +109,7 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, b
 
         var spare = isPlain ? .004 : .12;
         var (top, bottom) = Ends(rows, spare);
-        if (!isPlain) top = Ends(rows, .03).First; // rather some spare scene above a head than a head cut off
+        if (!isPlain) top = Ends(rows, .03).First; // rather spare scene above a head than a head cut off
         var (left, right) = Ends(columns, spare);
         var subject = new SKRect((float)left / width, (float)top / height, (float)(right + 1) / width, (float)(bottom + 1) / height);
 
@@ -126,7 +120,7 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, b
             headX = head.Select((w, x) => w * (x + .5)).Sum() / all / width;
         if (!isPlain) headX = (headX + .5) / 2;
 
-        var plain = isPlain ? rows.TakeWhile(r => r <= 0).Count() - 1 : 0; // one row is left out as it may hold the first hair
+        var plain = isPlain ? rows.TakeWhile(r => r <= 0).Count() - 1 : 0; // one row less, as it may hold the first hair
         return new ArtFocus(subject, headX, Math.Max(0, (double)plain / height), isPlain, columns);
 
         (int First, int Last) Ends(double[] all, double share)

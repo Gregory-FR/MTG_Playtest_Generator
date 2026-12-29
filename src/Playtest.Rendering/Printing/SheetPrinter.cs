@@ -7,17 +7,17 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Printing;
 
-/// <summary>Writes PDFs one page at a time. Each different card picture is drawn and stored once, however many copies there are.</summary>
+/// <summary>Each different card picture is drawn and stored once, however many copies there are.</summary>
 public sealed class SheetPrinter(ICardRenderer renderer, IImageLibrary library) : ISheetPrinter
 {
     private const float PointsPerMm = (float)(72 / ArtGeometry.MmPerInch);
 
-    // Page sizes are rounded up to a whole dot at this DPI. At a normal value, A4 would come out slightly too big.
+    // Page sizes are rounded up to a whole dot at this DPI. At a normal one, A4 would come out slightly too big.
     private const float PageSizeDpi = 7200;
     private const int JpegQuality = 95;
     private static readonly int DrawAtOnce = Math.Clamp(Environment.ProcessorCount - 1, 1, 4);
 
-    /// <param name="Name">Set only when the name itself is drawn, as a placeholder.</param>
+    // Name is only set for a placeholder, which shows it.
     private readonly record struct Picture(ArtRef? Art, string Name);
 
     private sealed record Page(bool IsBack, IReadOnlyDictionary<int, Picture> Slots);
@@ -89,7 +89,7 @@ public sealed class SheetPrinter(ICardRenderer renderer, IImageLibrary library) 
                 });
                 file.ThrowIfFailed();
 
-                // Using the same image object again is what lets the PDF store it once, so each is kept until its last use.
+                // Reusing the image object lets the PDF store it once, so each is kept until its last use.
                 foreach (var picture in page.Slots.Values)
                 {
                     if (--usesLeft[picture] == 0 && ready.TryRemove(picture, out var done))
@@ -110,7 +110,7 @@ public sealed class SheetPrinter(ICardRenderer renderer, IImageLibrary library) 
         }
     }
 
-    /// <summary>Kept as a high quality JPEG, which goes into the PDF as it is and takes far less memory than pixels.</summary>
+    // A high quality JPEG goes into the PDF as it is and takes far less memory than pixels.
     private async Task<SKImage> DrawAsync(Picture picture, CutterProfile cutter, double dpi, CancellationToken cancel)
     {
         var png = await renderer.RenderAsync(picture.Art, picture.Name, cutter.Card, cutter.BleedMm, dpi, cancel);

@@ -3,12 +3,12 @@ using System.Text;
 
 namespace Playtest.Core.Drives;
 
-/// <summary>Turns names into keys that ignore case, accents, spaces, apostrophes and punctuation.</summary>
+// Ignores case, accents, spaces and punctuation.
 internal static class CardNameKey
 {
     public static string Exact(string name) => string.Concat(Words(name));
 
-    /// <summary>Also ignores a plural "s", so "Stomping Grounds" finds "Stomping Ground".</summary>
+    // Also ignores a plural "s", so "Stomping Grounds" finds "Stomping Ground".
     public static string Loose(string name) => string.Concat(Words(name).Select(w => w is [.., not 's', 's'] && w.Length > 3 ? w[..^1] : w));
 
     private static List<string> Words(string name)
@@ -32,7 +32,7 @@ internal static class CardNameKey
     private static bool IsInsideWord(char c) =>
         c is '\'' or '’' or '‘' or '`' or '´' or 'ʼ' || CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark;
 
-    // Letters that Unicode doesn't treat as an accent on a plain one.
+    // Letters that Unicode doesn't split into a plain one and an accent.
     private static string Plain(char c) => c switch
     {
         'æ' => "ae",

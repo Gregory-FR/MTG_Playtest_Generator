@@ -5,7 +5,7 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Printing;
 
-/// <summary>Draws whole pages. One unit is a millimetre, so the same code works for a PDF and for a test picture.</summary>
+// One unit is a millimetre, for a PDF and a test picture alike.
 internal static class SheetDrawing
 {
     private static readonly SKSamplingOptions Smooth = new(SKFilterMode.Linear, SKMipmapMode.Linear);
@@ -13,7 +13,7 @@ internal static class SheetDrawing
     private const double MarkGapMm = 1;
     private const double CornerLengthMm = 5;
 
-    /// <param name="pictures">Card pictures with bleed, by position. Positions left out stay blank.</param>
+    // pictures: with bleed, by position. Positions left out stay blank.
     public static void DrawFronts(SKCanvas canvas, SheetLayout layout, IReadOnlyDictionary<int, SKImage> pictures)
     {
         foreach (var (slot, picture) in pictures)
@@ -24,7 +24,7 @@ internal static class SheetDrawing
         if (layout.Profile.PrintDieCorners) DrawDieCorners(canvas, layout);
     }
 
-    /// <summary>Turning the page over swaps left and right, so the left-hand card's back goes on the right.</summary>
+    // Turning the page over swaps left and right, so the left-hand card's back goes on the right.
     public static void DrawBacks(SKCanvas canvas, SheetLayout layout, IReadOnlyDictionary<int, SKImage> pictures)
     {
         foreach (var (slot, picture) in pictures)

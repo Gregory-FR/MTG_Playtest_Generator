@@ -4,19 +4,18 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator;
 
-/// <summary>One row of a text box: a loyalty ability, a saga chapter, or simply all of the text.</summary>
-/// <param name="Badge">Shown to the left, such as +1 or II.</param>
+/// <summary>A loyalty ability, a saga chapter, or simply all of the text.</summary>
+/// <param name="Badge">Such as +1 or II.</param>
 internal sealed record TextRow(string? Badge, IReadOnlyList<string> Paragraphs)
 {
     public bool IsFlavor { get; init; }
 }
 
-/// <summary>Text with symbols in it, wrapped on words and sized to fit a box.</summary>
 internal sealed class TextBlock
 {
     private const double SymbolGap = .07;
 
-    /// <summary>A piece of a word: text, or a symbol's code.</summary>
+    // Text, or a symbol's code.
     internal readonly record struct Piece(string Text, bool IsSymbol, bool IsItalic, double Width);
     internal readonly record struct PlacedPiece(Piece Piece, double X, double Baseline);
     internal sealed record PlacedRow(TextRow Row, RectMm Area);
@@ -27,23 +26,22 @@ internal sealed class TextBlock
 
     public double Size { get; private init; }
 
-    /// <summary>False when even the smallest size overflows the box.</summary>
+    // False when even the smallest size overflows the box.
     public bool Fits { get; private set; }
 
-    /// <summary>Everything drawn, for keeping text inside the safe area.</summary>
     public RectMm Bounds { get; private set; }
 
     public IReadOnlyList<PlacedRow> Rows => _rows;
     internal IReadOnlyList<PlacedPiece> Pieces => _pieces;
 
-    /// <summary>The height the text needs when nothing makes it shrink.</summary>
+    // When nothing makes it shrink.
     public static double HeightAt(double size, IReadOnlyList<TextRow> rows, double width, double badgeWidth, double rowGap, Lettering? letters = null)
     {
         var block = new TextBlock { Size = size, Letters = letters ?? Lettering.Own };
         return rows.Sum(r => block.RowHeight(r, width - (r.Badge is null ? 0 : badgeWidth))) + rowGap * Math.Max(0, rows.Count - 1);
     }
 
-    /// <summary>The largest text, between the two sizes, that fits.</summary>
+    // The largest text that fits.
     public static TextBlock Fit(IReadOnlyList<TextRow> rows, RectMm box, double maxSize, double minSize, double badgeWidth = 0, double rowGap = 0, Lettering? letters = null)
     {
         var size = maxSize;
@@ -54,7 +52,7 @@ internal sealed class TextBlock
         var needed = HeightAt(size, rows, box.Width, badgeWidth, rowGap, letters);
         block.Fits = needed <= box.Height + .01;
 
-        // Rows with badges share spare space between them. Plain text sits in the middle.
+        // Rows with badges share the spare space. Plain text sits in the middle.
         var spare = Math.Max(0, box.Height - needed);
         var hasBadges = rows.Any(r => r.Badge is not null);
         var each = hasBadges ? spare / rows.Count : 0;
@@ -82,12 +80,11 @@ internal sealed class TextBlock
         }
     }
 
-    /// <summary>Lines of flavour text, such as a quote and who said it, stay together.</summary>
+    // Lines of flavour text, such as a quote and who said it, stay together.
     private double Gap(TextRow row) => row.IsFlavor ? 0 : Letters.ParagraphGap * Size;
 
     private double RowHeight(TextRow row, double width) => Math.Max(Measure(row, width), row.Badge is null ? 0 : Letters.BadgeHeight);
 
-    /// <summary>True if any of the text runs into this area.</summary>
     public bool Touches(RectMm area) => _pieces.Any(p =>
         p.X < area.Right && p.X + p.Piece.Width > area.X && p.Baseline > area.Y && p.Baseline - Size * .7 < area.Bottom);
 
@@ -121,7 +118,7 @@ internal sealed class TextBlock
         }
     }
 
-    /// <summary>Lines of words, each with the space before it.</summary>
+    // Each word comes with the space before it.
     private List<List<(List<Piece> Word, double Space)>> Wrap(string paragraph, bool isFlavor, double width)
     {
         var space = Pen.Measure(Letters.Rules, "n n", Size) - Pen.Measure(Letters.Rules, "nn", Size);
@@ -190,7 +187,7 @@ internal sealed class TextBlock
     private Piece TextPiece(string text, bool isItalic) =>
         new(text, false, isItalic, Pen.Measure(isItalic ? Letters.Italic : Letters.Rules, text, Size));
 
-    /// <summary>A single word wider than the box, or text in a language without spaces, breaks between characters.</summary>
+    // For a word wider than the box, or a language without spaces.
     private IEnumerable<List<Piece>> BreakIfTooLong(List<Piece> word, double width)
     {
         if (word.Sum(p => p.Width) <= width)

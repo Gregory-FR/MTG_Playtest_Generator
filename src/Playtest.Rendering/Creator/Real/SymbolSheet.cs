@@ -3,13 +3,12 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Real;
 
-/// <summary>The real mana symbols.</summary>
 internal sealed class SymbolSheet(IFramePack pack)
 {
     private const string Folder = "img/manaSymbols/";
     private readonly ConcurrentDictionary<string, SKPicture> _open = new();
 
-    /// <summary>The symbol's file, or null if the pack hasn't got it.</summary>
+    // Null if the pack hasn't got it.
     public string? FileFor(string code)
     {
         var name = Folder + code.ToUpperInvariant() switch
@@ -22,7 +21,7 @@ internal sealed class SymbolSheet(IFramePack pack)
         return pack.Names.Contains(name) ? name : null;
     }
 
-    /// <returns>False if the pack hasn't got this symbol.</returns>
+    // False if the pack hasn't got this symbol.
     public bool Draw(SKCanvas canvas, string code, double x, double centreY, double size)
     {
         if (FileFor(code) is not { } file) return false;

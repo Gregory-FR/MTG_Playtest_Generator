@@ -1,9 +1,7 @@
 namespace Playtest.Rendering.Printing;
 
-/// <summary>
-/// The drawing library writes from outside .NET, where an error such as a full disk would close the
-/// whole app. This remembers the first error so it can be raised once it is safe to.
-/// </summary>
+// Skia writes from outside .NET, where an error such as a full disk would close the whole app.
+// This remembers the first one, to be raised once that is safe.
 internal sealed class GuardedStream(Stream inner) : Stream
 {
     private Exception? _failure;
@@ -17,7 +15,7 @@ internal sealed class GuardedStream(Stream inner) : Stream
 
     public override void Write(byte[] buffer, int offset, int count)
     {
-        _written += count; // even after a failure, because the library checks how far it has got
+        _written += count; // even after a failure, because Skia checks how far it has got
         Guard(() => inner.Write(buffer, offset, count));
     }
 

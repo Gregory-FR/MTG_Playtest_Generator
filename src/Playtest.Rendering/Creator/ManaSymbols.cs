@@ -2,10 +2,7 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator;
 
-/// <summary>
-/// Our own simple symbols: a coloured disc with a letter or number, and plain shapes for
-/// tapping and untapping. These are not Wizards' artwork.
-/// </summary>
+// Our own simple shapes, not Wizards' artwork.
 internal static class ManaSymbols
 {
     private static readonly SKColor Ink = new(0x1B, 0x1B, 0x1F);
@@ -24,21 +21,20 @@ internal static class ManaSymbols
         ["E"] = new(0xFF, 0xD6, 0x66),
     };
 
-    /// <summary>False for a code that is only shown as text in a box.</summary>
+    // An unknown code is shown as text in a box.
     public static bool IsKnown(string code) => code is "T" or "Q" || code.Split('/') is { Length: <= 3 } parts && parts.All(IsKnownPart);
 
-    /// <summary>Width as a share of the height.</summary>
+    // As a share of the height.
     public static double Width(string code) => IsKnown(code) ? 1 : Math.Max(1.2, .5 + .5 * code.Length);
 
-    /// <summary>Draws a symbol of this height with its left edge at x.</summary>
-    /// <param name="sheet">Real symbols, where there are any. One it lacks is drawn our way.</param>
+    // sheet: real symbols. One it lacks is drawn our way.
     public static void Draw(SKCanvas canvas, string code, double x, double centreY, double size, Real.SymbolSheet? sheet = null)
     {
         if (sheet?.Draw(canvas, code, x, centreY, size) == true) return;
         var width = Width(code) * size;
         canvas.Save();
         canvas.Translate((float)(x + width / 2), (float)centreY);
-        canvas.Scale((float)size); // from here on, a symbol is 1 high
+        canvas.Scale((float)size); // a symbol is now 1 high
         if (!IsKnown(code))
             DrawUnknown(canvas, code, width / size);
         else if (code is "T" or "Q")
@@ -88,7 +84,7 @@ internal static class ManaSymbols
         Letter(canvas, parts[2], 0, 0, .3, DiscColour(parts[2]));
     }
 
-    /// <summary>A square-cornered arrow turning right for tap, and left for untap.</summary>
+    // Turns right for tap, and left for untap.
     private static void DrawTurn(SKCanvas canvas, bool isTap)
     {
         using (var disc = Pen.Fill(isTap ? Grey : Ink))

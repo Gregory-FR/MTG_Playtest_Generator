@@ -2,7 +2,6 @@ using Playtest.Core.Projects;
 
 namespace Playtest.Core.Creator;
 
-/// <summary>One finished face, ready for a project.</summary>
 /// <param name="LibraryKey">The finished picture in the image library.</param>
 public sealed record FinishedFace(Guid CardId, CustomFace Face, string LibraryKey, bool IsSecondFace = false)
 {
@@ -10,7 +9,7 @@ public sealed record FinishedFace(Guid CardId, CustomFace Face, string LibraryKe
 
     public ArtRef Art => new(ArtKind.Custom, $"{CardId:D}{(IsSecondFace ? SecondFace : "")}", $"Made here: {Face.Title}", LibraryKey);
 
-    /// <summary>The saved card that this art was made from, or null if its key names none.</summary>
+    /// <summary>Null if the art wasn't made from a saved card.</summary>
     public static (Guid CardId, bool IsSecondFace)? SourceOf(ArtRef art)
     {
         var isSecond = art.Key.EndsWith(SecondFace, StringComparison.Ordinal);
@@ -19,7 +18,7 @@ public sealed record FinishedFace(Guid CardId, CustomFace Face, string LibraryKe
 
     internal CardEntry ApplyTo(CardEntry entry) => entry with
     {
-        Name = string.IsNullOrWhiteSpace(Face.Name) ? Face.Title : Face.Name.Trim(), // a card made up from scratch may only have a nickname
+        Name = string.IsNullOrWhiteSpace(Face.Name) ? Face.Title : Face.Name.Trim(), // a made-up card may only have a nickname
         Nickname = Face.HasNickname ? Face.Nickname!.Trim() : null,
         Art = Art,
     };
@@ -38,7 +37,7 @@ public static class CustomCardsInProject
         };
     }
 
-    /// <summary>Puts a finished card in an existing card's place, and in its copies' places if asked. A card that has since been removed changes nothing.</summary>
+    /// <summary>Changes nothing if the card has since been removed.</summary>
     public static Project ReplaceWithFinished(this Project project, Guid entryId, FinishedFace face, bool allCopies = false)
     {
         var replaced = allCopies ? project.CopiesOf(entryId).Select(c => c.Id).ToHashSet() : [entryId];

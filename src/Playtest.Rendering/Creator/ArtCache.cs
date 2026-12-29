@@ -4,16 +4,16 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator;
 
-/// <param name="Image">Possibly smaller than the art really is.</param>
+// Width and Height are the art's own. The image may be smaller.
 internal sealed record OpenedArt(SKImage Image, int Width, int Height);
 
-/// <summary>Keeps a screen-sized copy of recent art, so typing doesn't reopen a large picture each time.</summary>
+// Screen-sized copies of recent art, so typing doesn't reopen a large picture each time.
 internal sealed class ArtCache(IImageLibrary library)
 {
     private const int PreviewSide = 1600, MaxRemembered = 4;
     private readonly ConcurrentDictionary<string, OpenedArt> _small = new();
 
-    /// <summary>Null when the picture is no longer in the library.</summary>
+    // Null when the picture is no longer in the library.
     public OpenedArt? Open(string? key, bool isPreview)
     {
         if (key is null || !library.Contains(key))
@@ -25,7 +25,7 @@ internal sealed class ArtCache(IImageLibrary library)
 
         var small = Shrink(Read(key));
         if (_small.Count >= MaxRemembered)
-            _small.Clear(); // a preview may still be using one, so they are left for the garbage collector
+            _small.Clear(); // a preview may still be using one, so the garbage collector frees them
         return _small[key] = small;
     }
 

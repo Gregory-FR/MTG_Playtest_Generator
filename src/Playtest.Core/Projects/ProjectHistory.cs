@@ -1,6 +1,5 @@
 namespace Playtest.Core.Projects;
 
-/// <summary>The open project, with undo and redo and a note of whether it has been saved.</summary>
 public sealed class ProjectHistory(Project project, bool isSaved = false)
 {
     public const int MaxSteps = 200;
@@ -11,7 +10,7 @@ public sealed class ProjectHistory(Project project, bool isSaved = false)
     private string? _lastMergeKey;
     private bool _startsUnsaved;
 
-    /// <summary>Work that was found again after the app closed without saving it.</summary>
+    /// <summary>Found again after the app closed without saving.</summary>
     public static ProjectHistory OfUnsavedWork(Project project) => new(project) { _startsUnsaved = true };
 
     public Project Current { get; private set; } = project;
@@ -19,16 +18,12 @@ public sealed class ProjectHistory(Project project, bool isSaved = false)
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
 
-    /// <summary>Everything undo and redo can bring back.</summary>
     public IEnumerable<Project> OtherSteps => _undo.Concat(_redo);
 
-    /// <summary>True once there is something that would be lost. An untouched new project has nothing to lose.</summary>
+    /// <summary>An untouched new project has nothing to lose.</summary>
     public bool HasUnsavedChanges => _saved is null ? _startsUnsaved || CanUndo : !ReferenceEquals(_saved, Current);
 
-    /// <param name="mergeKey">
-    /// Consecutive edits with the same key undo as one step, so flicking through 20 arts
-    /// takes one undo to get back to the art the card started with.
-    /// </param>
+    /// <param name="mergeKey">Consecutive edits with the same key undo as one step, such as flicking through art.</param>
     public void Apply(Func<Project, Project> edit, string? mergeKey = null)
     {
         var next = edit(Current);
@@ -48,10 +43,7 @@ public sealed class ProjectHistory(Project project, bool isSaved = false)
         Current = next;
     }
 
-    /// <summary>
-    /// Updates every remembered step without adding one. For facts that are true whatever is undone,
-    /// such as where a fetched image is kept.
-    /// </summary>
+    /// <summary>Changes every step without adding one, for facts that hold whatever is undone, such as where an image is kept.</summary>
     public void Amend(Func<Project, Project> note)
     {
         for (var step = _undo.First; step is not null; step = step.Next)

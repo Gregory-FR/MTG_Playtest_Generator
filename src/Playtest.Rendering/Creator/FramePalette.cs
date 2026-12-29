@@ -3,16 +3,14 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator;
 
-/// <param name="Ground">The frame itself.</param>
-/// <param name="Deep">A darker shade of it, for depth and outlines.</param>
 /// <param name="Panel">Behind dark text.</param>
-/// <param name="GroundInk">Small text straight on the frame.</param>
+/// <param name="GroundInk">For small text straight on the frame.</param>
 internal sealed record FramePalette(SKColor Ground, SKColor Deep, SKColor Panel, SKColor GroundInk)
 {
-    /// <summary>Behind the type line, a shade darker than the panel.</summary>
+    // Behind the type line.
     public SKColor Lid { get; init; } = Pen.Mix(Panel, Ground, .2);
 
-    /// <summary>The right-hand side of a two-colour frame.</summary>
+    // The right-hand side of a two-colour frame.
     public (SKColor Ground, SKColor Deep)? Second { get; init; }
 
     private static readonly SKColor Light = new(0xFF, 0xFF, 0xFF, 0xE8);

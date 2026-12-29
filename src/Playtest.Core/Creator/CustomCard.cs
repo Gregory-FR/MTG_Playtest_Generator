@@ -2,19 +2,16 @@ using System.Text.Json.Serialization;
 
 namespace Playtest.Core.Creator;
 
-/// <summary>What the bottom corner of a card shows.</summary>
 public enum StatsKind { PowerToughness, Loyalty, Defense }
 
-/// <summary>One face of a card made in the app. Values never change in place: each edit returns a new face.</summary>
 public sealed record CustomFace
 {
     public const int MaxLineLength = 200;
     public const int MaxTextLength = 4000;
 
-    /// <summary>The real card name.</summary>
     public string Name { get; init; } = "";
 
-    /// <summary>Shown as the title when set, with the real name in a smaller box below. Null when switched off.</summary>
+    /// <summary>Shown as the title, with the real name smaller below. Null when switched off.</summary>
     public string? Nickname { get; init; }
 
     public string ManaCost { get; init; } = "";
@@ -27,25 +24,23 @@ public sealed record CustomFace
     public string Defense { get; init; } = "";
     public string Artist { get; init; } = "";
 
-    /// <summary>The set's code and a rarity letter, such as khm-m. Only real frames print it.</summary>
+    /// <summary>A set code and rarity letter, such as khm-m. Only real frames print it.</summary>
     public string SetSymbol { get; init; } = "";
 
     /// <summary>Null follows the mana cost and type.</summary>
     public CardColour? Colour { get; init; }
 
-    /// <summary>The frame style's ID. An unknown one is drawn with the standard frame.</summary>
+    /// <summary>An unknown one is drawn as the standard frame.</summary>
     public string Style { get; init; } = FrameStyleIds.Standard;
 
-    /// <summary>The art's key in the image library.</summary>
+    /// <summary>In the image library.</summary>
     public string? ArtKey { get; init; }
     public ArtCrop Crop { get; init; } = ArtCrop.Default;
 
     public bool HasNickname => !string.IsNullOrWhiteSpace(Nickname);
 
-    /// <summary>What the title bar says.</summary>
     public string Title => (HasNickname ? Nickname! : Name).Trim();
 
-    /// <summary>True when there is nothing for a text box to hold.</summary>
     [JsonIgnore] public bool IsBlank => string.IsNullOrWhiteSpace(RulesText) && string.IsNullOrWhiteSpace(FlavorText);
 
     public StatsKind StatsKind =>
@@ -56,7 +51,7 @@ public sealed record CustomFace
         : Is("Battle") ? StatsKind.Defense
         : StatsKind.PowerToughness;
 
-    /// <summary>The bottom corner as one piece of text, such as 3/3.</summary>
+    /// <summary>Such as 3/3.</summary>
     public string Stats => StatsKind switch
     {
         StatsKind.Loyalty => Loyalty,
@@ -64,7 +59,7 @@ public sealed record CustomFace
         _ => Power.Length + Toughness.Length == 0 ? "" : $"{Power}/{Toughness}",
     };
 
-    /// <param name="type">One word of a type line, such as Land or Legendary.</param>
+    /// <param name="type">One word, such as Legendary.</param>
     public bool Is(string type) => TypeLine.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(type, StringComparer.OrdinalIgnoreCase);
 
     public CustomFace WithStats(StatsKind kind, string text)
@@ -80,7 +75,7 @@ public sealed record CustomFace
     }
 }
 
-/// <summary>A card made in the app, kept so it can be edited again. Projects hold only its finished picture.</summary>
+/// <summary>Kept so it can be edited again. Projects hold only its finished picture.</summary>
 public sealed record CustomCard(Guid Id, CustomFace Front)
 {
     public CustomFace? Back { get; init; }

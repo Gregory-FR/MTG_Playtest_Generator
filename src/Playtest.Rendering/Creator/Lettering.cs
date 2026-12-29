@@ -2,10 +2,10 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator;
 
-/// <summary>The fonts, sizes and symbols of a frame. Sizes are in millimetres.</summary>
+// Sizes are in millimetres.
 internal sealed record Lettering
 {
-    /// <summary>The app's own look, in fonts every PC has.</summary>
+    // In fonts every PC has.
     public static readonly Lettering Own = new();
 
     public TextRole Title { get; init; } = TextRole.Title;
@@ -20,33 +20,32 @@ internal sealed record Lettering
     public double StatsSize { get; init; } = 4;
     public double CostSize { get; init; } = 3.7;
 
-    /// <summary>From the right end of the title bar to the cost.</summary>
+    // From the right end of the title bar to the cost.
     public double CostInset { get; init; } = 1.2;
     public bool HasCostShadow { get; init; }
 
-    /// <summary>Between the side of a box and its text.</summary>
+    // Between the side of a box and its text.
     public double Inset { get; init; } = 1.5;
 
-    /// <summary>Above and below the rules text.</summary>
+    // Above and below the rules text.
     public double TextInset { get; init; } = 1.1;
     public double BadgeWidth { get; init; } = 7;
-    /// <summary>The least room for a row with a badge, so the badges never touch.</summary>
+    // The least for a row with a badge, so the badges never touch.
     public double BadgeHeight { get; init; }
     public double RowGap { get; init; } = 1.5;
 
-    /// <summary>As shares of the text size.</summary>
+    // As shares of the text size.
     public double LineHeight { get; init; } = 1.13;
     public double ParagraphGap { get; init; } = .38;
 
     public double SymbolSize { get; init; } = .92;
 
-    /// <summary>The name and type line are printed in capitals.</summary>
+    // For the name and type line.
     public bool HasCapitals { get; init; }
 
-    /// <summary>Straight quote marks are printed as curly ones.</summary>
     public bool HasCurlyQuotes { get; init; }
 
-    /// <summary>Under everything but the rules text.</summary>
+    // Under everything but the rules text.
     public (SKColor Colour, double X, double Y)? Shadow { get; init; }
     public string ArtistBefore { get; init; } = "Art: ";
     public Real.SymbolSheet? Symbols { get; init; }

@@ -4,10 +4,7 @@ using static Playtest.Rendering.Creator.Frames.Brush;
 
 namespace Playtest.Rendering.Creator.Frames;
 
-/// <summary>
-/// Frames in the spirit of the game's many looks, all drawn by the code here. No outside images are used.
-/// The IDs are saved in files, so never change one.
-/// </summary>
+// All drawn by the code here, without outside images. The IDs are saved in files, so never change one.
 internal static class AlternateFrames
 {
     private static readonly SKColor Ink = new(0x17, 0x15, 0x18), White = SKColors.White, Pale = new(0xF6, 0xF4, 0xEE);
@@ -24,7 +21,6 @@ internal static class AlternateFrames
     private static SKColor Hex(uint rgb) => new(0xFF000000 | rgb);
     private static SKColor Bright(SKColor c) => Mix(c, White, .45);
 
-    /// <summary>The usual arrangement: name, art, type, text.</summary>
     private static FrameLayout Usual(SKColor ink, SKColor smallInk) => new()
     {
         Title = R(3.9, 4.3, 55.2, 6), RealName = R(7, 10.3, 0, 3.3),
@@ -34,16 +30,14 @@ internal static class AlternateFrames
         BoxInk = ink, SmallPrintInk = smallInk,
     };
 
-    /// <summary>For frames with a line near the bottom edge, which the small print has to stay above.</summary>
+    // For frames with a line near the bottom edge, which the small print has to stay above.
     private static FrameLayout Framed(SKColor ink, SKColor smallInk) => Usual(ink, smallInk) with { SmallPrint = R(5, 79, 40, 4.8) };
 
-    /// <summary>The same boxes over art that covers the card.</summary>
     private static FrameLayout Full(SKColor ink) => Usual(ink, White) with { Art = Brush.Bleed, ShrinkTextTo = 8 };
 
     private static void Shade(Brush b, SKColor dark, byte strength = 220) =>
         b.Fade(R(Bleed.X, 64, Bleed.Width, Bleed.Bottom - 64), 0, (0, 64), (0, 82), dark.WithAlpha(0), dark.WithAlpha(strength));
 
-    /// <summary>A black border around a coloured frame with rounded corners.</summary>
     private static void Bordered(Brush b, SKColor border, double grain = .16)
     {
         b.Fill(Bleed, border);
@@ -90,7 +84,7 @@ internal static class AlternateFrames
                 }
             });
 
-        // The old frames print the name straight on the coloured frame.
+        // The old frames print the name straight on the frame.
         static FrameLayout Old(FramePalette c) => Usual(Ink, White) with
         {
             Title = R(4.6, 3.6, 53.8, 5.8), RealName = R(8, 9.2, 0, 3.1), Art = R(6.6, 9.8, 49.8, 38.2),
@@ -150,7 +144,7 @@ internal static class AlternateFrames
                 b.Fill(Bleed, Black);
                 b.Ground(R(2.6, 2.6, 57.8, 79), 7);
                 b.Grain(R(2.6, 2.6, 57.8, 79), 7, White, .3, .05, .8, 3);
-                // A spine of studs down the left, getting smaller.
+                // A spine of studs, getting smaller.
                 for (var i = 0; i < 9; i++)
                 {
                     b.Dot(4.5, 14 + i * 7.4, 1.35 - i * .09, b.Colours.Deep);
@@ -236,7 +230,7 @@ internal static class AlternateFrames
                 if (b.Layout.HasText) { b.Box(b.Layout.Text, .5, ink.WithAlpha(212)); }
                 Stroke(b.Layout.Type, 4);
 
-                // Ragged ends, like a dry brush lifted off the page.
+                // Ragged ends, like a dry brush.
                 void Stroke(RectMm a, int seed)
                 {
                     b.Fill(a with { X = a.X + 1, Width = a.Width - 3 }, ink.WithAlpha(235));
@@ -450,7 +444,7 @@ internal static class AlternateFrames
                 using var inside = Round(R(3, 3, 57, 82), .5);
                 b.Within(window, false, () => b.Within(inside, true, () =>
                 {
-                    // Coloured panes between the arch and the edge of the card.
+                    // Coloured panes between the arch and the card's edge.
                     for (var i = 0; i < 26; i++)
                     {
                         var (a, z) = (Math.PI * (1 + i / 26.0), Math.PI * (1 + (i + 1) / 26.0));
@@ -635,7 +629,7 @@ internal static class AlternateFrames
                 b.Outline(R(2, 2, 59, 84), 0, Hex(0xEAF4FF), .4);
                 var art = b.Layout.Art;
                 b.Outline(art.Inflate(.35), 0, Hex(0xEAF4FF), .3);
-                b.Line(Hex(0xEAF4FF), .2, (2.9, art.Y), (2.9, art.Bottom)); // a measured side, like a drawing
+                b.Line(Hex(0xEAF4FF), .2, (2.9, art.Y), (2.9, art.Bottom)); // a measured side
                 foreach (var y in new[] { art.Y, art.Bottom }) b.Line(Hex(0xEAF4FF), .2, (2.3, y), (3.5, y));
             },
             b =>
@@ -650,7 +644,7 @@ internal static class AlternateFrames
             {
                 b.Ground(Bleed, 0, c => Mix(c, Black, .08));
                 b.Grain(Bleed, 0, Black, .14, .8, .8);
-                b.Polygon(Hex(0xF2B632), null, 0, (Bleed.X, Bleed.Y), (22, Bleed.Y), (Bleed.X, 22)); // the sash across the corner
+                b.Polygon(Hex(0xF2B632), null, 0, (Bleed.X, Bleed.Y), (22, Bleed.Y), (Bleed.X, 22)); // the sash
                 b.Outline(R(2.2, 2.2, 58.6, 83.6), 0, White, .35);
                 b.Box(b.Layout.Art.Inflate(.7), 0, White);
             },
@@ -712,7 +706,7 @@ internal static class AlternateFrames
                 using var tab = Round(R(words.X - .3, words.Y, 1, words.Height), 0);
                 b.GroundLine(tab, .8);
 
-                // A white label with a soft shadow, put on slightly crooked.
+                // White with a soft shadow, slightly crooked.
                 void Stuck(RectMm a, double turn)
                 {
                     using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, .7f);

@@ -4,7 +4,6 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Frames;
 
-/// <summary>A wide view: art from edge to edge above a band of ground. Basic lands get a large mana symbol.</summary>
 internal sealed class LandFrame : FacetFrame
 {
     private static readonly Dictionary<string, string> BasicTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -33,7 +32,6 @@ internal sealed class LandFrame : FacetFrame
 
     public override void DrawOverArt(SKCanvas canvas, FrameLayout layout, FramePalette colours)
     {
-        // The ground rises to a shallow peak instead of a straight edge.
         using var ridge = Pen.Polygon((WholeCard.X, 66), (31.5, 62), (WholeCard.Right, 66), (WholeCard.Right, WholeCard.Bottom), (WholeCard.X, WholeCard.Bottom));
         canvas.Save();
         canvas.ClipPath(ridge, SKClipOperation.Intersect, true);

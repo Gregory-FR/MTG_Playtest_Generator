@@ -7,13 +7,11 @@ namespace Playtest.Core.Cards;
 
 public enum DeckSection { Deck, Commander, Sideboard, Maybeboard }
 
-/// <param name="Line">Counted from 1, as in the pasted text.</param>
+/// <param name="Line">Counted from 1.</param>
 public sealed record DecklistCard(int Line, int Copies, string Name, DeckSection Section);
 
-/// <summary>A line that wasn't understood. Always shown to the person, never dropped.</summary>
 public sealed record DecklistProblem(int Line, string Text, string Reason);
 
-/// <summary>A pasted decklist, in any of the usual formats.</summary>
 public sealed partial record Decklist(ImmutableList<DecklistCard> Cards, ImmutableList<DecklistProblem> Problems)
 {
     public const int MaxNameLength = 200;
@@ -32,7 +30,7 @@ public sealed partial record Decklist(ImmutableList<DecklistCard> Cards, Immutab
             var line = raw.Trim().Trim('\uFEFF').Replace('\u2019', '\'').Trim();
             var isComment = line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith('#');
 
-            // Some sites write their headings as comments, such as "//Sideboard".
+            // Some sites write headings as comments, such as "//Sideboard".
             if (HeadingPattern().Match(isComment ? line.TrimStart('/', '#', ' ') : line) is { Success: true } heading)
             {
                 aboutDeck = heading.Groups["about"].Success;
@@ -59,7 +57,7 @@ public sealed partial record Decklist(ImmutableList<DecklistCard> Cards, Immutab
         line = TrailingNote().Replace(line, "");
         if (TrailingMarkers().Match(line) is { Success: true } markers)
         {
-            // Archidekt says which section a card is in with a label at the end of its line.
+            // Archidekt puts the section in a label at the end of the line.
             section = SectionNamed(SectionLabel().Match(markers.Value).Groups["section"].Value) ?? section;
             line = line[..markers.Index];
         }
@@ -101,7 +99,7 @@ public sealed partial record Decklist(ImmutableList<DecklistCard> Cards, Immutab
     [GeneratedRegex(@"\ASB:\s*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SideboardPrefix();
 
-    // "4 X" is four copies of a card called X, so the x only counts when a name follows it.
+    // "4 X" is four of a card called X, so the x only counts when a name follows it.
     [GeneratedRegex(@"\A(?<copies>\d+)(?:\s*[xX×]\s+|x(?=\S)|\s+|[xX×]?\z)")]
     private static partial Regex CopiesPattern();
 

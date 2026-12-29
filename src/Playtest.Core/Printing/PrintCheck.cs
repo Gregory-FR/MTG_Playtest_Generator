@@ -3,7 +3,7 @@ using Playtest.Core.Projects;
 
 namespace Playtest.Core.Printing;
 
-/// <param name="Copies">How many cards have this problem, or 0 for the shared back.</param>
+/// <param name="Copies">0 for the shared back.</param>
 public sealed record PrintWarning(string Name, int Copies, string Reason);
 
 /// <summary>Finds cards that would print as a placeholder or a blurry preview.</summary>

@@ -7,14 +7,11 @@ internal enum TextRole
 {
     Title, Rules, RulesItalic, SmallPrint, Symbol,
 
-    // Used only by frames from the frame pack, which brings these fonts with it.
+    // These come only with the frame pack.
     Beleren, BelerenCaps, Plantin, PlantinItalic, Matrix, Medieval, Gotham, Typewriter, GillSans,
 }
 
-/// <summary>
-/// The only place that chooses fonts. Apart from the frame pack's, the app uses the first of
-/// these that the PC has, so text can look a little different from one PC to another.
-/// </summary>
+// Apart from the frame pack's, each font is the first of these the PC has, so text can differ a little between PCs.
 internal static class CardFonts
 {
     private static readonly string[] Serif = ["Cambria", "Caladea", "Constantia", "Georgia", "Charter", "Bitstream Charter", "Liberation Serif", "Times New Roman", "DejaVu Serif"];
@@ -31,7 +28,7 @@ internal static class CardFonts
 
     private static readonly ConcurrentDictionary<(TextRole, int), SKTypeface> ForCharacter = new();
 
-    /// <summary>Uses a font from the frame pack. The first one given for a role stays, so text already measured keeps its size.</summary>
+    // The first font given for a role stays, so text already measured keeps its size.
     public static void Supply(TextRole role, Func<SKTypeface> open)
     {
         if (role < TextRole.Beleren)
@@ -42,7 +39,7 @@ internal static class CardFonts
     private static SKTypeface For(TextRole role) => Chosen.TryGetValue(role, out var font)
         ? font : throw new InvalidOperationException($"The {role} font hasn't been loaded.");
 
-    /// <summary>Splits text where the font has to change because the first choice lacks a character.</summary>
+    // A new run starts where the first choice lacks a character.
     public static IEnumerable<(SKTypeface Typeface, string Text)> Runs(TextRole role, string text)
     {
         var first = For(role);
@@ -56,7 +53,7 @@ internal static class CardFonts
         var start = 0;
         for (var i = 0; i < text.Length;)
         {
-            // A half character left by a broken paste still has to be drawn as something.
+            // Half a character, left by a broken paste, still has to be drawn as something.
             var isWhole = System.Text.Rune.TryGetRuneAt(text, i, out var rune);
             var next = isWhole ? ForCharacter.GetOrAdd((role, rune.Value), Substitute) : first;
             if (current is not null && next != current)
@@ -89,7 +86,7 @@ internal static class CardFonts
     {
         foreach (var family in families)
         {
-            // Some systems answer with a different font instead of saying no.
+            // Some systems answer with a different font instead of none.
             if (SKFontManager.Default.MatchFamily(family, style) is { } found && found.FamilyName.Equals(family, StringComparison.OrdinalIgnoreCase))
                 return found;
         }

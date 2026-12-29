@@ -3,7 +3,6 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Frames;
 
-/// <summary>Tall art behind the text, with a row for each loyalty ability.</summary>
 internal sealed class PlaneswalkerFrame : FacetFrame
 {
     public override FrameStyleInfo Info { get; } = new(FrameStyleIds.Planeswalker, "Planeswalker");

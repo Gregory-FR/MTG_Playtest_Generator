@@ -4,19 +4,16 @@ namespace Playtest.Core.Images;
 
 public enum ImageKind { Png, Jpeg, WebP }
 
-/// <summary>
-/// What a file claims to be, read from its first bytes without opening it as an image.
-/// The file name is never trusted.
-/// </summary>
+/// <summary>What a file's first bytes claim it is, without opening it. Its name is never trusted.</summary>
 public readonly record struct ImageHeader(ImageKind Kind, int Width, int Height)
 {
     private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-    /// <summary>Returns null for anything that is not a well-formed PNG, JPEG or WebP header.</summary>
+    /// <summary>Null unless it is a well-formed PNG, JPEG or WebP header.</summary>
     public static ImageHeader? TryRead(ReadOnlySpan<byte> file) =>
         ReadPng(file) ?? ReadJpeg(file) ?? ReadWebP(file);
 
-    /// <summary>For the library's own pictures, which are all PNG and give their size in the first few bytes.</summary>
+    /// <summary>For the library's own pictures, which are all PNG.</summary>
     public static ImageHeader? TryReadPng(Stream file)
     {
         Span<byte> start = stackalloc byte[64];
@@ -38,7 +35,7 @@ public readonly record struct ImageHeader(ImageKind Kind, int Width, int Height)
         if (f.Length < 4 || f[0] != 0xFF || f[1] != 0xD8)
             return null;
 
-        // Walk the segments until the frame header, which holds the dimensions.
+        // Walk the segments to the frame header, which holds the size.
         var i = 2;
         while (i + 4 <= f.Length)
         {

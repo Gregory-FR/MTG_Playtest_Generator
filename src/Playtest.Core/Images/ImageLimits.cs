@@ -1,6 +1,5 @@
 namespace Playtest.Core.Images;
 
-/// <summary>Caps applied to every image before and while it is opened.</summary>
 public sealed record ImageLimits
 {
     public long MaxFileBytes { get; init; } = 100L * 1024 * 1024;

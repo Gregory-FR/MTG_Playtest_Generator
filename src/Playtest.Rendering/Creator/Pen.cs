@@ -4,18 +4,18 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator;
 
-/// <summary>Drawing helpers that work in millimetres.</summary>
+// In millimetres.
 internal static class Pen
 {
     // Measured large and scaled down, so a line breaks in the same place at every sharpness.
     private const float MeasureSize = 100;
 
-    /// <summary>How far capital letters rise above the line, as a share of the text size.</summary>
+    // As a share of the text size.
     public const double CapHeight = .67;
 
     private const int MaxRemembered = 5000;
 
-    // Fitting text tries many sizes, and widths only need measuring once.
+    // Fitting text tries many sizes, so widths are measured once.
     private static readonly ConcurrentDictionary<(TextRole, string), double> Widths = new();
 
     public static double Measure(TextRole role, string text, double size)
@@ -40,7 +40,7 @@ internal static class Pen
         return width;
     }
 
-    /// <param name="squeeze">Less than 1 makes the letters narrower.</param>
+    // squeeze: below 1 narrows the letters.
     public static void Text(SKCanvas canvas, TextRole role, string text, double x, double baseline, double size, SKColor colour, double squeeze = 1, (SKColor Colour, double X, double Y)? shadow = null)
     {
         if (shadow is { } under)
@@ -69,7 +69,7 @@ internal static class Pen
     public static SKPaint Line(SKColor colour, double width) =>
         new() { Color = colour, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = (float)width, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
 
-    /// <summary>A rectangle with its corners cut off at an angle: the shape all our frames are built from.</summary>
+    // A rectangle with its corners cut off at an angle.
     public static SKPath Facet(RectMm area, double corner) => Facet(area, corner, corner, corner, corner);
 
     public static SKPath Facet(RectMm a, double topLeft, double topRight, double bottomRight, double bottomLeft) => Polygon(

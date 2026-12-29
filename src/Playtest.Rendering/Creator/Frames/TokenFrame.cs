@@ -2,7 +2,6 @@ using Playtest.Core.Creator;
 
 namespace Playtest.Rendering.Creator.Frames;
 
-/// <summary>One large gem-shaped picture with a centred name. The text box is only as tall as its text.</summary>
 internal sealed class TokenFrame : FacetFrame
 {
     public override FrameStyleInfo Info { get; } = new(FrameStyleIds.Token, "Token");

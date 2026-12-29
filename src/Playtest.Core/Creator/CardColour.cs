@@ -1,11 +1,10 @@
 namespace Playtest.Core.Creator;
 
-/// <summary>The colour theme of a card's frame.</summary>
 public enum CardColour { White, Blue, Black, Red, Green, Gold, Colourless, Artifact, Land }
 
 public static class CardColours
 {
-    /// <summary>The theme a face uses: the one chosen, or the one its mana cost and type suggest.</summary>
+    /// <summary>The one chosen, or else what the mana cost and type suggest.</summary>
     public static CardColour For(CustomFace face)
     {
         if (face.Colour is { } chosen)
@@ -20,7 +19,7 @@ public static class CardColours
         };
     }
 
-    /// <param name="letters">Letters from W, U, B, R and G.</param>
+    /// <param name="letters">From WUBRG.</param>
     public static CardColour FromLetters(string letters) => letters switch
     {
         "" => CardColour.Colourless,
