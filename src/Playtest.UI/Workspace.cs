@@ -22,9 +22,6 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
     /// <summary>False until this project has been saved for the first time.</summary>
     public bool HasBeenSaved { get; private set; }
 
-    /// <summary>Unsaved work found at start-up, waiting for the person to keep or discard it.</summary>
-    public Project? Recovered { get; private set; }
-
     /// <summary>Something went wrong that the person should know about.</summary>
     public string? Problem { get; private set; }
 
@@ -43,32 +40,15 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
         Begin(new ProjectHistory(Settings.NewProject()), saved: false);
         try
         {
-            Recovered = await projects.LoadRecoveryAsync();
+            // Unsaved work simply comes back, still unsaved. New is there for anyone who doesn't want it.
+            if (await projects.LoadRecoveryAsync() is { } unsaved)
+                Begin(ProjectHistory.OfUnsavedWork(unsaved), saved: (await projects.ListAsync()).Any(p => p.Id == unsaved.Id));
         }
         catch (SavedFileException)
         {
             Problem ??= "Some unsaved work was found, but it is damaged and can't be restored.";
         }
         IsReady = true;
-        Notify();
-    }
-
-    public async Task RestoreRecoveredAsync()
-    {
-        if (Recovered is not { } project) return;
-        var saved = (await projects.ListAsync()).Any(p => p.Id == project.Id);
-
-        // Start from an empty project so the restored work counts as unsaved.
-        var history = new ProjectHistory(Settings.NewProject());
-        history.Apply(_ => project);
-        Begin(history, saved);
-        Notify();
-    }
-
-    public async Task DiscardRecoveredAsync()
-    {
-        Recovered = null;
-        await TryAsync(() => projects.DiscardRecoveryAsync(), "The unsaved copy couldn't be removed.");
         Notify();
     }
 
@@ -160,6 +140,14 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
         Notify();
     }
 
+    public async Task SetDarkAsync(bool isDark)
+    {
+        Settings = Settings with { IsDark = isDark };
+        if (!_settingsAreDamaged) // never overwrite a file that might still be rescued
+            await TryAsync(() => settingsStore.SaveAsync(Settings), "Your settings couldn't be saved.");
+        Notify();
+    }
+
     /// <summary>Changes the card back here, and for new projects from now on.</summary>
     public async Task SetBackAsync(ArtRef back)
     {
@@ -215,7 +203,6 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
     {
         _history = history;
         HasBeenSaved = saved;
-        Recovered = null;
     }
 
     private async Task AfterEditAsync()

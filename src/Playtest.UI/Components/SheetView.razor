@@ -1,14 +1,25 @@
 @* One page drawn to scale. SVG units are millimetres, so it uses the same numbers as the print. *@
 @inject CardPictures Pictures
 @implements IDisposable
-<figure class="sheet">
+<figure class="sheet @Edge">
     <svg viewBox="0 0 @S(Layout.Paper.WidthMm) @S(Layout.Paper.HeightMm)" style="width: @S(Layout.Paper.WidthMm * Zoom)mm"
          role="group" aria-label="Sheet @Number">
         <rect class="paper" width="100%" height="100%" />
         @foreach (var slot in Layout.Slots)
         {
             var card = Cards.ElementAtOrDefault(slot.Index);
-            if (card is not null)
+            if (card is not null && Back is not null)
+            {
+                <g class="card back-side" @key="card.Id" tabindex="0" role="button" aria-label="Card back. Press Enter to change it."
+                   @onclick="OnBack" @onkeydown="e => OnBackKey(e)">
+                    <rect class="bleed" x="@S(slot.Bleed.X)" y="@S(slot.Bleed.Y)" width="@S(slot.Bleed.Width)" height="@S(slot.Bleed.Height)" />
+                    @if (Pictures.For(Back, "Card back", Layout.Profile.Card, Layout.Profile.BleedMm) is { } back)
+                    {
+                        <image href="@back" x="@S(slot.Bleed.X)" y="@S(slot.Bleed.Y)" width="@S(slot.Bleed.Width)" height="@S(slot.Bleed.Height)" preserveAspectRatio="none" />
+                    }
+                </g>
+            }
+            else if (card is not null)
             {
                 <g class="card" @key="card.Id" data-card="@card.Id" tabindex="0" role="group" aria-label="@card.Name, @(card.Art?.Label ?? "no art yet"). Press Enter to choose art, or right-click for more.">
                     <rect class="bleed" x="@S(slot.Bleed.X)" y="@S(slot.Bleed.Y)" width="@S(slot.Bleed.Width)" height="@S(slot.Bleed.Height)" />
@@ -67,11 +78,20 @@
     [Parameter] public double Zoom { get; set; } = 1;
     [Parameter] public EventCallback<Guid> OnRemove { get; set; }
 
+    /// <summary>Shown in every card's place, or null to show the fronts.</summary>
+    [Parameter] public ArtRef? Back { get; set; }
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    /// <summary>"saved" or "unsaved" colours the paper's edge.</summary>
+    [Parameter] public string Edge { get; set; } = "";
+
     protected override void OnInitialized() => Pictures.Changed += OnPicturesChanged;
 
     public void Dispose() => Pictures.Changed -= OnPicturesChanged;
 
     private void OnPicturesChanged() => InvokeAsync(StateHasChanged);
+
+    private Task OnBackKey(KeyboardEventArgs e) => e.Key is "Enter" or " " ? OnBack.InvokeAsync() : Task.CompletedTask;
 
     private Task OnKey(KeyboardEventArgs e, Guid id) =>
         e.Key is "Enter" or " " or "Delete" ? OnRemove.InvokeAsync(id) : Task.CompletedTask;

@@ -80,6 +80,7 @@ public sealed class ArtChooserTests : BunitContext
         Services.AddSingleton<IImageLibrary>(new EmptyLibrary());
         Services.AddSingleton<IArtFinder>(_web); // registered out of order on purpose
         Services.AddSingleton<IArtFinder>(_drive);
+        Services.AddScreenFakes();
         Services.AddPlaytestUi();
     }
 
@@ -225,7 +226,8 @@ public sealed class ArtChooserTests : BunitContext
 
         await Open(screen);
         Assert.Single(screen.FindAll(".art-popup"));
-        Button(screen, "Print setup").Click();
+        screen.Find("button[aria-label=Settings]").Click();
+        Button(screen, "Paper and cutter").Click();
         Assert.Empty(screen.FindAll(".art-popup"));
         await Open(screen);
         Assert.Empty(screen.FindAll(".art-popup"));

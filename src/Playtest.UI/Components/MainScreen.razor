@@ -3,35 +3,38 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<div class="app">
+<div class="app @(Workspace.Settings.IsDark ? "dark" : "")">
     <header class="top-bar">
         <div class="title">
-            <strong>@Workspace.Project.Name</strong>
-            <span class="hint">@Text.Cards(Workspace.Project.Cards.Count), @Status</span>
-        </div>
-        <button type="button" @onclick="Save">Save</button>
-        <div class="menu">
-            <button type="button" aria-haspopup="true" aria-expanded="@(_menuOpen ? "true" : "false")" @onclick="() => _menuOpen = !_menuOpen">File</button>
-            @if (_menuOpen)
-            {
-                <div class="menu-shade" @onclick="() => _menuOpen = false"></div>
-                <div class="menu-items" role="menu">
+            <Menu Label="Project" ButtonClass="project-name">
+                <Button><strong>@Workspace.Project.Name</strong><Icon Name="down" /></Button>
+                <ChildContent>
                     <button type="button" role="menuitem" @onclick="() => LeaveProject(Workspace.NewAsync)">New</button>
-                    <button type="button" role="menuitem" @onclick="() => Show(Window.Open)">Open…</button>
+                    <button type="button" role="menuitem" data-keys="Ctrl O" @onclick="() => Show(Window.Open)">Open…</button>
                     <button type="button" role="menuitem" @onclick="() => Show(Window.SaveAs)">Save as…</button>
                     <button type="button" role="menuitem" @onclick="() => Show(Window.Rename)">Rename…</button>
-                </div>
-            }
+                    <button type="button" role="menuitem" data-keys="Ctrl P" @onclick="() => Show(Window.PrintPdf)">Print…</button>
+                </ChildContent>
+            </Menu>
+            <span class="hint">@Text.Cards(Workspace.Project.Cards.Count)</span>
         </div>
-        <button type="button" disabled="@(!Workspace.CanUndo)" @onclick="Workspace.UndoAsync">Undo</button>
-        <button type="button" disabled="@(!Workspace.CanRedo)" @onclick="Workspace.RedoAsync">Redo</button>
         <span class="grow"></span>
-        <button type="button" class="primary" @onclick="() => Show(Window.AddCards)">Add cards</button>
-        <button type="button" @onclick="() => { _createFrom = null; Show(Window.CreateCard); }">Create card</button>
-        <button type="button" @onclick="() => Show(Window.Drives)">Drives</button>
-        <button type="button" @onclick="() => Show(Window.MpcExport)">MPC export</button>
+        <button type="button" aria-pressed="@(_showBacks ? "true" : "false")" @onclick="() => _showBacks = !_showBacks"><Icon Name="backs" />@(_showBacks ? "Show fronts" : "Show backs")</button>
+        <button type="button" @onclick="CreateCard"><Icon Name="plus" />Create a card</button>
         <FullSizeButton />
-        <button type="button" @onclick="() => Show(Window.PrintPdf)">Print PDF</button>
+        <button type="button" class="primary" @onclick="() => Show(Window.MpcExport)">Order from MPC</button>
+        <Menu Label="Settings" ButtonClass="round" AtEnd>
+            <Button><Icon Name="gear" /></Button>
+            <ChildContent>
+                <button type="button" role="menuitem" @onclick="() => Show(Window.Drives)">Google Drives</button>
+                <button type="button" role="menuitem" @onclick="() => Show(Window.CardBack)">Card back</button>
+                <button type="button" role="menuitem" @onclick="() => Show(Window.PrintSetup)">Paper and cutter</button>
+                <button type="button" role="menuitemcheckbox" class="switch" aria-checked="@(Workspace.Settings.IsDark ? "true" : "false")"
+                        @onclick="() => Workspace.SetDarkAsync(!Workspace.Settings.IsDark)" @onclick:stopPropagation>Dark mode</button>
+                <button type="button" role="menuitem" data-keys="?" @onclick="() => Show(Window.Shortcuts)">Keyboard shortcuts</button>
+                <span class="hint version">Version @Text.Version</span>
+            </ChildContent>
+        </Menu>
     </header>
 
     @if (Workspace.Problem is { } problem)
@@ -41,52 +44,48 @@
             <button type="button" @onclick="Workspace.DismissProblem">OK</button>
         </div>
     }
-    @if (Workspace.Recovered is { } recovered)
-    {
-        <div class="banner" role="alert">
-            <span class="grow">Unsaved changes to <strong>@recovered.Name</strong> were kept from last time.</span>
-            <button type="button" @onclick="Workspace.DiscardRecoveredAsync">Discard</button>
-            <button type="button" class="primary" @onclick="() => ThenFindArt(Workspace.RestoreRecoveredAsync)">Restore</button>
-        </div>
-    }
-
     <AutoArtBanner />
     <FullSizeBanner />
 
     <main>
-        <aside>
-            <button type="button" class="back" title="Change the card back" aria-label="Change the card back" @onclick="() => Show(Window.CardBack)">
-                <CardPicture Art="Workspace.Project.Back" Name="Card back" Card="Workspace.Project.Cutter.Card" />
-            </button>
-            <strong>Card back</strong>
-            <span class="hint">@Workspace.Project.Back.Label, same on every card</span>
-            <button type="button" class="change-back" @onclick="() => Show(Window.CardBack)">Change</button>
-            <button type="button" @onclick="() => Show(Window.PrintSetup)">Print setup</button>
-            <span class="hint">@Workspace.Project.Paper.Name, @(Workspace.Project.Cutter.BleedMm) mm bleed</span>
-            <span class="hint version">Version @Text.Version</span>
-        </aside>
+        <AddCardsPanel OnAdd="cards => ThenFindArt(() => Workspace.EditAsync(p => cards.Aggregate(p, (q, c) => q.AddCards(c.Name, c.Copies))))" />
         <div class="sheets">
             @for (var i = 0; i < SheetTotal; i++)
             {
                 var number = i + 1;
-                <SheetView @key="number" Layout="_layout" Number="number" Total="SheetTotal" Zoom="_zoom / 100.0" OnRemove="Remove"
+                <SheetView @key="number" Layout="_layout" Number="number" Total="SheetTotal" Zoom="_zoom / 100.0" OnRemove="Remove" Edge="@Edge"
+                           Back="_showBacks ? Workspace.Project.Back : null" OnBack="() => Show(Window.CardBack)"
                            Cards="Workspace.Project.Cards.Skip(i * SheetLayout.CardsPerSheet).Take(SheetLayout.CardsPerSheet).ToArray()" />
             }
         </div>
+        @if (Edge.Length > 0)
+        {
+            <div class="save-state @Edge">
+                <span role="status">@(Workspace.HasUnsavedChanges ? "Not saved yet" : "Saved")</span>
+                @if (Workspace.HasUnsavedChanges)
+                {
+                    <button type="button" title="Ctrl S" @onclick="Save">Save</button>
+                }
+            </div>
+        }
         <div class="zoom">
-            <button type="button" aria-label="Zoom out" disabled="@(_zoom <= MinZoom)" @onclick="() => _zoom -= ZoomStep">−</button>
+            <button type="button" aria-label="Zoom out" disabled="@(_zoom <= MinZoom)" @onclick="() => _zoom -= ZoomStep"><Icon Name="minus" /></button>
             <button type="button" title="Back to actual size" @onclick="() => _zoom = 100">@_zoom%</button>
-            <button type="button" aria-label="Zoom in" disabled="@(_zoom >= MaxZoom)" @onclick="() => _zoom += ZoomStep">+</button>
+            <button type="button" aria-label="Zoom in" disabled="@(_zoom >= MaxZoom)" @onclick="() => _zoom += ZoomStep"><Icon Name="plus" /></button>
         </div>
     </main>
+
+    <footer class="key-bar" aria-label="Keyboard shortcuts">
+        @foreach (var (keys, does) in ShortcutsDialog.Main)
+        {
+            <span><kbd>@keys</kbd> @does</span>
+        }
+    </footer>
 
     <ArtChooser @ref="_art" Workspace="Workspace" IsBlocked="_window != Window.None" OnNeedsFrame="AddFrame" OnEdit="start => { _createFrom = start; Show(Window.CreateCard); }" />
 
     @switch (_window)
     {
-        case Window.AddCards:
-            <AddCardsDialog OnAdd="cards => ThenFindArt(() => Workspace.EditAsync(p => cards.Aggregate(p, (q, c) => q.AddCards(c.Name, c.Copies))))" OnClose="Close" />
-            break;
         case Window.Open:
             <OpenDialog Workspace="Workspace" OnOpen="id => LeaveProject(() => ThenFindArt(() => Workspace.OpenAsync(id)))" OnClose="Close" />
             break;
@@ -114,6 +113,9 @@
         case Window.PrintPdf:
             <PrintWindow Workspace="Workspace" OnClose="Close" />
             break;
+        case Window.Shortcuts:
+            <ShortcutsDialog OnClose="Close" />
+            break;
         case Window.UnsavedChanges:
             <Dialog Title="Save your changes?" OnClose="Close">
                 <p>@Workspace.Project.Name has changes that haven't been saved.</p>
@@ -130,12 +132,12 @@
 @code {
     private const int MinZoom = 40, MaxZoom = 300, ZoomStep = 20;
 
-    private enum Window { None, AddCards, Open, SaveAs, Rename, PrintSetup, CardBack, UnsavedChanges, CreateCard, Drives, MpcExport, PrintPdf }
+    private enum Window { None, Open, SaveAs, Rename, PrintSetup, CardBack, UnsavedChanges, CreateCard, Drives, MpcExport, PrintPdf, Shortcuts }
 
     private Window _window;
     private CreateCardStart? _createFrom;
     private ArtChooser? _art;
-    private bool _menuOpen;
+    private bool _showBacks;
     private int _zoom = 100;
     private SheetLayout _layout = SheetLayout.Create(PaperSize.Letter, CutterProfile.Default);
 
@@ -147,13 +149,14 @@
 
     private int SheetTotal => Math.Max(1, Workspace.Project.SheetCount);
 
-    private string Status => Workspace.HasUnsavedChanges ? "unsaved changes" : Workspace.HasBeenSaved ? "saved" : "not saved yet";
+    // An untouched new project is neither.
+    private string Edge => Workspace.HasUnsavedChanges ? "unsaved" : Workspace.HasBeenSaved ? "saved" : "";
 
     protected override async Task OnInitializedAsync()
     {
         Workspace.Changed += OnWorkspaceChanged;
         if (!Workspace.IsReady)
-            await Workspace.StartAsync();
+            await ThenFindArt(Workspace.StartAsync); // work from last time may have cards still waiting for art
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -172,11 +175,28 @@
         await (action switch
         {
             "save" => Save(),
+            "open" => Do(() => Show(Window.Open)),
+            "print" => Do(() => Show(Window.PrintPdf)),
+            "create" => Do(CreateCard),
+            "backs" => Do(() => _showBacks = !_showBacks),
+            "help" => Do(() => Show(Window.Shortcuts)),
             "undo" => Workspace.UndoAsync(),
             "redo" => Workspace.RedoAsync(),
             _ => Task.CompletedTask,
         });
         StateHasChanged();
+    }
+
+    private static Task Do(Action action)
+    {
+        action();
+        return Task.CompletedTask;
+    }
+
+    private void CreateCard()
+    {
+        _createFrom = null;
+        Show(Window.CreateCard);
     }
 
     private void OnWorkspaceChanged() => InvokeAsync(() =>
@@ -209,7 +229,7 @@
         _ = Auto.RunAsync();
     }
 
-    private void Show(Window window) => (_window, _menuOpen) = (window, false);
+    private void Show(Window window) => _window = window;
 
     private void Close() => (_window, _leave) = (Window.None, null);
 
@@ -247,7 +267,6 @@
     private async Task LeaveProject(Func<Task> leave)
     {
         Close();
-        _menuOpen = false;
         if (Workspace.HasUnsavedChanges)
             (_window, _leave) = (Window.UnsavedChanges, leave);
         else

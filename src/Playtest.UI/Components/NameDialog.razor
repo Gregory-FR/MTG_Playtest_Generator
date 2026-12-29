@@ -1,7 +1,7 @@
 <Dialog Title="@Title" OnClose="OnClose" ContentTakesFocus>
     <form @onsubmit="Submit">
         <label>Project name
-            <input @ref="_input" @bind="_name" @bind:event="oninput" maxlength="@Project.MaxNameLength" />
+            <input data-select @ref="_input" @bind="_name" @bind:event="oninput" maxlength="@Project.MaxNameLength" />
         </label>
         @if (_isMissing)
         {

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Playtest.Core.Cards;
 using Playtest.Core.Images;
 using Playtest.Core.Layout;
@@ -108,5 +110,22 @@ internal sealed class FakeCards : ICardDatabase
             names.Where(n => !Unknown.Contains(n)).DistinctBy(n => n.ToUpperInvariant())
                 .ToDictionary(n => n, Card, StringComparer.OrdinalIgnoreCase),
             [.. names.Where(Unknown.Contains)]));
+    }
+}
+
+internal sealed class FakeNames : ICardNames
+{
+    public CardNameIndex Index { get; set; } = new([]);
+
+    public Task<IReadOnlyList<string>> SuggestAsync(string typed, int most, CancellationToken cancel = default) => Task.FromResult(Index.Best(typed, most));
+}
+
+internal static class FakeServices
+{
+    /// <summary>What the main screen always needs, unless the test brings its own.</summary>
+    public static void AddScreenFakes(this IServiceCollection services)
+    {
+        services.TryAddSingleton<ICardDatabase>(new FakeCards());
+        services.TryAddSingleton<ICardNames>(new FakeNames());
     }
 }

@@ -1,0 +1,25 @@
+<Dialog Title="Keyboard shortcuts" OnClose="OnClose">
+    <dl class="keys">
+        @foreach (var (keys, does) in All)
+        {
+            <dt>@foreach (var key in keys.Split(' ')) { <kbd>@key</kbd> }</dt>
+            <dd>@does</dd>
+        }
+    </dl>
+</Dialog>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>The ones worth having in sight all the time.</summary>
+    internal static readonly (string Keys, string Does)[] Main =
+    [
+        ("Ctrl K", "Add a card"), ("Ctrl S", "Save"), ("Ctrl O", "Open"), ("Ctrl P", "Print"),
+        ("Ctrl Z", "Undo"), ("Ctrl Shift Z", "Redo"), ("B", "Show backs"),
+    ];
+
+    private static readonly (string Keys, string Does)[] All =
+    [
+        .. Main, ("C", "Create a card"), ("Enter", "Choose art for the card you're on"), ("← →", "Flick through its art"), ("Esc", "Close what's open"), ("?", "This list"),
+    ];
+}

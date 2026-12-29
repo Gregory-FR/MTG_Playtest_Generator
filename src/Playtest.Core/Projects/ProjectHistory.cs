@@ -9,6 +9,10 @@ public sealed class ProjectHistory(Project project, bool isSaved = false)
     private readonly Stack<Project> _redo = [];
     private Project? _saved = isSaved ? project : null;
     private string? _lastMergeKey;
+    private bool _startsUnsaved;
+
+    /// <summary>Work that was found again after the app closed without saving it.</summary>
+    public static ProjectHistory OfUnsavedWork(Project project) => new(project) { _startsUnsaved = true };
 
     public Project Current { get; private set; } = project;
 
@@ -16,7 +20,7 @@ public sealed class ProjectHistory(Project project, bool isSaved = false)
     public bool CanRedo => _redo.Count > 0;
 
     /// <summary>True once there is something that would be lost. An untouched new project has nothing to lose.</summary>
-    public bool HasUnsavedChanges => _saved is null ? CanUndo : !ReferenceEquals(_saved, Current);
+    public bool HasUnsavedChanges => _saved is null ? _startsUnsaved || CanUndo : !ReferenceEquals(_saved, Current);
 
     /// <param name="mergeKey">
     /// Consecutive edits with the same key undo as one step, so flicking through 20 arts

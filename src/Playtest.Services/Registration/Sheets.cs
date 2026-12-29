@@ -15,6 +15,8 @@ public static partial class PlaytestServices
         services.AddSingleton(_ => new ScryfallApi(new AllowedHttp([ScryfallApi.Host])));
         services.AddSingleton<ICardDatabase>(s =>
             new ScryfallCards(s.GetRequiredService<ScryfallApi>(), Path.Combine(dataFolder, "Cards", "scryfall.json")));
+        services.AddSingleton<ICardNames>(s =>
+            new ScryfallNames(s.GetRequiredService<ScryfallApi>(), Path.Combine(dataFolder, "Cards", "names.json")));
         services.AddSingleton<IArtFinder>(s => new ScryfallArt(
             s.GetRequiredService<ScryfallApi>(), new AllowedHttp([ScryfallArt.ImageHost]), s.GetRequiredService<IImageLibrary>()));
         services.AddSingleton<ISheetPrinter, SheetPrinter>();

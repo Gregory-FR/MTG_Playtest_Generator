@@ -7,7 +7,7 @@
 @inject IImageLibrary Library
 @implements IDisposable
 
-<Dialog Title="Print PDF" OnClose="TryClose" Wide>
+<Dialog Title="Print" OnClose="TryClose" Wide>
     @if (_working is not null)
     {
         <p role="status">@Progress()</p>
@@ -135,7 +135,7 @@
         }
         if (!SheetLayout.Create(Project.Paper, Project.Cutter).Fits)
         {
-            Fail($"The cards don't fit on {Project.Paper.Name} with these settings. Choose less bleed or different paper in Print setup.");
+            Fail($"The cards don't fit on {Project.Paper.Name} with these settings. Choose less bleed or different paper under Paper and cutter in the settings.");
             return;
         }
 

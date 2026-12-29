@@ -30,6 +30,7 @@ public sealed class MpcFeatureTests : BunitContext
         Services.AddSingleton<IImageLibrary>(_library);
         Services.AddSingleton<IMpcExporter>(_exporter);
         Services.AddSingleton<IFolderPicker>(_folders);
+        Services.AddScreenFakes();
         Services.AddPlaytestUi();
     }
 
@@ -43,14 +44,15 @@ public sealed class MpcFeatureTests : BunitContext
         var screen = Render<MainScreen>();
         if (cards > 0)
             screen.InvokeAsync(() => Workspace.EditAsync(p => p.AddCards("Forest", cards)));
-        Button(screen, "MPC export").Click();
+        Button(screen, "Order from MPC").Click();
         return screen;
     }
 
     private IRenderedComponent<MainScreen> OpenBacks()
     {
         var screen = Render<MainScreen>();
-        Button(screen, "Change").Click();
+        screen.Find("button[aria-label=Settings]").Click();
+        Button(screen, "Card back").Click();
         return screen;
     }
 
@@ -77,7 +79,7 @@ public sealed class MpcFeatureTests : BunitContext
         Assert.Contains("4 × Forest: no art chosen", screen.Find(".problems").TextContent);
 
         screen.Find(".dialog form").Submit();
-        Assert.Contains("Export anyway", screen.Find("[role=status]").TextContent);
+        Assert.Contains("Export anyway", screen.Find(".dialog [role=status]").TextContent);
         Assert.Null(_exporter.Request);
 
         screen.Find(".problems input").Change(true);
@@ -126,7 +128,7 @@ public sealed class MpcFeatureTests : BunitContext
         Assert.NotNull(screen.Find("progress"));
 
         Button(screen, "Cancel export").Click();
-        screen.WaitForAssertion(() => Assert.Contains("No files were left behind", screen.Find("[role=status]").TextContent));
+        screen.WaitForAssertion(() => Assert.Contains("No files were left behind", screen.Find(".dialog [role=status]").TextContent));
     }
 
     [Fact]
@@ -135,7 +137,7 @@ public sealed class MpcFeatureTests : BunitContext
         _exporter.Work = (_, _) => throw new MpcExportException("The disk is full.");
         var screen = OpenExport(1);
         screen.Find(".dialog form").Submit();
-        Assert.Contains("The disk is full.", screen.Find("[role=status]").TextContent);
+        Assert.Contains("The disk is full.", screen.Find(".dialog [role=status]").TextContent);
     }
 
     [Fact]
@@ -146,17 +148,19 @@ public sealed class MpcFeatureTests : BunitContext
     public void A_built_in_back_can_be_chosen_from_the_picture_and_undone()
     {
         var screen = Render<MainScreen>();
-        screen.Find("aside button.back").Click();
+        screen.InvokeAsync(() => Workspace.EditAsync(p => p.AddCards("Forest")));
+        Button(screen, "Show backs").Click();
+        screen.Find(".back-side").Click();
         Assert.Equal(4, screen.FindAll(".back-choice").Count);
         Assert.Contains("isn't supplied", screen.Find(".dialog").TextContent);
 
         Button(screen, "Star").Click();
-        Assert.Equal("Star", screen.Find("[aria-pressed=true]").TextContent.Trim());
+        Assert.Equal("Star", screen.Find(".back-choice[aria-pressed=true]").TextContent.Trim());
         Assert.Equal(CardBacks.Star, _settings.Settings.DefaultBack);
         Button(screen, "Done").Click();
-        Assert.Contains("Star, same on every card", screen.Find("aside").TextContent);
+        Assert.Equal(CardBacks.Star, Workspace.Project.Back);
 
-        Button(screen, "Undo").Click();
+        screen.InvokeAsync(() => screen.Instance.OnShortcut("undo"));
         Assert.Equal(ArtRef.PlainBack, Workspace.Project.Back);
     }
 

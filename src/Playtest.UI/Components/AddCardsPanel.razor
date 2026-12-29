@@ -1,21 +1,32 @@
+@* Always beside the sheets: one box for a card's name, and one for a whole list. *@
 @using Playtest.Core.Cards
 @inject ICardDatabase Database
+@inject ICardNames Names
 @implements IDisposable
 
-<Dialog Title="Add cards" OnClose="OnClose" ContentTakesFocus Wide>
+<section class="add-panel" aria-label="Add cards">
     <form @onsubmit="AddOne">
-        <div class="row">
-            <label class="grow">Card name
-                <input @ref="_input" @bind="_name" @bind:event="oninput" maxlength="@Decklist.MaxNameLength" />
-            </label>
-            <label>Copies
-                <input type="number" class="short" min="1" max="@Project.MaxCopiesPerAdd" @bind="_copies" @bind:event="oninput" />
-            </label>
+        <label for="add-card">Add a card</label>
+        <div class="combo">
+            <input id="add-card" role="combobox" autocomplete="off" spellcheck="false" placeholder="Start typing a name" maxlength="@Decklist.MaxNameLength"
+                   aria-autocomplete="list" aria-controls="add-card-names" aria-expanded="@(_names.Count > 0 ? "true" : "false")"
+                   aria-activedescendant="@(_names.Count > 0 ? $"add-card-{_at}" : null)"
+                   @ref="_input" @bind="_name" @bind:event="oninput" @bind:after="SuggestAsync" @onkeydown="OnKey" @onblur="Hide" />
+            @if (_names.Count > 0)
+            {
+                <ul id="add-card-names" class="names" role="listbox" aria-label="Card names" @onmousedown:preventDefault>
+                    @for (var i = 0; i < _names.Count; i++)
+                    {
+                        var (index, name) = (i, _names[i]);
+                        <li id="add-card-@index" role="option" aria-selected="@(index == _at ? "true" : "false")" @onclick="() => AddNamed(name)">
+                            <span>@name</span>
+                            @if (index == _at) { <span class="hint" aria-hidden="true">Enter</span> }
+                        </li>
+                    }
+                </ul>
+            }
         </div>
-        <p class="hint" role="status">@(_message ?? "Names are checked on Scryfall, so spelling mistakes are caught.")</p>
-        <div class="actions compact">
-            <button type="submit" class="primary">Add</button>
-        </div>
+        <p class="hint" role="status">@(_message ?? "Type “4 Forest” to add four at once.")</p>
     </form>
 
     @if (_unchecked.Count > 0)
@@ -53,30 +64,32 @@
         </form>
     }
 
-    <form class="part" @onsubmit="AddList">
-        <label>Or paste a whole decklist
-            <textarea @bind="_list" @bind:event="oninput" rows="8" spellcheck="false" placeholder="@Example"></textarea>
-        </label>
-        <div class="ticks">
+    <form @onsubmit="AddList">
+        <label for="add-list">Or paste a list</label>
+        <textarea id="add-list" @bind="_list" @bind:event="oninput" rows="9" spellcheck="false" placeholder="@Example"></textarea>
+        @if (Has(DeckSection.Sideboard))
+        {
             <label class="tick"><input type="checkbox" @bind="_sideboard" /> Include the sideboard</label>
+        }
+        @if (Has(DeckSection.Maybeboard))
+        {
             <label class="tick"><input type="checkbox" @bind="_maybeboard" /> Include the maybeboard</label>
-        </div>
+        }
+        <button type="submit">Add the list</button>
         @if (_listMessage is not null)
         {
             <p class="hint" role="status">@_listMessage</p>
         }
-        <div class="actions compact">
-            <button type="submit" class="primary">Add decklist</button>
-            <button type="button" @onclick="OnClose">Done</button>
-        </div>
     </form>
-</Dialog>
+</section>
 
 @code {
     /// <summary>More than this at once is far likelier to be a mistake than a deck.</summary>
     private const int MaxCardsPerList = 2000;
 
-    private const string Example = "4 Stomping Ground\n1 Ghalta, Primal Hunger (RIX) 130";
+    private const int MaxNames = 8;
+
+    private const string Example = "4 Lightning Bolt\n1 Sol Ring\n2 Stomping Ground";
 
     private readonly CancellationTokenSource _closed = new();
     private readonly List<(string Name, int Copies)> _unchecked = [];
@@ -84,12 +97,13 @@
 
     private ElementReference _input;
     private string _name = "", _list = "", _unreachable = "";
-    private int _copies = 1;
+    private IReadOnlyList<string> _names = [];
+    private string _namesAreFor = "";
+    private int _at;
     private bool _sideboard = true, _maybeboard;
     private string? _message, _listMessage;
 
     [Parameter] public EventCallback<IReadOnlyList<(string Name, int Copies)>> OnAdd { get; set; }
-    [Parameter] public EventCallback OnClose { get; set; }
 
     /// <summary>A line waiting to be corrected.</summary>
     private sealed class Fix(int? line, string text, string reason)
@@ -101,9 +115,10 @@
 
     private readonly record struct Wanted(int? Line, string Name, int Copies);
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    // Fetches the list of names now, so the first letters typed already find something.
+    protected override void OnAfterRender(bool firstRender)
     {
-        if (firstRender) await _input.FocusAsync();
+        if (firstRender) _ = SuggestAsync();
     }
 
     public void Dispose()
@@ -112,19 +127,55 @@
         _closed.Dispose();
     }
 
-    private async Task AddOne()
+    private bool Has(DeckSection section) => _list.Length > 0 && Decklist.Parse(_list).Cards.Any(c => c.Section == section);
+
+    private async Task SuggestAsync()
     {
-        // Said here rather than by disabling the button, which would ignore a quick press of Enter.
-        if (string.IsNullOrWhiteSpace(_name) || _copies is < 1 or > Project.MaxCopiesPerAdd)
+        var typed = _name;
+        try
+        {
+            var (_, name) = CardNames.WithCopies(typed);
+            var names = await Names.SuggestAsync(name, MaxNames, _closed.Token);
+            if (typed != _name || typed.Length == 0) // typed on meanwhile, or already added
+            {
+                if (_name.Length == 0) Hide();
+                return;
+            }
+            (_names, _namesAreFor, _at) = (names, typed, 0);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void Hide() => (_names, _at) = ([], 0);
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") Hide();
+        if (_names.Count == 0) return;
+        _at = e.Key switch
+        {
+            "ArrowDown" => (_at + 1) % _names.Count,
+            "ArrowUp" => (_at + _names.Count - 1) % _names.Count,
+            _ => _at,
+        };
+    }
+
+    /// <summary>Enter adds the marked suggestion. With none, such as for a card of one's own, it adds what was typed.</summary>
+    private Task AddOne() => AddNamed(_names.Count > 0 && _namesAreFor == _name ? _names[_at] : CardNames.WithCopies(_name).Name);
+
+    private async Task AddNamed(string name)
+    {
+        var copies = CardNames.WithCopies(_name).Copies;
+        if (string.IsNullOrWhiteSpace(name) || copies is < 1 or > Project.MaxCopiesPerAdd)
         {
             _message = $"Enter a card name, and between 1 and {Project.MaxCopiesPerAdd} copies.";
             return;
         }
         // Cleared before checking, so the next name can be typed straight away.
-        var wanted = new Wanted(null, _name.Trim(), _copies);
-        (_name, _copies, _message) = ("", 1, $"Checking {wanted.Name}…");
+        (_name, _message) = ("", $"Adding {name}…");
+        Hide();
         await _input.FocusAsync();
-        _message = await CheckAndAdd([wanted]);
+        _message = await CheckAndAdd([new Wanted(null, name, copies)]);
     }
 
     private async Task AddList()

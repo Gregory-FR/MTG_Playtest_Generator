@@ -28,20 +28,16 @@ public class WorkspaceTests
     }
 
     [Fact]
-    public async Task Work_left_by_a_crash_can_be_restored_and_still_needs_saving()
+    public async Task Work_left_by_a_crash_comes_back_and_still_needs_saving()
     {
         var lost = Project.Create("Lost").AddCards("Forest", 3);
         _projects.Recovery = lost;
         var workspace = await Start();
-        Assert.Equal(lost, workspace.Recovered);
-
-        await workspace.RestoreRecoveredAsync();
-
         Assert.Equal(lost, workspace.Project);
-        Assert.Null(workspace.Recovered);
         Assert.True(workspace.HasUnsavedChanges);
         Assert.False(workspace.HasBeenSaved);
         Assert.Equal(lost, _projects.Recovery); // a second crash would still not lose it
+        Assert.False(workspace.CanUndo); // undo must not make it vanish
     }
 
     [Fact]

@@ -18,6 +18,8 @@ public sealed record AppSettings
     /// <summary>Card backs the person has uploaded, newest first, so they can be used again.</summary>
     public ImmutableList<ArtRef> UploadedBacks { get; init; } = [];
 
+    public bool IsDark { get; init; }
+
     // What a new project starts with.
     public ArtRef DefaultBack { get; init; } = ArtRef.PlainBack;
     public PaperSize DefaultPaper { get; init; } = PaperSize.Letter;

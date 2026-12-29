@@ -24,7 +24,9 @@ public sealed class MainScreenTests : BunitContext
         Services.AddSingleton<IProjectStore>(_projects);
         Services.AddSingleton<ISettingsStore>(_settings);
         Services.AddSingleton<ICardRenderer>(_renderer);
+        Services.AddSingleton<IImageLibrary>(new EmptyLibrary());
         Services.AddSingleton<ICardDatabase>(new FakeCards());
+        Services.AddScreenFakes();
         Services.AddPlaytestUi();
     }
 
@@ -33,14 +35,17 @@ public sealed class MainScreenTests : BunitContext
     private static IElement Button(IRenderedComponent<MainScreen> screen, string text) =>
         screen.FindAll("button").Last(b => b.TextContent.Trim() == text);
 
+    private static void Open(IRenderedComponent<MainScreen> screen, string menu, string item)
+    {
+        screen.Find($"button[aria-label={menu}]").Click();
+        Button(screen, item).Click();
+        Assert.Empty(screen.FindAll(".menu-items"));
+    }
+
     private static void Add(IRenderedComponent<MainScreen> screen, string name, int copies)
     {
-        Button(screen, "Add cards").Click();
-        var inputs = screen.FindAll(".dialog input");
-        inputs[0].Input(name);
-        screen.FindAll(".dialog input")[1].Input(copies.ToString(CultureInfo.InvariantCulture));
-        screen.Find(".dialog form").Submit();
-        Button(screen, "Done").Click();
+        screen.Find("#add-card").Input($"{copies} {name}");
+        screen.Find(".add-panel form").Submit();
     }
 
     [Fact]
@@ -54,7 +59,8 @@ public sealed class MainScreenTests : BunitContext
         Assert.Equal(2, screen.FindAll(".sheet").Count);
         Assert.Equal(10, screen.FindAll(".card").Count);
         Assert.Equal(8, screen.FindAll(".empty").Count);
-        Assert.Contains("10 cards, unsaved changes", screen.Find(".title").TextContent);
+        Assert.Contains("10 cards", screen.Find(".title").TextContent);
+        Assert.Equal(2, screen.FindAll(".sheet.unsaved").Count);
     }
 
     [Fact]
@@ -77,17 +83,14 @@ public sealed class MainScreenTests : BunitContext
     public void Missing_names_are_explained_without_blocking_the_button()
     {
         var screen = Render<MainScreen>();
-        Button(screen, "Add cards").Click();
-        Assert.False(Button(screen, "Add").HasAttribute("disabled")); // or a quick Enter would be ignored
-        screen.Find(".dialog form").Submit();
+        screen.Find(".add-panel form").Submit();
         Assert.Contains("Enter a card name", screen.Find("[role=status]").TextContent);
         Assert.Empty(screen.FindAll(".card"));
-        Button(screen, "Done").Click();
 
-        Button(screen, "Save").Click();
+        Open(screen, "Project", "Save as…");
         screen.Find(".dialog input").Input(" ");
         screen.Find(".dialog form").Submit();
-        Assert.Contains("Enter a name first", screen.Find("[role=status]").TextContent);
+        Assert.Contains("Enter a name first", screen.Find(".dialog [role=status]").TextContent);
         Assert.Empty(_projects.Saved);
     }
 
@@ -100,7 +103,7 @@ public sealed class MainScreenTests : BunitContext
         screen.Find(".remove").Click();
         Assert.Single(screen.FindAll(".card"));
 
-        Button(screen, "Undo").Click();
+        screen.InvokeAsync(() => screen.Instance.OnShortcut("undo"));
         Assert.Equal(2, screen.FindAll(".card").Count);
     }
 
@@ -113,7 +116,8 @@ public sealed class MainScreenTests : BunitContext
         Button(screen, "Save").Click();
         screen.Find(".dialog input").Input("My deck");
         screen.Find(".dialog form").Submit();
-        Assert.Contains("1 card, saved", screen.Find(".title").TextContent);
+        Assert.Equal("Saved", screen.Find(".save-state [role=status]").TextContent);
+        Assert.Single(screen.FindAll(".sheet.saved"));
 
         Add(screen, "Island", 1);
         Button(screen, "Save").Click();
@@ -127,8 +131,7 @@ public sealed class MainScreenTests : BunitContext
     {
         var screen = Render<MainScreen>();
         Add(screen, "Forest", 1);
-        Button(screen, "File").Click();
-        Button(screen, "New").Click();
+        Open(screen, "Project", "New");
         Assert.Contains("Save your changes?", screen.Find(".dialog").TextContent);
 
         Button(screen, "Save").Click(); // never saved before, so it asks for a name
@@ -145,8 +148,7 @@ public sealed class MainScreenTests : BunitContext
     {
         var screen = Render<MainScreen>();
         Add(screen, "Forest", 1);
-        Button(screen, "File").Click();
-        Button(screen, "New").Click();
+        Open(screen, "Project", "New");
         Button(screen, "Cancel").Click();
 
         Assert.Single(screen.FindAll(".card"));
@@ -158,8 +160,7 @@ public sealed class MainScreenTests : BunitContext
         var deck = Project.Create("Old deck").AddCards("Forest", 4);
         _projects.Saved[deck.Id] = deck;
         var screen = Render<MainScreen>();
-        Button(screen, "File").Click();
-        Button(screen, "Open…").Click();
+        Open(screen, "Project", "Open…");
 
         Button(screen, "Delete").Click();
         Assert.Contains("can't be undone", screen.Find(".dialog").TextContent);
@@ -175,17 +176,17 @@ public sealed class MainScreenTests : BunitContext
     public void Bleed_that_does_not_fit_the_paper_cannot_be_chosen()
     {
         var screen = Render<MainScreen>();
-        Button(screen, "Print setup").Click();
+        Open(screen, "Settings", "Paper and cutter");
 
         screen.Find(".dialog input[type=number]").Input("3");
-        Assert.Contains("don't fit on US Letter", screen.Find("[role=status]").TextContent);
+        Assert.Contains("don't fit on US Letter", screen.Find(".dialog [role=status]").TextContent);
         Assert.True(Button(screen, "Use these settings").HasAttribute("disabled"));
 
         screen.Find(".dialog select").Change("A4");
         screen.Find(".dialog form").Submit();
 
         Assert.Equal((PaperSize.A4, 3), (Workspace.Project.Paper, Workspace.Project.Cutter.BleedMm));
-        Assert.Equal("0 0 210 297", screen.Find("svg").GetAttribute("viewBox"));
+        Assert.Equal("0 0 210 297", screen.Find(".sheet svg").GetAttribute("viewBox"));
     }
 
     [Fact]
@@ -206,8 +207,8 @@ public sealed class MainScreenTests : BunitContext
         try
         {
             var screen = Render<MainScreen>();
-            Assert.Equal("0 0 215.9 279.4", screen.Find("svg").GetAttribute("viewBox"));
-            Assert.DoesNotContain(",", screen.Find("svg").InnerHtml);
+            Assert.Equal("0 0 215.9 279.4", screen.Find(".sheet svg").GetAttribute("viewBox"));
+            Assert.DoesNotContain(",", screen.Find(".sheet svg").InnerHtml);
         }
         finally
         {
@@ -216,16 +217,75 @@ public sealed class MainScreenTests : BunitContext
     }
 
     [Fact]
-    public void Unsaved_work_from_last_time_is_offered_back()
+    public void Unsaved_work_from_last_time_is_simply_there_with_a_yellow_edge()
     {
         _projects.Recovery = Project.Create("Lost").AddCards("Forest", 2);
         var screen = Render<MainScreen>();
-        Assert.Contains("Lost", screen.Find(".banner").TextContent);
 
-        Button(screen, "Restore").Click();
-
+        Assert.Contains("Lost", screen.Find(".title").TextContent);
         Assert.Equal(2, screen.FindAll(".card").Count);
+        Assert.Single(screen.FindAll(".sheet.unsaved"));
         Assert.Empty(screen.FindAll(".banner"));
+    }
+
+    [Fact]
+    public void An_untouched_new_project_is_neither_saved_nor_unsaved()
+    {
+        var screen = Render<MainScreen>();
+        Assert.Empty(screen.FindAll(".sheet.saved, .sheet.unsaved, .save-state"));
+    }
+
+    [Fact]
+    public void Backs_are_hidden_until_asked_for_and_a_click_on_one_changes_it()
+    {
+        var screen = Render<MainScreen>();
+        Add(screen, "Forest", 2);
+        Assert.Empty(screen.FindAll(".back-side"));
+
+        Button(screen, "Show backs").Click();
+        Assert.Equal(2, screen.FindAll(".back-side").Count);
+        Assert.Empty(screen.FindAll("[data-card], .remove")); // art is chosen on the fronts
+        screen.Find(".back-side").Click();
+        Assert.Contains("ard back", screen.Find(".dialog h2").TextContent);
+        screen.Find(".dialog button.icon").Click();
+
+        Button(screen, "Show fronts").Click();
+        Assert.Equal(2, screen.FindAll("[data-card]").Count);
+    }
+
+    [Fact]
+    public void Dark_mode_is_a_switch_in_the_settings_and_is_remembered()
+    {
+        var screen = Render<MainScreen>();
+        Assert.Empty(screen.FindAll(".app.dark"));
+
+        screen.Find("button[aria-label=Settings]").Click();
+        Button(screen, "Dark mode").Click();
+        Assert.Single(screen.FindAll(".app.dark"));
+        Assert.True(_settings.Settings.IsDark);
+        Assert.Equal("true", screen.Find("[role=menuitemcheckbox]").GetAttribute("aria-checked")); // still open, to switch it back
+
+        Button(screen, "Dark mode").Click();
+        Assert.Empty(screen.FindAll(".app.dark"));
+    }
+
+    [Theory]
+    [InlineData("open", "Open a project")]
+    [InlineData("help", "Keyboard shortcuts")]
+    public async Task Shortcuts_open_windows(string action, string title)
+    {
+        var screen = Render<MainScreen>();
+        await screen.InvokeAsync(() => screen.Instance.OnShortcut(action));
+        Assert.Equal(title, screen.Find(".dialog h2").TextContent);
+    }
+
+    [Fact]
+    public void Escape_closes_a_menu()
+    {
+        var screen = Render<MainScreen>();
+        screen.Find("button[aria-label=Settings]").Click();
+        screen.Find(".menu-items").KeyDown("Escape");
+        Assert.Empty(screen.FindAll(".menu-items"));
     }
 
     [Fact]

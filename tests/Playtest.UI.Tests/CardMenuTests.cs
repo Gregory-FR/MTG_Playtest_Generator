@@ -35,6 +35,7 @@ public sealed class CardMenuTests : BunitContext
         Services.AddSingleton<IImageLibrary>(_images);
         Services.AddSingleton<IArtFinder>(new FakeFinder(ArtKind.Frame, FakeFinder.Option(ArtKind.Frame, "f")));
         Services.AddSingleton<ICardRemaker>(_remaker);
+        Services.AddScreenFakes();
         Services.AddPlaytestUi();
     }
 

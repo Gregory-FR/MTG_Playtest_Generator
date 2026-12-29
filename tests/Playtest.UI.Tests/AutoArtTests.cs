@@ -29,6 +29,7 @@ public sealed class AutoArtTests : BunitContext
         Services.AddSingleton<ICardDatabase>(new FakeCards());
         Services.AddSingleton<IImageLibrary>(new EmptyLibrary());
         foreach (var finder in finders) Services.AddSingleton(finder);
+        Services.AddScreenFakes();
         Services.AddPlaytestUi();
     }
 
@@ -37,9 +38,8 @@ public sealed class AutoArtTests : BunitContext
     {
         Use(_drive, _web); // registered out of order on purpose
         var screen = Render<MainScreen>();
-        screen.FindAll("button").First(b => b.TextContent == "Add cards").Click();
-        screen.Find(".dialog input").Input("Mossy Hollow");
-        screen.Find(".dialog form").Submit();
+        screen.Find("#add-card").Input("Mossy Hollow");
+        screen.Find(".add-panel form").Submit();
 
         screen.WaitForAssertion(() => Assert.Equal(["s"], Keys));
         screen.WaitForAssertion(() => Assert.NotNull(Workspace.Project.Cards[0].Art!.PreviewKey));

@@ -33,8 +33,8 @@
 .cc-edit input { height: 100%; padding: 0 2cqw; }
 .cc-edit textarea { flex: 1; padding: 1.2cqw 2cqw; font-size: max(3.8cqw, 14px); font-weight: 400; resize: none; }
 .cc-edit textarea.flavor { font-style: italic; }
-.cc-edit input:focus-visible, .cc-edit textarea:focus-visible { outline: none; box-shadow: 0 0 0 3px #7db7ff66; }
-.cc-edit.cc-text { padding: 1.5cqw; border-radius: 1.5cqw; background: var(--bar); box-shadow: 0 1cqw 4cqw #000a; }
+.cc-edit input:focus-visible, .cc-edit textarea:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent); }
+.cc-edit.cc-text { padding: 1.5cqw; border-radius: 1.5cqw; background: var(--bar); box-shadow: var(--float); }
 .cc-edit.cc-text label { flex: 2; min-height: 0; gap: .4cqw; font-size: max(2.6cqw, 11px); color: var(--ink); }
 .cc-edit.cc-text label:last-child { flex: 1; }
 .cc-edit.cc-realname input, .cc-edit.cc-artist input { font-size: max(3.4cqw, 14px); }
@@ -64,7 +64,7 @@
 .swatch.colourless { background: #aab0b6; } .swatch.artifact { background: #718798; } .swatch.land { background: #8f745b; }
 
 .cc-group .row { align-items: center; gap: .6rem; }
-.dialog .cc-file { position: relative; padding: .4rem .8rem; min-height: 2.3rem; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); cursor: pointer; white-space: nowrap; }
+.dialog .cc-file { position: relative; padding: .4rem .8rem; min-height: 2.3rem; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); cursor: pointer; white-space: nowrap; }
 .cc-file:hover { border-color: var(--quiet); }
 .cc-file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cc-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
