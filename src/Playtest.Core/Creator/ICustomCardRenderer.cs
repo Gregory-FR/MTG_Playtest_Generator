@@ -52,7 +52,7 @@ public interface ICustomCardRenderer
     /// <summary>False for a real frame never printed for such a card, or not in its colours.</summary>
     bool Suits(CustomFace face, string style);
 
-    /// <summary>Of a picture this many pixels in size, printed in the face's frame.</summary>
+    /// <summary>How sharp a picture this many pixels in size prints in the face's frame.</summary>
     int ArtDpi(CustomFace face, int width, int height);
 
     /// <summary>A small PNG, or null if there is no such symbol.</summary>
@@ -67,7 +67,7 @@ public static class RealStyles
     /// <summary>The usual one first.</summary>
     public static IEnumerable<FrameStyleInfo> RealStylesFor(this ICustomCardRenderer renderer, CustomFace face)
     {
-        // A land uses the same frames as everything else.
+        // Only planeswalkers, sagas and tokens have frames of their own.
         var kind = FrameStyleIds.For(face) is var id and not FrameStyleIds.Land and not FrameStyleIds.Standard ? id : null;
         return renderer.Styles.Where(s => s is { IsReal: true, IsRetired: false } && s.OnlyFor == kind && renderer.Suits(face, s.Id));
     }

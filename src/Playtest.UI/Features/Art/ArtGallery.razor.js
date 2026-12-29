@@ -1,4 +1,4 @@
-// So that only pictures in or near view are fetched and kept.
+// Only pictures in or near view are fetched and kept.
 let watcher = null, timer = 0, shown = null;
 
 export function watch(grid, gallery) {

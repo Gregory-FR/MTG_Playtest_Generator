@@ -31,7 +31,7 @@
     private readonly CancellationTokenSource _closing = new();
     private bool _isDrawing;
 
-    // Most of the time goes on downloads.
+    // Most of the time goes on downloads, so a few go on together.
     private const int AtOnce = 3;
 
     [Parameter, EditorRequired] public CustomFace Face { get; set; } = null!;

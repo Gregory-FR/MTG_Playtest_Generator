@@ -36,7 +36,6 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
         Begin(new ProjectHistory(Settings.NewProject()), saved: false);
         try
         {
-            // Unsaved work simply comes back, still unsaved.
             if (await projects.LoadRecoveryAsync() is { } unsaved)
                 Begin(ProjectHistory.OfUnsavedWork(Settings.WithNewBack(unsaved)), saved: (await projects.ListAsync()).Any(p => p.Id == unsaved.Id));
         }
@@ -83,7 +82,7 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
     /// <summary>The original stays as it was last saved.</summary>
     public async Task<bool> SaveAsAsync(string name)
     {
-        // Never saved, so there is no original to protect and it is just named.
+        // A project that was never saved has no original to protect, so it is just renamed.
         var (history, project) = (_history, Project);
         var next = HasBeenSaved ? project.CopyAs(name) : project.Rename(name);
         if (!await TryAsync(() => projects.SaveAsync(next), "The project couldn't be saved."))
@@ -185,10 +184,9 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
     /// <summary>Adds no undo step, as the person didn't choose it.</summary>
     public Task KeepFetchedAsync(ArtRef fetched) => AmendAsync(p => p.KeepFetched(fetched));
 
-    /// <summary>Undo then removes a new card in one step, not its art first.</summary>
+    /// <summary>Adds no undo step, so undo removes a new card at once and not its art first.</summary>
     public Task FillArtAsync(string name, ArtRef art) => AmendAsync(p => p.FillArt(name, art));
 
-    /// <summary>Everything undo and redo can bring back.</summary>
     public IEnumerable<Project> OtherSteps => _history.OtherSteps;
 
     /// <summary>So that undo fetches them again.</summary>

@@ -30,7 +30,7 @@ internal sealed record Lettering
     // Above and below the rules text.
     public double TextInset { get; init; } = 1.1;
     public double BadgeWidth { get; init; } = 7;
-    // The least for a row with a badge, so the badges never touch.
+    // The least height of a row with a badge, so the badges never touch.
     public double BadgeHeight { get; init; }
     public double RowGap { get; init; } = 1.5;
 

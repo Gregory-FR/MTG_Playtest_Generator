@@ -6,7 +6,7 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 
 function Test-App { try { Invoke-WebRequest $address -UseBasicParsing -TimeoutSec 5 | Out-Null; $true } catch { $false } }
 
-# Or the older copy would be shown instead of the new one. Unsaved work is kept for Restore.
+# An older copy that is still running would be shown instead of the new one. Unsaved work comes back by itself.
 if (Test-App) {
     Write-Host 'Closing the copy that is already running...'
     Get-Process -Name 'Playtest.Web', 'Playtest.Preview' -ErrorAction SilentlyContinue | Stop-Process -Force

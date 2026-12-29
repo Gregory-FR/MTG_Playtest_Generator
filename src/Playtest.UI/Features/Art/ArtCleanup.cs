@@ -6,7 +6,7 @@ using Playtest.UI.State;
 
 namespace Playtest.UI.Features.Art;
 
-/// <summary>Deletes pictures the app can fetch again, once no card, saved project, card made here or card back uses them.</summary>
+/// <summary>Only deletes pictures the app can fetch again, once no card, saved project, card made here or card back uses them.</summary>
 public sealed partial class ArtCleanup : IDisposable
 {
     // Long enough to flick on and back without fetching twice.
@@ -35,6 +35,7 @@ public sealed partial class ArtCleanup : IDisposable
         workspace.Changed += OnChanged;
     }
 
+    // What was looked at is kept until this is over, as the person may go back to it.
     public bool IsChoosing
     {
         get;
@@ -46,7 +47,7 @@ public sealed partial class ArtCleanup : IDisposable
         }
     }
 
-    // A card being made may use any picture and isn't saved yet.
+    // Nothing is deleted meanwhile, as the card may use any picture and isn't saved yet.
     public bool IsMaking
     {
         get;
@@ -79,7 +80,7 @@ public sealed partial class ArtCleanup : IDisposable
             return; // a file that can't be read may use any of them
         }
 
-        // Nothing below waits, so the open project can't change meanwhile.
+        // Nothing waits from here until the pictures are deleted, so the open project can't change meanwhile.
         if (IsMaking) return;
         _replaced.UnionWith(OnlyLookedAt());
         _replaced.RemoveWhere(k => !_library.Contains(k)); // a shared project can name anything

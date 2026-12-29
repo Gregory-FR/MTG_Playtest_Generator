@@ -26,7 +26,7 @@ internal sealed class SetSymbols(IFramePack pack, FrameParts parts)
     // Null if there is no such symbol.
     public string? FileFor(string symbol) => Find(symbol)?.File;
 
-    // Null if there is no such symbol, or it hasn't been fetched.
+    // Null if there is no symbol to draw. One from the frame pack must have been fetched, or this throws.
     public SetSymbol? Open(string symbol)
     {
         if (Find(symbol) is not var (file, rarity, isIcon)) return null;

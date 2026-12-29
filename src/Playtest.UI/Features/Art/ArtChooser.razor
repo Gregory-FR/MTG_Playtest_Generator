@@ -50,7 +50,7 @@ else if (_search is not null && Card is { } card)
     /// <summary>Another window is open over the sheet.</summary>
     [Parameter] public bool IsBlocked { get; set; }
 
-    /// <summary>It is already on the card, as plain art.</summary>
+    /// <summary>The art is already on the card, as plain art.</summary>
     [Parameter] public EventCallback<(Guid CardId, ArtOption Option, bool AllCopies)> OnNeedsFrame { get; set; }
 
     [Parameter] public EventCallback<Creator.CreateCardStart> OnEdit { get; set; }

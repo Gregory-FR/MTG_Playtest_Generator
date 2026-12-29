@@ -6,7 +6,7 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Real;
 
-// Reads plain shapes, flat or shaded. Links, scripts, style sheets and anything unknown are never followed or run: the file is refused.
+// Reads plain shapes, flat or shaded. Links, scripts, style sheets and anything unknown are never followed or run: they throw InvalidDataException.
 internal static partial class SimpleSvg
 {
     private const string Svg = "http://www.w3.org/2000/svg";

@@ -19,7 +19,7 @@ public sealed class FullSizePull(Workspace workspace, IEnumerable<IArtFinder> fi
     public int Total { get; private set; }
     public IReadOnlyList<Failure> Failures { get; private set; } = [];
 
-    /// <summary>True until the person closes the result.</summary>
+    /// <summary>True from the start of a run until the person closes its result.</summary>
     public bool HasNews { get; private set; }
 
     public int CardsWaiting => workspace.Project.Cards.Count(c => Waiting(c.Art) || Waiting(c.Back));

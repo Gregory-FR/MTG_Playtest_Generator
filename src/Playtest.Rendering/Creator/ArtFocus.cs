@@ -24,7 +24,7 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, b
     public RectMm Place(double pictureWidth, double pictureHeight, RectMm area, RectMm seen)
     {
         var least = Math.Max(area.Width / pictureWidth, area.Height / pictureHeight);
-        // Rather a little larger than a head behind the title, but no larger than that, as it goes soft.
+        // Rather a little larger than a head behind the title, but no larger than needed, as that makes it soft.
         for (var zoom = 1.0; zoom <= MostZoom; zoom += .02)
             if (Try(least * zoom) is { } fits)
                 return fits;

@@ -17,7 +17,7 @@ public interface IProjectStore
     /// <summary>Also discards any recovery copy.</summary>
     Task SaveAsync(Project project, CancellationToken cancel = default);
 
-    /// <summary>The original's recovery copy is kept.</summary>
+    /// <summary>The open project's recovery copy is kept.</summary>
     Task SaveCopyAsync(Project original, string name, CancellationToken cancel = default);
 
     Task DeleteAsync(Guid id, CancellationToken cancel = default);
