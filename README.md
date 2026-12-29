@@ -3,7 +3,8 @@
 A private desktop app for making Magic playtest cards for family use: design cards, lay them
 out on 3 x 3 sheets for a die cutter, and prepare MakePlayingCards uploads. No sales features.
 
-All app code is written for this project. Nothing is copied from other proxy tools.
+All app code is written for this project. Nothing is copied from other proxy tools. The pictures
+of real frames, their fonts and mana symbols are downloaded; see [Real frames](#real-frames).
 
 ## Layout
 
@@ -56,6 +57,20 @@ Every image from outside goes through `IImageSanitizer` before anything else may
 4. Only that new PNG is stored. The original is thrown away.
 
 The separate process has limits but not its own locked-down Windows account.
+
+## Real frames
+
+The real frames aren't in this repository. The app downloads each file the first time it is needed,
+from one fixed version of the public Investigamer/cardconjurer collection:
+
+1. `src/Playtest.Services/Frames/FramePack.txt` lists every file allowed, with its size and SHA-256.
+   Each was checked in quarantine before it was listed.
+2. A file that isn't exactly the listed one is thrown away unopened.
+3. Pictures then go through the same steps as any other image. Symbols are read by a small reader
+   that accepts plain shapes only. Fonts are used as they are.
+
+They are kept in the `frames` folder of the app's data. The artwork belongs to Wizards of the Coast,
+and is for private playtest cards only.
 
 ## Printing
 

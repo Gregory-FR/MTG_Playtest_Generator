@@ -150,7 +150,10 @@ public sealed class ArtChooserTests : BunitContext
 
         Button(screen, "Try other frames").Click();
         screen.WaitForAssertion(() => Assert.Equal("f", Keys[0]));
-        Assert.DoesNotContain(screen.FindAll("button"), b => b.TextContent.Trim() == "Try other frames");
+        Button(screen, "Back to printings").Click(); // in the same place, so the popup keeps its size
+        screen.WaitForAssertion(() => Assert.Equal("s", Keys[0]));
+        Button(screen, "Try other frames").Click();
+        screen.WaitForAssertion(() => Assert.Equal("f", Keys[0]));
         Assert.Equal("Scryfall:s", $"{_frames.LastCurrent?.Kind}:{_frames.LastCurrent?.Key}");
 
         screen.Find(".art-count").Click();

@@ -371,8 +371,8 @@ public sealed class CreateCardWindowTests : BunitContext
     public void Frame_and_colour_are_chosen_from_pictures()
     {
         var window = Open();
-        window.WaitForAssertion(() => Assert.Equal(2, Settled(window).FindAll(".cc-style img").Count));
-        Do(window, () => Settled(window).FindAll(".cc-style input")[1], e => e.Change("on"));
+        window.WaitForAssertion(() => Assert.Equal(3, Settled(window).FindAll(".cc-style img").Count));
+        Do(window, () => Settled(window).FindAll(".cc-style input")[2], e => e.Change("on"));
         Do(window, () => Settled(window).Find("[aria-label=Red]"), e => e.Click());
 
         var face = Settled(window).FindComponent<CardEditor>().Instance.Face;

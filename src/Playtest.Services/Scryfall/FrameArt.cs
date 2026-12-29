@@ -9,15 +9,14 @@ using Playtest.Services.Web;
 namespace Playtest.Services.Scryfall;
 
 /// <summary>
-/// Offers a card in every frame the app can draw, around the art the card has now. Only the art itself
-/// comes from Scryfall; the frame, text and symbols are drawn here.
+/// Offers a card in every real frame that suits it, around the art the card has now. The art comes from
+/// Scryfall and the frame from the frame pack; the card is put together here.
 /// </summary>
 /// <param name="images">May contact only <see cref="ScryfallArt.ImageHost"/>.</param>
 public sealed class FrameArt(ScryfallApi api, AllowedHttp images, ICardDatabase cards, ICustomCardRenderer renderer, IImageLibrary library) : IArtFinder, IDisposable
 {
     private const double PreviewDpi = 220;
     private const long MaxImageBytes = 30 * 1024 * 1024;
-    private static readonly string[] ForOneType = [FrameStyleIds.Land, FrameStyleIds.Planeswalker, FrameStyleIds.Saga, FrameStyleIds.Token];
 
     // The art's address to its key in the library. All the frames of a card share one picture.
     private readonly ConcurrentDictionary<Uri, string> _fetched = new();
@@ -48,12 +47,13 @@ public sealed class FrameArt(ScryfallApi api, AllowedHttp images, ICardDatabase 
         if (chosen is not var (art, artist)) return [];
 
         var (width, height) = await SizeAsync(await FetchArtAsync(art, cancel), cancel);
-        var special = FrameStyleIds.For(face.TypeLine);
+        // Planeswalkers, sagas and tokens have frames of their own. A land uses the same ones as everything else.
+        var kind = FrameStyleIds.For(face.TypeLine) is var id and not FrameStyleIds.Land and not FrameStyleIds.Standard ? id : null;
         return [.. renderer.Styles
-            .Where(s => !ForOneType.Contains(s.Id) || s.Id == special)
+            .Where(s => s.IsReal && s.OnlyFor == kind)
             .Select(s => new ArtOption(
                 new ArtRef(ArtKind.Frame, new Plan(s.Id, art, artist, cardName).Key, $"{s.Name} frame"), $"{s.Name} frame",
-                artist.Length == 0 ? "Drawn by this app" : $"Art by {artist}")
+                artist.Length == 0 ? "Real frame" : $"Art by {artist}")
             {
                 Dpi = renderer.ArtDpi(face with { Style = s.Id }, width, height),
             })];

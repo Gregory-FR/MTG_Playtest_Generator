@@ -1,0 +1,128 @@
+using System.Text;
+using Playtest.Core.Creator;
+using Playtest.Core.Images;
+using Playtest.Rendering.Creator;
+using Playtest.Rendering.Creator.Real;
+using SkiaSharp;
+
+namespace Playtest.Rendering.Tests.Creator;
+
+public sealed class RealFrameTests
+{
+    private readonly FakeFramePack _pack = new();
+
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    private CustomCardRenderer Renderer(FakeFramePack? pack = null)
+    {
+        var parts = new FrameParts(pack ?? _pack);
+        return new CustomCardRenderer(new NoArt(), new FrameStyles(RealFrames.All(parts)), parts);
+    }
+
+    private static CustomFace Face(string cost, string type = "Creature — Elf", string text = "{T}: Draw a card.") =>
+        new() { Name = "Mossy Hollow", ManaCost = cost, TypeLine = type, RulesText = text, Style = "real-modern" };
+
+    public static TheoryData<string> Styles => [.. RealFrames.Plans.Select(p => p.Id)];
+
+    [Theory, MemberData(nameof(Styles))]
+    public async Task Every_frame_draws_every_kind_of_card_without_running_off_it(string style)
+    {
+        CustomFace[] faces =
+        [
+            Face("{2}{G/U}{W/P}") with { FlavorText = "\"Words.\"\n—Someone", Power = "2", Toughness = "3", Artist = "A" }, Face("{U}{R}"), Face("{W}{U}{B}"),
+            Face("{3}", "Legendary Artifact — Vehicle"), Face("{10}", "Creature — Eldrazi"), Face("", "Land — Island Mountain"), Face("", "Land", "{T}: Add {G}."),
+            Face("{U}", "Legendary Planeswalker — Mage", "+1: Draw.\n0: Untap.\n−7: Win.") with { Loyalty = "3" }, Face("{R}", "Enchantment — Saga", "(As this Saga enters.)\nI, II — Draw.\nIII — Win."),
+        ];
+        foreach (var face in faces)
+        {
+            var drawn = await Renderer().DrawAsync(face with { Style = style }, 60, Cancel);
+            Assert.NotEmpty(drawn.Png);
+            Assert.All(drawn.Regions.Where(r => r.Part != CardPart.Art), r => Assert.True(r.Area is { X: >= 2, Y: >= 2, Right: <= 61, Bottom: <= 87 }, $"{r}"));
+            Assert.DoesNotContain(drawn.Warnings, w => w.Part != CardPart.Art);
+        }
+    }
+
+    [Theory]
+    [InlineData("{1}{U}{R}", "Creature", "", "ur", false)]
+    [InlineData("{R}{W}", "Creature", "", "rw", false)]
+    [InlineData("{W}{U}{B}", "Creature", "", "m", false)]
+    [InlineData("", "Land — Island Swamp", "({T}: Add {U} or {B}.)", "ub", true)]
+    [InlineData("", "Land", "{T}: Add one mana of any color.", "m", true)]
+    [InlineData("", "Land", "{2}{R}, {T}: Draw a card. {T}: Add {C}.", "", true)]
+    public void Colours_are_worked_out_as_on_real_cards(string cost, string type, string text, string colours, bool isLand)
+    {
+        var look = RealLook.For(Face(cost, type, text));
+        Assert.Equal((colours, isLand), (look.Colours, look.IsLand));
+    }
+
+    [Fact]
+    public async Task Two_colours_share_the_frame_left_and_right()
+    {
+        using var card = SKBitmap.Decode((await Renderer().DrawAsync(Face("{U}{R}"), 60, Cancel)).Png);
+        Assert.Equal((new SKColor(0, 0, 255), new SKColor(255, 0, 0)), (card.GetPixel(2, card.Height - 3), card.GetPixel(card.Width - 3, card.Height - 3)));
+    }
+
+    [Fact]
+    public async Task Only_the_files_a_card_needs_are_fetched()
+    {
+        await Renderer().DrawAsync(Face("{R}", "Legendary Creature — Elf"), 60, Cancel);
+        Assert.Contains("img/frames/m15/new/r.png", _pack.Fetched);
+        Assert.Contains("img/frames/m15/crowns/new/r.png", _pack.Fetched);
+        Assert.Contains("img/manaSymbols/t.svg", _pack.Fetched);
+        Assert.DoesNotContain("img/frames/m15/new/u.png", _pack.Fetched);
+        Assert.InRange(_pack.Fetched.Count, 5, 15);
+    }
+
+    [Fact]
+    public async Task Text_stays_clear_of_the_corner_box()
+    {
+        var face = Face("{W}", text: string.Join('\n', Enumerable.Repeat("Whenever this creature attacks, draw a card and then discard a card.", 4))) with { FlavorText = "*Words* that go right across to the far side of the card." };
+        await Renderer().DrawAsync(face, 60, Cancel); // loads the fonts
+        var style = RealFrames.All(new FrameParts(_pack))[0];
+        var layout = style.Layout(face, FramePalette.For(face));
+        var l = layout.Letters;
+        var rows = TextRows.For(face, BadgeKind.None);
+        for (var words = 1; words < 12; words++)
+        {
+            var longer = face with { FlavorText = string.Join(' ', Enumerable.Repeat("going across", words)), Power = "2", Toughness = "2" };
+            var mine = layout;
+            Assert.False(FaceText.Prepare(longer, ref mine).Block.Touches(layout.Stats), $"{words}");
+        }
+        Assert.True(TextBlock.Fit(rows, layout.Text, l.TitleSize, 3, letters: l).Touches(layout.Text));
+    }
+
+    [Theory]
+    [InlineData("<svg xmlns='http://www.w3.org/2000/svg'><script>x</script></svg>")]
+    [InlineData("<svg xmlns='http://www.w3.org/2000/svg'><image href='https://example.com/a.png'/></svg>")]
+    [InlineData("<!DOCTYPE svg [<!ENTITY a 'b'>]><svg xmlns='http://www.w3.org/2000/svg'><path d='&a;'/></svg>")]
+    [InlineData("<html/>")]
+    [InlineData("MZ")]
+    public void A_symbol_with_anything_but_shapes_is_refused(string svg) =>
+        Assert.Throws<InvalidDataException>(() => SimpleSvg.Read(Encoding.UTF8.GetBytes(svg)));
+
+    [Fact]
+    public void Symbol_shapes_can_be_grouped_moved_and_coloured()
+    {
+        using var picture = SimpleSvg.Read(Encoding.UTF8.GetBytes("""
+            <!DOCTYPE svg PUBLIC "x" "http://example.com/x.dtd">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="10 10 100 100"><g transform="translate(10,10) scale(2)" style="fill:#00ff00"><polygon points="0,0 25,0 25,50 0,50"/></g></svg>
+            """));
+        using var bitmap = new SKBitmap(100, 100);
+        using (var canvas = new SKCanvas(bitmap))
+            canvas.DrawPicture(picture);
+        Assert.Equal((new SKColor(0, 255, 0), SKColors.Empty), (bitmap.GetPixel(25, 50), bitmap.GetPixel(75, 50)));
+    }
+
+    [Theory]
+    [InlineData("\"Hi,\" it's Bob's \"dog.\"", "“Hi,” it’s Bob’s “dog.”")]
+    [InlineData("—\"Love\"", "—“Love”")]
+    [InlineData("(\"a\")", "(“a”)")]
+    public void Quote_marks_are_curly_on_real_frames(string typed, string printed) => Assert.Equal(printed, TextRows.Curl(typed));
+
+    private sealed class NoArt : IImageLibrary
+    {
+        public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default) => throw new NotSupportedException();
+        public bool Contains(string key) => false;
+        public Stream OpenRead(string key) => throw new NotSupportedException();
+    }
+}

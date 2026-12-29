@@ -14,13 +14,14 @@ internal sealed record TextRow(string? Badge, IReadOnlyList<string> Paragraphs)
 /// <summary>Text with symbols in it, wrapped on words and sized to fit a box.</summary>
 internal sealed class TextBlock
 {
-    private const double LineHeight = 1.13, ParagraphGap = .38, SymbolSize = .92, SymbolGap = .07;
+    private const double SymbolGap = .07;
 
     /// <summary>A piece of a word: text, or a symbol's code.</summary>
     internal readonly record struct Piece(string Text, bool IsSymbol, bool IsItalic, double Width);
     internal readonly record struct PlacedPiece(Piece Piece, double X, double Baseline);
     internal sealed record PlacedRow(TextRow Row, RectMm Area);
 
+    private Lettering Letters { get; init; } = Lettering.Own;
     private readonly List<PlacedPiece> _pieces = [];
     private readonly List<PlacedRow> _rows = [];
 
@@ -36,21 +37,21 @@ internal sealed class TextBlock
     internal IReadOnlyList<PlacedPiece> Pieces => _pieces;
 
     /// <summary>The height the text needs when nothing makes it shrink.</summary>
-    public static double HeightAt(double size, IReadOnlyList<TextRow> rows, double width, double badgeWidth, double rowGap)
+    public static double HeightAt(double size, IReadOnlyList<TextRow> rows, double width, double badgeWidth, double rowGap, Lettering? letters = null)
     {
-        var block = new TextBlock { Size = size };
-        return rows.Sum(r => block.Measure(r, width - (r.Badge is null ? 0 : badgeWidth))) + rowGap * Math.Max(0, rows.Count - 1);
+        var block = new TextBlock { Size = size, Letters = letters ?? Lettering.Own };
+        return rows.Sum(r => block.RowHeight(r, width - (r.Badge is null ? 0 : badgeWidth))) + rowGap * Math.Max(0, rows.Count - 1);
     }
 
     /// <summary>The largest text, between the two sizes, that fits.</summary>
-    public static TextBlock Fit(IReadOnlyList<TextRow> rows, RectMm box, double maxSize, double minSize, double badgeWidth = 0, double rowGap = 0)
+    public static TextBlock Fit(IReadOnlyList<TextRow> rows, RectMm box, double maxSize, double minSize, double badgeWidth = 0, double rowGap = 0, Lettering? letters = null)
     {
         var size = maxSize;
-        while (size > minSize && HeightAt(size, rows, box.Width, badgeWidth, rowGap) > box.Height)
+        while (size > minSize && HeightAt(size, rows, box.Width, badgeWidth, rowGap, letters) > box.Height)
             size = Math.Max(minSize, size - .05);
 
-        var block = new TextBlock { Size = size };
-        var needed = HeightAt(size, rows, box.Width, badgeWidth, rowGap);
+        var block = new TextBlock { Size = size, Letters = letters ?? Lettering.Own };
+        var needed = HeightAt(size, rows, box.Width, badgeWidth, rowGap, letters);
         block.Fits = needed <= box.Height + .01;
 
         // Rows with badges share spare space between them. Plain text sits in the middle.
@@ -61,8 +62,8 @@ internal sealed class TextBlock
         foreach (var row in rows)
         {
             var indent = row.Badge is null ? 0 : badgeWidth;
-            var height = block.Measure(row, box.Width - indent);
-            block.Place(row, box.X + indent, y + each / 2, box.Width - indent);
+            var height = block.RowHeight(row, box.Width - indent);
+            block.Place(row, box.X + indent, y + (height + each - block.Measure(row, box.Width - indent)) / 2, box.Width - indent);
             block._rows.Add(new PlacedRow(row, new RectMm(box.X, y, box.Width, height + each)));
             y += height + each + rowGap;
         }
@@ -75,20 +76,26 @@ internal sealed class TextBlock
         foreach (var (piece, x, baseline) in _pieces)
         {
             if (piece.IsSymbol)
-                ManaSymbols.Draw(canvas, piece.Text, x + SymbolGap * Size / 2, baseline - Size * .32, Size * SymbolSize);
+                ManaSymbols.Draw(canvas, piece.Text, x + SymbolGap * Size / 2, baseline - Size * .32, Size * Letters.SymbolSize, Letters.Symbols);
             else
-                Pen.Text(canvas, piece.IsItalic ? TextRole.RulesItalic : TextRole.Rules, piece.Text, x, baseline, Size, ink);
+                Pen.Text(canvas, piece.IsItalic ? Letters.Italic : Letters.Rules, piece.Text, x, baseline, Size, ink);
         }
     }
 
     /// <summary>Lines of flavour text, such as a quote and who said it, stay together.</summary>
-    private double Gap(TextRow row) => row.IsFlavor ? 0 : ParagraphGap * Size;
+    private double Gap(TextRow row) => row.IsFlavor ? 0 : Letters.ParagraphGap * Size;
+
+    private double RowHeight(TextRow row, double width) => Math.Max(Measure(row, width), row.Badge is null ? 0 : Letters.BadgeHeight);
+
+    /// <summary>True if any of the text runs into this area.</summary>
+    public bool Touches(RectMm area) => _pieces.Any(p =>
+        p.X < area.Right && p.X + p.Piece.Width > area.X && p.Baseline > area.Y && p.Baseline - Size * .7 < area.Bottom);
 
     private double Measure(TextRow row, double width)
     {
         var height = 0.0;
         foreach (var paragraph in row.Paragraphs)
-            height += (height > 0 ? Gap(row) : 0) + Wrap(paragraph, row.IsFlavor, width).Count * LineHeight * Size;
+            height += (height > 0 ? Gap(row) : 0) + Wrap(paragraph, row.IsFlavor, width).Count * Letters.LineHeight * Size;
         return height;
     }
 
@@ -108,7 +115,7 @@ internal sealed class TextBlock
                         at += piece.Width;
                     }
                 }
-                y += LineHeight * Size;
+                y += Letters.LineHeight * Size;
             }
             y += Gap(row);
         }
@@ -117,7 +124,7 @@ internal sealed class TextBlock
     /// <summary>Lines of words, each with the space before it.</summary>
     private List<List<(List<Piece> Word, double Space)>> Wrap(string paragraph, bool isFlavor, double width)
     {
-        var space = Pen.Measure(TextRole.Rules, "n n", Size) - Pen.Measure(TextRole.Rules, "nn", Size);
+        var space = Pen.Measure(Letters.Rules, "n n", Size) - Pen.Measure(Letters.Rules, "nn", Size);
         var lines = new List<List<(List<Piece>, double)>> { new() };
         var used = 0.0;
         foreach (var word in Words(paragraph, isFlavor).SelectMany(w => BreakIfTooLong(w, width)))
@@ -156,7 +163,7 @@ internal sealed class TextBlock
             Finish(i);
             if (symbol is { } found)
             {
-                word.Add(new Piece(found.Code, true, false, (ManaSymbols.Width(found.Code) * SymbolSize + SymbolGap) * Size));
+                word.Add(new Piece(found.Code, true, false, (ManaSymbols.Width(found.Code) * Letters.SymbolSize + SymbolGap) * Size));
                 start = found.Next;
                 i = found.Next - 1;
             }
@@ -181,7 +188,7 @@ internal sealed class TextBlock
     }
 
     private Piece TextPiece(string text, bool isItalic) =>
-        new(text, false, isItalic, Pen.Measure(isItalic ? TextRole.RulesItalic : TextRole.Rules, text, Size));
+        new(text, false, isItalic, Pen.Measure(isItalic ? Letters.Italic : Letters.Rules, text, Size));
 
     /// <summary>A single word wider than the box, or text in a language without spaces, breaks between characters.</summary>
     private IEnumerable<List<Piece>> BreakIfTooLong(List<Piece> word, double width)

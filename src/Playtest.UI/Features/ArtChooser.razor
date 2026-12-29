@@ -15,7 +15,8 @@
     else
     {
         <ArtPopup @key="_opening" @ref="_popup" Card="card" Search="_search" Copies="Copies" AllCopies="_allCopies" AllCopiesChanged="SetAllCopiesAsync"
-                  OnStep="Step" OnGallery="OpenGallery" OnTryFrames="@(Finders.Any(f => f.Handles(AnyFrame)) ? EventCallback.Factory.Create(this, TryFramesAsync) : default)" OnPicture="Workspace.KeepFetchedAsync"
+                  OnStep="Step" OnGallery="OpenGallery" OnTryFrames="@(Finders.Any(f => f.Handles(AnyFrame)) ? EventCallback.Factory.Create(this, TryFramesAsync) : default)" OnLeaveFrames="LeaveFramesAsync"
+                  OnPicture="Workspace.KeepFetchedAsync"
                   OnFrame="@(OnNeedsFrame.HasDelegate ? EventCallback.Factory.Create<ArtOption>(this, FrameAsync) : default)" />
     }
 }
@@ -116,6 +117,15 @@
         if (search != _search || _isGalleryOpen) return; // moved on meanwhile
         if (search.Options.FirstOrDefault(o => o.Art.Kind == ArtKind.Frame) is { } first)
             await UseAsync(first.Art, _allCopies, MergeKey);
+    }
+
+    /// <summary>Back to the art the card had when the search began, or else the first there is.</summary>
+    private async Task LeaveFramesAsync()
+    {
+        if (_search is not { } search) return;
+        var back = search.Start is { Kind: not ArtKind.Frame } start ? start : search.Options.FirstOrDefault(o => o.Art.Kind != ArtKind.Frame)?.Art;
+        if (back is not null)
+            await UseAsync(back, _allCopies, MergeKey);
     }
 
     [JSInvokable]

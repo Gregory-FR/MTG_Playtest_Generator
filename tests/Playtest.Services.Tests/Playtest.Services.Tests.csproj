@@ -4,4 +4,7 @@
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Playtest.Rendering.Tests/Creator/FakeFramePack.cs" Link="Scryfall/FakeFramePack.cs" />
+  </ItemGroup>
 </Project>

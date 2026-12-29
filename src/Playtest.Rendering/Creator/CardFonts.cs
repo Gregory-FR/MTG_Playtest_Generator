@@ -3,18 +3,24 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator;
 
-public enum TextRole { Title, Rules, RulesItalic, SmallPrint, Symbol }
+public enum TextRole
+{
+    Title, Rules, RulesItalic, SmallPrint, Symbol,
+
+    // Used only by frames from the frame pack, which brings these fonts with it.
+    Beleren, BelerenCaps, Plantin, PlantinItalic, Matrix, Medieval, Gotham,
+}
 
 /// <summary>
-/// The only place that chooses fonts. The app brings none of its own, so it uses the first
-/// of these that the PC has, and text can look a little different from one PC to another.
+/// The only place that chooses fonts. Apart from the frame pack's, the app uses the first of
+/// these that the PC has, so text can look a little different from one PC to another.
 /// </summary>
 internal static class CardFonts
 {
     private static readonly string[] Serif = ["Cambria", "Caladea", "Constantia", "Georgia", "Charter", "Bitstream Charter", "Liberation Serif", "Times New Roman", "DejaVu Serif"];
     private static readonly string[] Sans = ["Segoe UI", "Carlito", "Inter", "Helvetica Neue", "Arial", "Liberation Sans", "DejaVu Sans"];
 
-    private static readonly Dictionary<TextRole, SKTypeface> Chosen = new()
+    private static readonly ConcurrentDictionary<TextRole, SKTypeface> Chosen = new()
     {
         [TextRole.Title] = Find(Serif, SKFontStyle.Bold),
         [TextRole.Rules] = Find(Serif, SKFontStyle.Normal),
@@ -25,10 +31,21 @@ internal static class CardFonts
 
     private static readonly ConcurrentDictionary<(TextRole, int), SKTypeface> ForCharacter = new();
 
+    /// <summary>Uses a font from the frame pack. The first one given for a role stays, so text already measured keeps its size.</summary>
+    public static void Supply(TextRole role, Func<SKTypeface> open)
+    {
+        if (role < TextRole.Beleren)
+            throw new ArgumentOutOfRangeException(nameof(role));
+        Chosen.GetOrAdd(role, _ => open());
+    }
+
+    private static SKTypeface For(TextRole role) => Chosen.TryGetValue(role, out var font)
+        ? font : throw new InvalidOperationException($"The {role} font hasn't been loaded.");
+
     /// <summary>Splits text where the font has to change because the first choice lacks a character.</summary>
     public static IEnumerable<(SKTypeface Typeface, string Text)> Runs(TextRole role, string text)
     {
-        var first = Chosen[role];
+        var first = For(role);
         if (Has(first, text))
         {
             yield return (first, text);
@@ -62,7 +79,7 @@ internal static class CardFonts
 
     private static SKTypeface Substitute((TextRole Role, int Character) key)
     {
-        var first = Chosen[key.Role];
+        var first = For(key.Role);
         return Has(first, char.ConvertFromUtf32(key.Character))
             ? first
             : SKFontManager.Default.MatchCharacter(null, first.FontStyle, null, key.Character) ?? first;

@@ -2,7 +2,17 @@ using Playtest.Core.Layout;
 
 namespace Playtest.Core.Creator;
 
-public sealed record FrameStyleInfo(string Id, string Name);
+public sealed record FrameStyleInfo(string Id, string Name)
+{
+    /// <summary>Made from pictures of real frames, not drawn by the app.</summary>
+    public bool IsReal { get; init; }
+
+    /// <summary>No longer offered, but cards saved with it are still drawn.</summary>
+    public bool IsRetired { get; init; }
+
+    /// <summary>One of <see cref="FrameStyleIds"/>, for a frame that only suits that kind of card.</summary>
+    public string? OnlyFor { get; init; }
+}
 
 /// <summary>A part of a card that can be edited where it is drawn.</summary>
 public enum CardPart { Art, Title, RealName, ManaCost, TypeLine, Text, Stats, Artist }

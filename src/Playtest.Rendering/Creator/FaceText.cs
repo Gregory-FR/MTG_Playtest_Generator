@@ -12,7 +12,9 @@ internal sealed class FaceText
     /// <summary>Below this, in millimetres, print is hard to read across a table. About 6 points.</summary>
     private const double ReadableSize = 2.1;
     private const double SmallestSize = 1.6;
-    private const double Inset = 1.5, TextInset = 1.1, BadgeWidth = 7, RowGap = 1.5;
+
+    private double Inset => _layout.Letters.Inset;
+    private double CostSize => _layout.Letters.CostSize;
 
     private readonly CustomFace _face;
     private readonly FrameLayout _layout;
@@ -23,17 +25,24 @@ internal sealed class FaceText
     private readonly RectMm? _realName;
     private readonly double _costWidth;
 
-    private readonly record struct Line(TextRole Role, string Text, double X, double Baseline, double Size, double Squeeze, SKColor? Ink);
+    private readonly record struct Line(TextRole Role, string Text, double X, double Baseline, double Size, double Squeeze, SKColor? Ink)
+    {
+        public bool IsShadowed { get; init; }
+    }
 
     public IReadOnlyList<CardRegion> Regions => _regions;
     public IReadOnlyList<CardWarning> Warnings => _warnings;
+    internal TextBlock Block => _block;
 
     public static FaceText Prepare(CustomFace face, ref FrameLayout layout)
     {
+        var l = layout.Letters;
+        if (l.HasCurlyQuotes)
+            face = face with { Name = TextRows.Curl(face.Name), Nickname = face.Nickname is { } nickname ? TextRows.Curl(nickname) : null, RulesText = TextRows.Curl(face.RulesText), FlavorText = TextRows.Curl(face.FlavorText.Replace("*", "")) };
         var rows = TextRows.For(face, layout.Badges);
         if (layout.ShrinkTextTo is not null)
             layout = layout.WithTextHeight(!layout.HasText ? 0
-                : TextBlock.HeightAt(layout.MaxTextSize, rows, layout.Text.Width - 2 * Inset, BadgeWidth, RowGap) + 2 * TextInset + (layout.Badges == BadgeKind.None ? 0 : 1.5 * rows.Count));
+                : TextBlock.HeightAt(layout.MaxTextSize, rows, layout.Text.Width - 2 * l.Inset, l.BadgeWidth, l.RowGap, l) + 2 * l.TextInset + (layout.Badges == BadgeKind.None ? 0 : 1.5 * rows.Count));
         return new FaceText(face, layout, rows);
     }
 
@@ -44,12 +53,19 @@ internal sealed class FaceText
         _regions.Add(new(CardPart.Art, layout.Art));
         _costWidth = PrepareTitle();
         _realName = PrepareRealName();
-        AddLine(CardPart.TypeLine, "type line", TextRole.Title, face.TypeLine.Trim(), layout.Type, 2.75, false, layout.TitleInk);
+        AddLine(CardPart.TypeLine, "type line", layout.Letters.Type, face.TypeLine.Trim(), layout.Type, layout.Letters.TypeSize, false, layout.TypeInk ?? layout.TitleInk);
         _regions.Add(new(CardPart.TypeLine, layout.Type));
 
         var box = layout.Text;
-        var inside = new RectMm(box.X + Inset, box.Y + TextInset, box.Width - 2 * Inset, box.Height - 2 * TextInset);
-        _block = TextBlock.Fit(rows, inside, layout.MaxTextSize, SmallestSize, BadgeWidth, RowGap);
+        var l = layout.Letters;
+        var inside = new RectMm(box.X + Inset, box.Y + l.TextInset, box.Width - 2 * Inset, box.Height - 2 * l.TextInset);
+        _block = TextBlock.Fit(rows, inside, layout.MaxTextSize, SmallestSize, l.BadgeWidth, l.RowGap, l);
+        if (layout.Real is not null && face.Stats.Length > 0)
+        {
+            // Real cards keep their text clear of the corner box. Raise it a little at a time until it is.
+            for (var less = .4; _block.Touches(layout.Stats) && less <= 6; less += .4)
+                _block = TextBlock.Fit(rows, inside with { Height = inside.Height - less }, layout.MaxTextSize, SmallestSize, l.BadgeWidth, l.RowGap, l);
+        }
         _regions.Add(new(CardPart.Text, layout.HasText ? layout.Text : new(layout.Type.X, layout.Type.Y - 8, layout.Type.Width, 7)));
         CheckText();
 
@@ -67,18 +83,18 @@ internal sealed class FaceText
         DrawRows(canvas, colours);
         DrawStatsBox(canvas, colours);
         foreach (var line in _lines)
-            Pen.Text(canvas, line.Role, line.Text, line.X, line.Baseline, line.Size, line.Ink ?? _layout.BoxInk, line.Squeeze);
+            Pen.Text(canvas, line.Role, line.Text, line.X, line.Baseline, line.Size, line.Ink ?? _layout.BoxInk, line.Squeeze, line.IsShadowed ? _layout.Letters.Shadow : null);
         DrawCost(canvas);
         if (_layout.Emblem is { } emblem)
         {
             using var ring = Pen.Fill(colours.Deep);
             canvas.DrawCircle((float)emblem.Area.CentreX, (float)emblem.Area.CentreY, (float)emblem.Area.Width / 2, ring);
             var size = emblem.Area.Width - 1;
-            ManaSymbols.Draw(canvas, emblem.Code, emblem.Area.CentreX - size / 2, emblem.Area.CentreY, size);
+            ManaSymbols.Draw(canvas, emblem.Code, emblem.Area.CentreX - size / 2, emblem.Area.CentreY, size, _layout.Letters.Symbols);
         }
     }
 
-    private const double CostSize = 3.7, CostGap = .25;
+    private const double CostGap = .25;
 
     private double PrepareTitle()
     {
@@ -86,7 +102,7 @@ internal sealed class FaceText
         var codes = ManaText.Cost(_face.ManaCost);
         var width = codes.Sum(c => ManaSymbols.Width(c) * CostSize + CostGap);
         width = Math.Min(width, bar.Width * .6);
-        AddLine(CardPart.Title, "name", TextRole.Title, _face.Title, bar with { Width = bar.Width - (width > 0 ? width + 1 : 0) }, 3.7, _layout.CentreTitle, _layout.TitleInk);
+        AddLine(CardPart.Title, "name", _layout.Letters.Title, _face.Title, bar with { Width = bar.Width - (width > 0 ? width + 1 : 0) }, _layout.Letters.TitleSize, _layout.CentreTitle, _layout.TitleInk);
 
         // The cost always has somewhere to click, even when there isn't one, but not on top of the name.
         var spare = bar.Right - _lines.Select(l => l.X + Pen.Measure(l.Role, l.Text, l.Size) * l.Squeeze).LastOrDefault(bar.X);
@@ -116,7 +132,7 @@ internal sealed class FaceText
     {
         _regions.Add(new(CardPart.Stats, _layout.Stats));
         if (_face.Stats.Length > 0)
-            AddLine(CardPart.Stats, "bottom corner", TextRole.Title, _face.Stats, _layout.Stats, 4, true, _layout.StatsBox?.Ink);
+            AddLine(CardPart.Stats, "bottom corner", _layout.Letters.Stats, _face.Stats, _layout.Stats, _layout.Letters.StatsSize, true, _layout.StatsBox?.Ink);
     }
 
     private void PrepareSmallPrint()
@@ -128,8 +144,8 @@ internal sealed class FaceText
         var ink = _layout.SmallPrintInk;
         var width = area.Width;
         if (artist.Length > 0)
-            _lines.Add(FitLine(TextRole.SmallPrint, $"Art: {artist}", area.X, area.Y + 1.75, width, size, size * .8, ink));
-        _lines.Add(FitLine(TextRole.SmallPrint, SmallPrintLine, area.X, area.Y + 4.1, width, size, size * .8, ink));
+            _lines.Add(FitLine(_layout.Letters.SmallPrint, $"{_layout.Letters.ArtistBefore}{artist}", area.X, area.Y + 1.75, width, size, size * .8, ink) with { IsShadowed = true });
+        _lines.Add(FitLine(_layout.Letters.SmallPrint, SmallPrintLine, area.X, area.Y + 4.1, width, size, size * .8, ink) with { IsShadowed = true });
     }
 
     private void AddLine(CardPart part, string what, TextRole role, string text, RectMm box, double size, bool isCentred, SKColor? ink = null, double smallest = 2)
@@ -139,6 +155,7 @@ internal sealed class FaceText
         var width = Pen.Measure(role, line.Text, line.Size) * line.Squeeze;
         _lines.Add(line with
         {
+            IsShadowed = part is not CardPart.RealName,
             X = isCentred ? box.CentreX - width / 2 : box.X + Inset,
             Baseline = box.CentreY + line.Size * Pen.CapHeight / 2,
         });
@@ -199,10 +216,16 @@ internal sealed class FaceText
         if (codes.Count == 0) return;
         var natural = codes.Sum(c => ManaSymbols.Width(c) * CostSize + CostGap);
         var scale = _costWidth / natural; // a very long cost is drawn smaller
-        var x = _layout.Title.Right - 1.2 - _costWidth;
+        var x = _layout.Title.Right - _layout.Letters.CostInset - _costWidth;
         foreach (var code in codes)
         {
-            ManaSymbols.Draw(canvas, code, x, _layout.Title.CentreY, CostSize * scale);
+            if (_layout.Letters.HasCostShadow)
+            {
+                using var shadow = Pen.Fill(SKColors.Black);
+                var radius = CostSize * scale / 2;
+                canvas.DrawCircle((float)(x + radius - .1), (float)(_layout.Title.CentreY + .22), (float)radius, shadow);
+            }
+            ManaSymbols.Draw(canvas, code, x, _layout.Title.CentreY, CostSize * scale, _layout.Letters.Symbols);
             x += (ManaSymbols.Width(code) * CostSize + CostGap) * scale;
         }
     }
@@ -210,6 +233,12 @@ internal sealed class FaceText
     private void DrawRows(SKCanvas canvas, FramePalette colours)
     {
         if (!_layout.HasText) return;
+        if (_layout.Real is { } real)
+        {
+            real.DrawRows(canvas, _layout, _block);
+            _block.Draw(canvas, _layout.BoxInk);
+            return;
+        }
         canvas.Save();
         // Far too much text must not run over the small print or off the card.
         canvas.ClipRect(_layout.Text.ToSkia());
@@ -221,13 +250,13 @@ internal sealed class FaceText
             if (i > 0)
             {
                 using var line = Pen.Line(rule, .18);
-                var y = (float)(area.Y - RowGap / 2);
+                var y = (float)(area.Y - _layout.Letters.RowGap / 2);
                 // Flavour text gets a short centred rule; abilities are divided right across.
                 var cut = row.IsFlavor && row.Badge is null ? area.Width * .3 : 0;
                 canvas.DrawLine((float)(area.X + cut), y, (float)(area.Right - cut), y, line);
             }
             if (row.Badge is { } badge)
-                DrawBadge(canvas, badge, new RectMm(area.X - .7, area.CentreY - 1.9, BadgeWidth - .5, 3.8), colours);
+                DrawBadge(canvas, badge, new RectMm(area.X - .7, area.CentreY - 1.9, _layout.Letters.BadgeWidth - .5, 3.8), colours);
         }
         _block.Draw(canvas, _layout.BoxInk);
         canvas.Restore();
@@ -246,6 +275,11 @@ internal sealed class FaceText
     private void DrawStatsBox(SKCanvas canvas, FramePalette colours)
     {
         if (_face.Stats.Length == 0) return;
+        if (_layout.Real is { } real)
+        {
+            real.DrawCorner(canvas);
+            return;
+        }
         var a = _layout.Stats;
         using var shape = _face.StatsKind switch
         {

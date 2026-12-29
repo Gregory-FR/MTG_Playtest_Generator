@@ -60,7 +60,7 @@
                 <fieldset class="cc-group">
                     <legend>Frame</legend>
                     <div class="cc-styles">
-                        @foreach (var style in Renderer.Styles)
+                        @foreach (var style in Styles)
                         {
                             <label class="cc-style @(style.Id == Face.Style ? "on" : "")">
                                 <input type="radio" name="cc-style" checked="@(style.Id == Face.Style)" @onchange="() => Edit(Face with { Style = style.Id })" />
@@ -70,7 +70,7 @@
                                         <img src="@picture" alt="" />
                                     }
                                 </span>
-                                @style.Name
+                                @NameOf(style)
                             </label>
                         }
                     </div>
@@ -203,6 +203,9 @@
     private (CardColour, string, string?)? _stylesDrawnFor;
     private bool _isDrawingStyles;
 
+    /// <summary>Real frames first. One that's no longer offered stays for a card that uses it.</summary>
+    private IEnumerable<FrameStyleInfo> Styles => Renderer.Styles.Where(s => !s.IsRetired || s.Id == Face.Style).OrderByDescending(s => s.IsReal);
+
     // Art that so far has only a small copy, which is fine on screen but not in print.
     private string? _smallArtKey;
     private bool _isPulling, _isFullArtHere;
@@ -322,10 +325,14 @@
             {
                 var look = Look();
                 _stylesDrawnFor = look;
-                foreach (var style in Renderer.Styles)
+                foreach (var style in Styles.ToArray())
                 {
-                    var drawn = await Renderer.DrawAsync(Sample(style.Id) with { Colour = look.Colour, ManaCost = look.Letters, ArtKey = look.ArtKey }, 60, _closing.Token);
-                    _stylePictures[style.Id] = ImageAddress(drawn.Png);
+                    try
+                    {
+                        var drawn = await Renderer.DrawAsync(Sample(style.OnlyFor ?? style.Id) with { Style = style.Id, Colour = look.Colour, ManaCost = look.Letters, ArtKey = look.ArtKey }, 60, _closing.Token);
+                        _stylePictures[style.Id] = ImageAddress(drawn.Png);
+                    }
+                    catch (Core.Cards.OutsideServiceException) { } // a real frame that can't be downloaded now; the rest still can be drawn
                     StateHasChanged();
                 }
             }
@@ -341,6 +348,9 @@
 
         (CardColour Colour, string Letters, string? ArtKey) Look() => (CardColours.For(Face), ManaText.ColoursIn(Face.ManaCost), Face.ArtKey);
     }
+
+    /// <summary>Some of the app's own frames share a name with a real one.</summary>
+    private string NameOf(FrameStyleInfo style) => !style.IsReal && Renderer.Styles.Any(s => s.IsReal && s.Name == style.Name) ? $"{style.Name} (plain)" : style.Name;
 
     private static CustomFace Sample(string style) => style switch
     {
@@ -631,7 +641,7 @@
         catch (OperationCanceledException) { }
         catch (Exception e) when (e is ImageRejectedException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            Say(e is ImageRejectedException ? e.Message : "The finished card couldn't be drawn or stored. Check that the disk isn't full and try again.", failed: true);
+            Say(e is ImageRejectedException or Core.Cards.OutsideServiceException ? e.Message : "The finished card couldn't be drawn or stored. Check that the disk isn't full and try again.", failed: true);
         }
         finally
         {

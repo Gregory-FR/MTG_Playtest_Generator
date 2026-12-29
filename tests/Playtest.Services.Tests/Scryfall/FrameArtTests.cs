@@ -6,6 +6,8 @@ using Playtest.Core.Images;
 using Playtest.Core.Projects;
 using Playtest.Rendering.Creator;
 using Playtest.Rendering.Creator.Frames;
+using Playtest.Rendering.Creator.Real;
+using Playtest.Rendering.Tests.Creator;
 using Playtest.Services.Images;
 using Playtest.Services.Scryfall;
 using Playtest.Services.Tests.Web;
@@ -27,7 +29,8 @@ public sealed class FrameArtTests : IDisposable
     public FrameArtTests()
     {
         _library = new FileImageLibrary(_folder.Path, new WorkerImageSanitizer());
-        _renderer = new CustomCardRenderer(_library, new FrameStyles([new StandardFrame(), new LandFrame(), new SagaFrame(), .. AlternateFrames.All]));
+        var parts = new FrameParts(new FakeFramePack());
+        _renderer = new CustomCardRenderer(_library, new FrameStyles([new StandardFrame(), .. RealFrames.All(parts)]), parts);
     }
 
     public void Dispose() => _folder.Dispose();
@@ -56,11 +59,12 @@ public sealed class FrameArtTests : IDisposable
     {
         var options = await Finder(Api(), "Land").FindAsync("Mossy Hollow", Cancel);
 
-        Assert.Equal(AlternateFrames.All.Count + 2, options.Count);
-        Assert.Contains(options, o => o.Style == "Land frame");
-        Assert.DoesNotContain(options, o => o.Style == "Saga frame");
-        Assert.All(options, o => Assert.True(o is { NeedsFrame: false, Dpi: > 50, Art.Kind: ArtKind.Frame }));
+        Assert.Equal(["Modern", "Extended art", "Borderless", "Full art", "Universes Beyond", "Starfield (Nyx)", "Snow", "Neon Dynasty", "2003", "1997", "1993"],
+            options.Select(o => o.Style.Replace(" frame", "")));
         Assert.Single(_images.Requests); // one picture, however many frames
+        foreach (var (type, frame) in new[] { ("Enchantment — Saga", "Saga frame"), ("Legendary Planeswalker — Jace", "Planeswalker frame"), ("Token Creature — Elf", "Token frame") })
+            Assert.Equal(frame, Assert.Single(await Finder(Api(), type).FindAsync("Mossy Hollow", Cancel)).Style);
+        Assert.All(options, o => Assert.True(o is { NeedsFrame: false, Dpi: > 50, Art.Kind: ArtKind.Frame }));
     }
 
     [Fact]
@@ -84,7 +88,7 @@ public sealed class FrameArtTests : IDisposable
     public async Task A_frame_is_drawn_small_for_the_screen_and_sharp_for_print()
     {
         var finder = Finder(Api());
-        var art = (await finder.FindAsync("Mossy Hollow", Cancel)).Single(o => o.Style == "Retro 1997 frame").Art;
+        var art = (await finder.FindAsync("Mossy Hollow", Cancel)).Single(o => o.Style == "1997 frame").Art;
 
         art = await finder.FetchPreviewAsync(art, Cancel);
         Assert.False(art.IsReadyToPrint);

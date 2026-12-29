@@ -4,6 +4,8 @@ using Playtest.Core.Creator;
 using Playtest.Core.Images;
 using Playtest.Rendering.Creator;
 using Playtest.Rendering.Creator.Frames;
+using Playtest.Rendering.Creator.Real;
+using Playtest.Services.Frames;
 using Playtest.Services.Scryfall;
 using Playtest.Services.Storage;
 using Playtest.Services.Web;
@@ -25,7 +27,9 @@ public static partial class PlaytestServices
         services.AddSingleton<IFrameStyle, TokenFrame>();
         foreach (var style in AlternateFrames.All)
             services.AddSingleton(style);
-        services.AddSingleton<FrameStyles>();
+        services.AddSingleton<IFramePack>(s => new FramePack(new AllowedHttp([FramePack.Host]), s.GetRequiredService<IImageSanitizer>(), dataFolder));
+        services.AddSingleton<FrameParts>();
+        services.AddSingleton(s => new FrameStyles([.. s.GetServices<IFrameStyle>(), .. RealFrames.All(s.GetRequiredService<FrameParts>())]));
         services.AddSingleton<ICustomCardRenderer, CustomCardRenderer>();
         services.AddSingleton<IArtFinder>(s => new FrameArt(
             s.GetRequiredService<ScryfallApi>(), new AllowedHttp([ScryfallArt.ImageHost]), s.GetRequiredService<ICardDatabase>(),

@@ -32,6 +32,12 @@ internal static partial class TextRows
         return rows;
     }
 
+    /// <summary>Straight quote marks as printed ones: opening after a space, bracket or dash, closing elsewhere.</summary>
+    public static string Curl(string text) => OpeningQuote().Replace(text, m => m.Value == "\"" ? "“" : "‘").Replace('"', '”').Replace('\'', '’');
+
+    [GeneratedRegex(@"(?<=\A|[\s(\[—“])[""'](?=\S)", RegexOptions.CultureInvariant)]
+    private static partial Regex OpeningQuote();
+
     private static string[] Lines(string text) =>
         text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 

@@ -10,7 +10,7 @@ namespace Playtest.UI.Tests.Creator;
 /// <summary>Answers with a "picture" that is just the face's title, so tests can see which face is on screen.</summary>
 internal sealed class FakeCreatorRenderer : ICustomCardRenderer
 {
-    public IReadOnlyList<FrameStyleInfo> Styles { get; } = [new("standard", "Standard"), new("borderless", "Borderless")];
+    public IReadOnlyList<FrameStyleInfo> Styles { get; } = [new("standard", "Standard"), new("borderless", "Borderless"), new("old", "Old") { IsRetired = true }, new("real-modern", "Modern") { IsReal = true }];
     private readonly List<(CustomFace Face, double Dpi)> _drawn = [];
 
     /// <summary>True once a full preview of a face with this name has been started.</summary>

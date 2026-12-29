@@ -4,10 +4,11 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator.Frames;
 
-/// <summary>A frame described by where things go and two short drawing steps. <see cref="AlternateFrames"/> lists them.</summary>
+/// <summary>A frame described by where things go and two short drawing steps. <see cref="AlternateFrames"/> lists them.
+/// Real frames have taken their place, so they are only drawn for cards that already use them.</summary>
 internal sealed class ThemedFrame(string id, string name, Func<FramePalette, FrameLayout> plan, Action<Brush> behindArt, Action<Brush> overArt) : IFrameStyle
 {
-    public FrameStyleInfo Info { get; } = new(id, name);
+    public FrameStyleInfo Info { get; } = new(id, name) { IsRetired = true };
 
     public FrameLayout Layout(CustomFace face, FramePalette colours)
     {

@@ -14,6 +14,9 @@ public interface IFrameStyle
 
     FrameLayout Layout(CustomFace face, FramePalette colours);
 
+    /// <summary>The files from the frame pack that this face needs before it can be drawn.</summary>
+    IReadOnlyList<string> Parts(CustomFace face) => [];
+
     /// <summary>Draws everything behind the art, out to the edge of the bleed.</summary>
     void DrawBehindArt(SKCanvas canvas, FrameLayout layout, FramePalette colours);
 
@@ -44,11 +47,20 @@ public sealed record FrameLayout
     /// <summary>For the name and type line, when they aren't on the same colour as the text.</summary>
     public SKColor? TitleInk { get; init; }
 
+    /// <summary>For the type line, when it differs from the name.</summary>
+    public SKColor? TypeInk { get; init; }
+
     /// <summary>The box in the bottom corner. Left out, it follows the ink.</summary>
     public (SKColor Fill, SKColor Edge, SKColor Ink)? StatsBox { get; init; }
     public bool CentreTitle { get; init; }
     public BadgeKind Badges { get; init; }
     public double MaxTextSize { get; init; } = 3.1;
+
+    /// <summary>Fonts, sizes and symbols.</summary>
+    internal Lettering Letters { get; init; } = Lettering.Own;
+
+    /// <summary>Set by frames made from pictures, which bring their own boxes and badges.</summary>
+    internal Real.RealDetails? Real { get; init; }
 
     /// <summary>With art behind the text, a short text gets a smaller box so more of the art shows.</summary>
     public double? ShrinkTextTo { get; init; }

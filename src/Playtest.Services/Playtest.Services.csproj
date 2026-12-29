@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <EmbeddedResource Include="Frames/FramePack.txt" LogicalName="FramePack.txt" />
+    <InternalsVisibleTo Include="Playtest.Services.Tests" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <ProjectReference Include="../Playtest.Rendering/Playtest.Rendering.csproj" />
     <ProjectReference Include="../Playtest.Core/Playtest.Core.csproj" />

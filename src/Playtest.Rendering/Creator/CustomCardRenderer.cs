@@ -5,7 +5,7 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator;
 
-public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles) : ICustomCardRenderer
+public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles, Real.FrameParts? parts = null) : ICustomCardRenderer
 {
     internal static readonly SKSamplingOptions Shrinking = new(SKFilterMode.Linear, SKMipmapMode.Linear);
     private static readonly SKSamplingOptions Enlarging = new(SKCubicResampler.Mitchell);
@@ -24,7 +24,14 @@ public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles
         return (int)Math.Round(width / face.Crop.Place(width, height, area).Width * ArtGeometry.MmPerInch);
     }
 
-    public Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default) => Task.Run(() =>
+    public async Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default)
+    {
+        if (parts is not null && styles.Find(face.Style).Parts(face) is { Count: > 0 } needed)
+            await parts.PrepareAsync(needed, cancel);
+        return await Task.Run(() => DrawNow(face, dpi, cancel), cancel);
+    }
+
+    private DrawnCard DrawNow(CustomFace face, double dpi, CancellationToken cancel)
     {
         const double bleed = ArtGeometry.MpcBleedMm;
         var card = CardFormat.Standard;
@@ -44,7 +51,7 @@ public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles
         using var image = SKImage.FromBitmap(bitmap);
         using var png = image.Encode(SKEncodedImageFormat.Png, 100);
         return drawn with { Png = png.ToArray() };
-    }, cancel);
+    }
 
     private DrawnCard Draw(SKCanvas canvas, CustomFace face, OpenedArt? art)
     {

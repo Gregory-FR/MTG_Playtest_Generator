@@ -41,8 +41,10 @@ internal static class Pen
     }
 
     /// <param name="squeeze">Less than 1 makes the letters narrower.</param>
-    public static void Text(SKCanvas canvas, TextRole role, string text, double x, double baseline, double size, SKColor colour, double squeeze = 1)
+    public static void Text(SKCanvas canvas, TextRole role, string text, double x, double baseline, double size, SKColor colour, double squeeze = 1, (SKColor Colour, double X, double Y)? shadow = null)
     {
+        if (shadow is { } under)
+            Text(canvas, role, text, x + under.X, baseline + under.Y, size, under.Colour, squeeze);
         using var paint = Fill(colour);
         foreach (var (typeface, run) in CardFonts.Runs(role, text))
         {

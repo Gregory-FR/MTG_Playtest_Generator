@@ -31,8 +31,10 @@ internal static class ManaSymbols
     public static double Width(string code) => IsKnown(code) ? 1 : Math.Max(1.2, .5 + .5 * code.Length);
 
     /// <summary>Draws a symbol of this height with its left edge at x.</summary>
-    public static void Draw(SKCanvas canvas, string code, double x, double centreY, double size)
+    /// <param name="sheet">Real symbols, where there are any. One it lacks is drawn our way.</param>
+    public static void Draw(SKCanvas canvas, string code, double x, double centreY, double size, Real.SymbolSheet? sheet = null)
     {
+        if (sheet?.Draw(canvas, code, x, centreY, size) == true) return;
         var width = Width(code) * size;
         canvas.Save();
         canvas.Translate((float)(x + width / 2), (float)centreY);

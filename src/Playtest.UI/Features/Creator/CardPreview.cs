@@ -35,7 +35,7 @@ internal sealed class CardPreview(ICustomCardRenderer renderer, Action<DrawnCard
                 {
                     drawn = await renderer.DrawAsync(now, Dpi);
                 }
-                catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { }
+                catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or Core.Cards.OutsideServiceException) { }
                 if (subject == _subject)
                     show(drawn);
             }
