@@ -1,4 +1,5 @@
 @* A window over the sheet. Escape or the backdrop closes it. *@
+@inject IJSRuntime JS
 <div class="backdrop" @onclick="OnClose"></div>
 <div class="dialog @(Wide ? "wide" : "")" role="dialog" aria-modal="true" aria-label="@Title" tabindex="-1"
      @ref="_element" @onkeydown="OnKey">
@@ -22,8 +23,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && !ContentTakesFocus)
+        if (!firstRender) return;
+        if (!ContentTakesFocus)
             await _element.FocusAsync();
+        await using var script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/Components/Dialog.razor.js");
+        if (script is not null) await script.InvokeVoidAsync("keepFocus", _element);
     }
 
     private Task OnKey(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
