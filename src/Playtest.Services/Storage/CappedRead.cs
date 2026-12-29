@@ -1,4 +1,4 @@
-namespace Playtest.Services;
+namespace Playtest.Services.Storage;
 
 internal static class CappedRead
 {

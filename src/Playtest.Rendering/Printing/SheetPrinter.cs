@@ -5,7 +5,7 @@ using Playtest.Core.Printing;
 using Playtest.Core.Projects;
 using SkiaSharp;
 
-namespace Playtest.Rendering;
+namespace Playtest.Rendering.Printing;
 
 /// <summary>Writes PDFs one page at a time. Each different card picture is drawn and stored once, however many copies there are.</summary>
 public sealed class SheetPrinter(ICardRenderer renderer, IImageLibrary library) : ISheetPrinter

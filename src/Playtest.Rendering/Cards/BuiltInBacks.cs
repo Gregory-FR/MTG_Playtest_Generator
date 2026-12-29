@@ -2,7 +2,7 @@ using Playtest.Core.Layout;
 using Playtest.Core.Projects;
 using SkiaSharp;
 
-namespace Playtest.Rendering;
+namespace Playtest.Rendering.Cards;
 
 /// <summary>
 /// Card backs drawn in code, all our own designs. The patterned ones look the same upside down,

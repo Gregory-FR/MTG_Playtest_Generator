@@ -2,8 +2,8 @@ using System.Net;
 using System.Text;
 using Playtest.Rendering.Creator.Real;
 using Playtest.Services.Frames;
-using Playtest.Services.Tests.Web;
-using Playtest.Services.Web;
+using Playtest.Services.Tests.Http;
+using Playtest.Services.Http;
 
 namespace Playtest.Services.Tests.Frames;
 

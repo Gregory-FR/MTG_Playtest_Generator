@@ -2,7 +2,7 @@ using System.Windows;
 using Microsoft.Win32;
 using Playtest.Core.Storage;
 
-namespace Playtest.Desktop;
+namespace Playtest.Desktop.Services;
 
 /// <summary>Windows' own folder window, in front of the app.</summary>
 internal sealed class WindowsFolderPicker(Window owner) : IFolderPicker

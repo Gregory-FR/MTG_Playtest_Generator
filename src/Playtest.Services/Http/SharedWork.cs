@@ -1,4 +1,4 @@
-namespace Playtest.Services.Web;
+namespace Playtest.Services.Http;
 
 /// <summary>
 /// Limits how much runs at once, and lets everyone who wants the same thing share one run of it.

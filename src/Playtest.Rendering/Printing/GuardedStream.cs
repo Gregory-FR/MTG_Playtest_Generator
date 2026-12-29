@@ -1,4 +1,4 @@
-namespace Playtest.Rendering;
+namespace Playtest.Rendering.Printing;
 
 /// <summary>
 /// The drawing library writes from outside .NET, where an error such as a full disk would close the

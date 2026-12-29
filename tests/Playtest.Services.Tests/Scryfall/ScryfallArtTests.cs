@@ -6,8 +6,8 @@ using Playtest.Core.Projects;
 using Playtest.Services.Images;
 using Playtest.Services.Scryfall;
 using Playtest.Services.Tests.Images;
-using Playtest.Services.Tests.Web;
-using Playtest.Services.Web;
+using Playtest.Services.Tests.Http;
+using Playtest.Services.Http;
 using SkiaSharp;
 
 namespace Playtest.Services.Tests.Scryfall;

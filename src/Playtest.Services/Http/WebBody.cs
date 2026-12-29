@@ -1,6 +1,7 @@
 using Playtest.Core.Cards;
+using Playtest.Services.Storage;
 
-namespace Playtest.Services.Web;
+namespace Playtest.Services.Http;
 
 internal static class WebBody
 {

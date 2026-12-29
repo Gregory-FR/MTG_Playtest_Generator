@@ -2,7 +2,7 @@ using System.Net;
 using Playtest.Core.Cards;
 using Playtest.Core.Projects;
 using Playtest.Services.Scryfall;
-using Playtest.Services.Tests.Web;
+using Playtest.Services.Tests.Http;
 
 namespace Playtest.Services.Tests.Scryfall;
 

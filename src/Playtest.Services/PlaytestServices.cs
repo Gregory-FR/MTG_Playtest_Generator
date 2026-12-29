@@ -7,21 +7,22 @@ using Playtest.Core.Images;
 using Playtest.Core.Printing;
 using Playtest.Core.Projects;
 using Playtest.Core.Settings;
-using Playtest.Rendering;
+using Playtest.Rendering.Cards;
 using Playtest.Rendering.Creator;
+using Playtest.Rendering.Printing;
 using Playtest.Services.Drives;
 using Playtest.Services.Export;
 using Playtest.Services.Frames;
 using Playtest.Services.Images;
 using Playtest.Services.Scryfall;
 using Playtest.Services.Storage;
-using Playtest.Services.Web;
+using Playtest.Services.Http;
 
-namespace Playtest.Services.Registration;
+namespace Playtest.Services;
 
 public static class PlaytestServices
 {
-    /// <summary>Everything the app needs, in one place, so the desktop app and the preview stay the same.</summary>
+    /// <summary>Everything the app needs, in one place, so the desktop app and the web app stay the same.</summary>
     public static IServiceCollection AddPlaytest(this IServiceCollection services, string dataFolder)
     {
         string InData(string folder, string file = "") => Path.Combine(dataFolder, folder, file);

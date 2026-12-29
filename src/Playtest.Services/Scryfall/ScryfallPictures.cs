@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Playtest.Core.Images;
 using Playtest.Services.Images;
-using Playtest.Services.Web;
+using Playtest.Services.Http;
 
 namespace Playtest.Services.Scryfall;
 

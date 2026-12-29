@@ -4,7 +4,7 @@ using Microsoft.Win32;
 using Playtest.Core.Storage;
 using Playtest.Services.Storage;
 
-namespace Playtest.Desktop;
+namespace Playtest.Desktop.Services;
 
 /// <summary>Asks where to save with the usual Windows window.</summary>
 internal sealed class DialogFileSaver(Window owner) : IFileSaver

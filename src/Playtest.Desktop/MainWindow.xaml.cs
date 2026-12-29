@@ -4,7 +4,8 @@ using Microsoft.AspNetCore.Components.WebView;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
 using Playtest.Core.Storage;
-using Playtest.Services.Registration;
+using Playtest.Desktop.Services;
+using Playtest.Services;
 using Playtest.UI;
 
 namespace Playtest.Desktop;

@@ -5,7 +5,7 @@ using Playtest.Core.Cards;
 using Playtest.Core.Images;
 using Playtest.Rendering.Creator.Real;
 using Playtest.Services.Storage;
-using Playtest.Services.Web;
+using Playtest.Services.Http;
 
 namespace Playtest.Services.Frames;
 

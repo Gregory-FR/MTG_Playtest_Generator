@@ -9,8 +9,8 @@ using Playtest.Services.Drives;
 using Playtest.Services.Images;
 using Playtest.Services.Storage;
 using Playtest.Services.Tests.Images;
-using Playtest.Services.Tests.Web;
-using Playtest.Services.Web;
+using Playtest.Services.Tests.Http;
+using Playtest.Services.Http;
 using SkiaSharp;
 
 namespace Playtest.Services.Tests.Drives;

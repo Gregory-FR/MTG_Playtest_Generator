@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using Playtest.Core.Cards;
 using Playtest.Services.Scryfall;
-using Playtest.Services.Tests.Web;
+using Playtest.Services.Tests.Http;
 
 namespace Playtest.Services.Tests.Scryfall;
 

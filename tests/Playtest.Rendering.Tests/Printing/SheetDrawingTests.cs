@@ -1,7 +1,8 @@
 using Playtest.Core.Layout;
+using Playtest.Rendering.Printing;
 using SkiaSharp;
 
-namespace Playtest.Rendering.Tests;
+namespace Playtest.Rendering.Tests.Printing;
 
 /// <summary>Draws pages at 20 pixels per mm and measures them. The PDF is drawn by the same code.</summary>
 public class SheetDrawingTests

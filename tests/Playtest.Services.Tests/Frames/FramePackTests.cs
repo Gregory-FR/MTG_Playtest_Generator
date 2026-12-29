@@ -5,8 +5,8 @@ using Playtest.Core.Cards;
 using Playtest.Rendering.Creator.Real;
 using Playtest.Services.Frames;
 using Playtest.Services.Images;
-using Playtest.Services.Tests.Web;
-using Playtest.Services.Web;
+using Playtest.Services.Tests.Http;
+using Playtest.Services.Http;
 using SkiaSharp;
 
 namespace Playtest.Services.Tests.Frames;

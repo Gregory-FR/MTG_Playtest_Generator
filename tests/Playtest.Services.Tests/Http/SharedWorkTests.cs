@@ -1,6 +1,6 @@
-using Playtest.Services.Web;
+using Playtest.Services.Http;
 
-namespace Playtest.Services.Tests.Web;
+namespace Playtest.Services.Tests.Http;
 
 public class SharedWorkTests
 {

@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Playtest.Core.Images;
-using Playtest.Services.Web;
+using Playtest.Services.Http;
 
 namespace Playtest.Services.Images;
 

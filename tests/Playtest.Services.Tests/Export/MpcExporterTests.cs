@@ -3,7 +3,7 @@ using Playtest.Core.Export;
 using Playtest.Core.Images;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
-using Playtest.Rendering;
+using Playtest.Rendering.Cards;
 using Playtest.Services.Export;
 using SkiaSharp;
 

@@ -5,9 +5,10 @@ using Playtest.Core.Images;
 using Playtest.Core.Layout;
 using Playtest.Core.Printing;
 using Playtest.Core.Projects;
+using Playtest.Rendering.Printing;
 using SkiaSharp;
 
-namespace Playtest.Rendering.Tests;
+namespace Playtest.Rendering.Tests.Printing;
 
 public class SheetPrinterTests
 {

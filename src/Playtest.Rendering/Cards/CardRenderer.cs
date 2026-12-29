@@ -3,7 +3,7 @@ using Playtest.Core.Layout;
 using Playtest.Core.Projects;
 using SkiaSharp;
 
-namespace Playtest.Rendering;
+namespace Playtest.Rendering.Cards;
 
 /// <summary>Only ever opens images from the library, which have already passed the safety checks.</summary>
 public sealed class CardRenderer(IImageLibrary library) : ICardRenderer

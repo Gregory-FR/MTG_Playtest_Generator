@@ -1,9 +1,10 @@
 using Playtest.Core.Images;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
+using Playtest.Rendering.Cards;
 using SkiaSharp;
 
-namespace Playtest.Rendering.Tests;
+namespace Playtest.Rendering.Tests.Cards;
 
 public class CardRendererTests
 {

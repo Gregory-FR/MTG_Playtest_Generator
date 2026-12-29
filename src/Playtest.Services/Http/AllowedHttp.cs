@@ -1,7 +1,7 @@
 using System.Net;
 using Playtest.Core.Cards;
 
-namespace Playtest.Services.Web;
+namespace Playtest.Services.Http;
 
 /// <summary>
 /// The only way the app reaches the internet. Each client may contact only the hosts it names,

@@ -3,7 +3,7 @@ using Playtest.Core.Layout;
 using Playtest.Core.Printing;
 using SkiaSharp;
 
-namespace Playtest.Rendering;
+namespace Playtest.Rendering.Printing;
 
 /// <summary>Draws whole pages. One unit is a millimetre, so the same code works for a PDF and for a test picture.</summary>
 internal static class SheetDrawing

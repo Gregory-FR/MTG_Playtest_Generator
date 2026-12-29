@@ -2,6 +2,7 @@ using Playtest.Core.Creator;
 using Playtest.Core.Images;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
+using Playtest.Rendering.Cards;
 using Playtest.Rendering.Creator;
 using Playtest.Rendering.Creator.Frames;
 using Playtest.Rendering.Creator.Real;

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Playtest.Core.Cards;
-using Playtest.Services.Web;
+using Playtest.Services.Http;
 
 namespace Playtest.Services.Scryfall;
 

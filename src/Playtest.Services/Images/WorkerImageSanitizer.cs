@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Playtest.Core.Images;
+using Playtest.Services.Storage;
 
 namespace Playtest.Services.Images;
 

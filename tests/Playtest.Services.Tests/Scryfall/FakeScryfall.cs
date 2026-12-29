@@ -3,8 +3,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Playtest.Services.Scryfall;
-using Playtest.Services.Tests.Web;
-using Playtest.Services.Web;
+using Playtest.Services.Tests.Http;
+using Playtest.Services.Http;
 
 namespace Playtest.Services.Tests.Scryfall;
 

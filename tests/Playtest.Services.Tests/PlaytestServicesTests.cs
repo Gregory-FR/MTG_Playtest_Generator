@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Playtest.Core.Projects;
 using Playtest.Core.Storage;
-using Playtest.Services.Registration;
+using Playtest.Services;
 
-namespace Playtest.Services.Tests.Registration;
+namespace Playtest.Services.Tests;
 
 public sealed class PlaytestServicesTests : IDisposable
 {
