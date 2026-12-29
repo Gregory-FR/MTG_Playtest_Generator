@@ -18,7 +18,13 @@ try {
         catch { if ((Get-Date) -gt $until) { throw "The app didn't start. $(Get-Content $log, "$log.err")" }; Start-Sleep 1 }
     }
     if ($page.Content -notmatch 'MTG Playtest Generator') { throw 'The page is not the app.' }
-    Write-Host 'The app started.'
+    $files = [regex]::Matches($page.Content, '(?:href|src)="([^"]+\.(?:css|js))"') | ForEach-Object { $_.Groups[1].Value }
+    if (-not $files) { throw 'The page names no styles or scripts.' }
+    foreach ($file in $files) {
+        try { $status = (Invoke-WebRequest "$address/$file" -UseBasicParsing -TimeoutSec 10).StatusCode } catch { $status = $_.Exception.Message }
+        if ($status -ne 200) { throw "The page needs $file, which can't be fetched: $status" }
+    }
+    Write-Host "The app started, with its $(@($files).Count) styles and scripts."
 
     $browser = @("${env:ProgramFiles(x86)}", $env:ProgramFiles) | ForEach-Object { Join-Path $_ 'Microsoft/Edge/Application/msedge.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1
     $edge = Start-Process $browser "--headless --no-first-run --remote-debugging-port=0 --user-data-dir=`"$place/edge`" $address" -PassThru
