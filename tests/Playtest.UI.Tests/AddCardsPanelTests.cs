@@ -120,6 +120,20 @@ public sealed class AddCardsPanelTests : BunitContext
     }
 
     [Fact]
+    public void A_name_that_is_not_found_on_a_second_try_still_says_which_line_it_was_on()
+    {
+        _cards.IsOffline = true;
+        _cards.Unknown.Add("Forset");
+        var panel = Open();
+        Paste(panel, "4 Island\n1 Forset");
+        _cards.IsOffline = false;
+        Button(panel, "Try again").Click();
+
+        Assert.Equal([("Island", 4)], _added);
+        Assert.Equal("Line 2", panel.Find(".fixes input").GetAttribute("aria-label"));
+    }
+
+    [Fact]
     public void The_real_spelling_is_used_and_double_faced_cards_go_by_their_front()
     {
         _cards.Card = name => name == "day"

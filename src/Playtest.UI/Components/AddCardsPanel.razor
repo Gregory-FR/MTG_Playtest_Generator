@@ -93,7 +93,7 @@
     private const string Example = "4 Lightning Bolt\n1 Sol Ring\n2 Stomping Ground";
 
     private readonly CancellationTokenSource _closed = new();
-    private readonly List<(string Name, int Copies)> _unchecked = [];
+    private readonly List<Wanted> _unchecked = [];
     private readonly List<Fix> _fixes = [];
 
     private ElementReference _input;
@@ -247,22 +247,22 @@
     {
         if (Read(fix) is not { } card) return;
         _fixes.Remove(fix);
-        await Add([(card.Name, card.Copies)]);
+        await OnAdd.InvokeAsync([(card.Name, card.Copies)]);
         _listMessage = $"Added {card.Copies} × {card.Name}, unchecked.";
     }
 
     private async Task TryAgain()
     {
-        var wanted = _unchecked.Select(c => new Wanted(null, c.Name, c.Copies)).ToArray();
+        Wanted[] wanted = [.. _unchecked];
         _unchecked.Clear();
         _listMessage = await CheckAndAdd(wanted);
     }
 
     private async Task AddUnchecked()
     {
-        var cards = _unchecked.ToArray();
+        (string Name, int Copies)[] cards = [.. _unchecked.Select(c => (c.Name, c.Copies))];
         _unchecked.Clear();
-        await Add(cards);
+        await OnAdd.InvokeAsync(cards);
         _listMessage = $"Added {Text.Cards(cards.Sum(c => c.Copies))}, unchecked.";
     }
 
@@ -277,7 +277,7 @@
         catch (OutsideServiceException e)
         {
             _unreachable = e.Message;
-            _unchecked.AddRange(wanted.Select(w => (w.Name, w.Copies)));
+            _unchecked.AddRange(wanted);
             return "The names couldn't be checked.";
         }
         catch (OperationCanceledException)
@@ -299,7 +299,7 @@
             _fixes.Add(new Fix(w.Line, $"{w.Copies} {w.Name}", "No card with this name was found."));
         }
         _fixes.Sort((a, b) => (a.Line ?? 0).CompareTo(b.Line ?? 0));
-        if (found.Count > 0) await Add(found);
+        if (found.Count > 0) await OnAdd.InvokeAsync(found);
 
         var added = found switch
         {
@@ -314,8 +314,6 @@
             _ => $"{added} {missing} names weren't found.",
         };
     }
-
-    private Task Add(IReadOnlyList<(string Name, int Copies)> cards) => OnAdd.InvokeAsync(cards);
 
     /// <summary>Reads a corrected line, or explains on it why it can't be used.</summary>
     private static Wanted? Read(Fix fix)
