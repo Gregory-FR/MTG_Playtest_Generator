@@ -542,9 +542,7 @@
         (_artMessage, _artFailed) = ("Checking the picture…", false);
         try
         {
-            if (e.File.Size > ImageLimits.Default.MaxFileBytes)
-                throw new ImageRejectedException(ImageRejection.FileTooLarge);
-            await using var file = e.File.OpenReadStream(ImageLimits.Default.MaxFileBytes, _closing.Token);
+            await using var file = e.File.OpenPicture(_closing.Token);
             var key = await Library.AddAsync(file, _closing.Token);
             _artMessage = null;
 

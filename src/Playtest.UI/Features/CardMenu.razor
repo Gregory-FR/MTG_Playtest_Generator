@@ -19,7 +19,7 @@
     }
     <button type="button" role="menuitem" disabled="@_isBusy" @onclick="() => Run(FullArtAsync)">Make it full art</button>
     <label class="cc-file @(_isBusy ? "off" : "")">Use my own picture…
-        <InputFile OnChange="e => Run(() => OwnPictureAsync(() => Open(e.File)))" accept="image/png,image/jpeg,image/webp" disabled="@_isBusy" />
+        <InputFile OnChange="e => Run(() => OwnPictureAsync(() => Task.FromResult(e.File.OpenPicture(_closing.Token))))" accept="image/png,image/jpeg,image/webp" disabled="@_isBusy" />
     </label>
     <button type="button" role="menuitem" disabled="@_isBusy" @onclick="() => Run(EditAsync)">Open in the card creator…</button>
     <button type="button" role="menuitem" disabled="@_isBusy" @onclick="OnGallery">See all the art…</button>
@@ -95,10 +95,6 @@
         else
             await UseAsync(await Remaker.FullArtAsync(Card.Name, Card.Art, _closing.Token));
     }
-
-    private Task<Stream> Open(IBrowserFile file) => file.Size > ImageLimits.Default.MaxFileBytes
-        ? throw new ImageRejectedException(ImageRejection.FileTooLarge)
-        : Task.FromResult(file.OpenReadStream(ImageLimits.Default.MaxFileBytes, _closing.Token));
 
     private async Task OwnPictureAsync(Func<Task<Stream>> open)
     {

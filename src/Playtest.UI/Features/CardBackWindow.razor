@@ -97,9 +97,7 @@
         (_isChecking, _problem) = (true, null);
         try
         {
-            if (e.File.Size > ImageLimits.Default.MaxFileBytes)
-                throw new ImageRejectedException(ImageRejection.FileTooLarge);
-            await using var stream = e.File.OpenReadStream(ImageLimits.Default.MaxFileBytes, _closed.Token);
+            await using var stream = e.File.OpenPicture(_closed.Token);
             var key = await Library.AddAsync(stream, _closed.Token);
             if (_closed.IsCancellationRequested) return;
 
