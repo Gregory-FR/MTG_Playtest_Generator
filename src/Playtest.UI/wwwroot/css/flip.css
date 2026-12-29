@@ -5,11 +5,3 @@
 .flip-side { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; box-shadow: 0 6px 18px #0004; }
 .flip-side.behind { transform: rotateY(180deg); }
 .flip-side img { position: absolute; max-width: none; }
-
-@media (prefers-reduced-motion: no-preference) {
-    .art-popup { animation: popup-in .16s ease-out; }
-    .art-popup .art-frame { perspective: 40rem; }
-    .art-popup .art-picture { animation: picture-in .28s ease-out; }
-}
-@keyframes popup-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
-@keyframes picture-in { from { transform: rotateY(-80deg); } }

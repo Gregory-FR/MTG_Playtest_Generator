@@ -143,11 +143,3 @@ label.tick input { min-height: 0; width: 1.05rem; height: 1.05rem; margin: 0; ac
 .actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 
 
-.card-menu { position: fixed; width: 16rem; outline: none; }
-.card-menu strong { padding: .3rem .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-menu .tick, .card-menu p { margin: 0; padding: .3rem .8rem; }
-.card-menu .cc-file { position: relative; padding: .4rem .8rem; border-radius: 6px; cursor: pointer; }
-.card-menu .cc-file:hover { background: var(--hover); }
-.card-menu .cc-file:focus-within { outline: 2px solid var(--accent); }
-.card-menu .cc-file.off { opacity: .5; }
-.card-menu .cc-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }

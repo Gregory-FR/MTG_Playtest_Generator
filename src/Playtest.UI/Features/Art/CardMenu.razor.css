@@ -1,0 +1,7 @@
+.card-menu { position: fixed; width: 16rem; outline: none; }
+.card-menu strong { padding: .3rem .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-menu .tick, .card-menu p { margin: 0; padding: .3rem .8rem; }
+.card-menu .cc-file { position: relative; padding: .4rem .8rem; border-radius: 6px; cursor: pointer; }
+.card-menu .cc-file:hover { background: var(--hover); }
+.card-menu .cc-file:focus-within { outline: 2px solid var(--accent); }
+.card-menu .cc-file.off { opacity: .5; }
