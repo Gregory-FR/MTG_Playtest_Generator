@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Playtest.Preview;
+namespace Playtest.Web.Services;
 
 internal static class Browser
 {

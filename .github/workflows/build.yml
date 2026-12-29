@@ -24,12 +24,12 @@ jobs:
           global-json-file: global.json
       - run: dotnet build PlaytestGenerator.slnx --nologo -v q
       - run: dotnet test --no-build
-      - run: ./tools/package.ps1
-      - run: ./tools/try-package.ps1
+      - run: ./scripts/package.ps1
+      - run: ./scripts/try-package.ps1
       - if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: >
           gh release create $env:TAG "download/MTG-Playtest-Generator.zip" --repo $env:GITHUB_REPOSITORY --verify-tag
-          --title "MTG Playtest Generator $env:TAG" --notes-file "tools/download/READ ME FIRST.txt"
+          --title "MTG Playtest Generator $env:TAG" --notes-file "scripts/download/READ ME FIRST.txt"

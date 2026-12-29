@@ -1,7 +1,8 @@
 using Playtest.Core.Storage;
-using Playtest.Preview;
 using Playtest.Services.Registration;
 using Playtest.UI;
+using Playtest.Web.Components;
+using Playtest.Web.Services;
 
 // Shows the app in a browser on this computer. It has no sign-in, so it must never listen on anything but localhost.
 
@@ -34,7 +35,7 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents()
     .AddHubOptions(o => o.MaximumReceiveMessageSize = 1024 * 1024); // a long decklist arrives in one piece
 builder.Services.AddPlaytest(data);
 builder.Services.AddPlaytestUi();
-builder.Services.AddSingleton<Playtest.Core.Storage.IFolderPicker>(new PreviewFolderPicker(data));
+builder.Services.AddSingleton<Playtest.Core.Storage.IFolderPicker>(new ExportsFolderPicker(data));
 builder.Services.AddSingleton<IFileSaver>(new ExportsFolderSaver(Path.Combine(data, "Exports")));
 
 var app = builder.Build();
@@ -46,7 +47,7 @@ app.Use((context, next) =>
 });
 app.UseAntiforgery();
 app.MapStaticAssets();
-app.MapRazorComponents<Page>().AddInteractiveServerRenderMode();
+app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 if (isDownload)
 {
     app.Lifetime.ApplicationStarted.Register(() =>

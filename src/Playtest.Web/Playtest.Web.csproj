@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../Playtest.UI/Playtest.UI.csproj" />
+    <ProjectReference Include="../Playtest.Services/Playtest.Services.csproj" />
+  </ItemGroup>
+</Project>

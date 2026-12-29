@@ -10,7 +10,7 @@ function Test-App { try { Invoke-WebRequest $address -UseBasicParsing -TimeoutSe
 # An older copy that is still running would be shown instead of the new one. Unsaved work is kept for Restore.
 if (Test-App) {
     Write-Host 'Closing the copy that is already running...'
-    Get-Process -Name 'Playtest.Preview' -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process -Name 'Playtest.Web', 'Playtest.Preview' -ErrorAction SilentlyContinue | Stop-Process -Force
     for ($i = 0; $i -lt 10 -and (Test-App); $i++) { Start-Sleep 1 }
     if (Test-App) {
         Write-Host 'The old copy is still running. Close its window, then start this again.' -ForegroundColor Red
@@ -43,6 +43,6 @@ $opener = Start-Job -ArgumentList $address {
 }
 
 Write-Host 'Starting the app. Keep this window open while you use it, and close it to stop the app.'
-dotnet run --project tools/Playtest.Preview
+dotnet run --project src/Playtest.Web
 Stop-Job $opener
 Read-Host 'The app has stopped. If there is an error above, take a screenshot of it. Press Enter to close'

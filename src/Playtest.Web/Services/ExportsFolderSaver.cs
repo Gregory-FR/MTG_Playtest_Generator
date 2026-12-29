@@ -1,7 +1,7 @@
 using Playtest.Core.Storage;
 using Playtest.Services.Storage;
 
-namespace Playtest.Preview;
+namespace Playtest.Web.Services;
 
 /// <summary>A browser page can't open a save window, so files go straight into one folder.</summary>
 internal sealed class ExportsFolderSaver(string folder) : IFileSaver

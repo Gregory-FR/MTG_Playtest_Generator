@@ -12,12 +12,13 @@ of real frames, their fonts and mana symbols are downloaded; see [Real frames](#
 | --- | --- |
 | `src/Playtest.Core` | Card sizes, sheet layout, projects, undo and other rules. Knows nothing about screens or files |
 | `src/Playtest.Rendering` | Draws finished cards. The screen, the PDF and the MPC files all use it |
-| `src/Playtest.Services` | Files on disk and image safety checks |
+| `src/Playtest.Services` | Files on disk, image safety checks, and everything that comes from the internet |
 | `src/Playtest.ImageWorker` | A small separate program that opens untrusted images and redraws them |
-| `src/Playtest.UI` | The screens: Blazor components and CSS |
-| `src/Playtest.Desktop` | The Windows app, a thin window around those screens |
-| `tools/Playtest.Preview` | Shows the same screens in a local browser, for development |
-| `tests` | Unit tests, one project per source project |
+| `src/Playtest.UI` | The screens: Blazor components, scripts and CSS, one folder per feature |
+| `src/Playtest.Web` | The app as people run it: those screens in a browser on this computer |
+| `src/Playtest.Desktop` | The same screens in a Windows window of their own |
+| `tests` | Unit tests, one project per source project, in the same folders |
+| `scripts` | Starts the app, and makes and tries the download |
 
 ## Build and test
 
@@ -38,10 +39,10 @@ dotnet run --project src/Playtest.Desktop
 It saves to `%LOCALAPPDATA%\MTG Playtest Generator`. The app needs Microsoft's WebView2
 runtime, which is part of Windows 11. Its window loads only the app's own pages.
 
-Preview the screens in a browser on Windows, Mac or Linux at <http://localhost:5199>:
+Run it in a browser on Windows, Mac or Linux at <http://localhost:5199>:
 
 ```
-dotnet run --project tools/Playtest.Preview
+dotnet run --project src/Playtest.Web
 ```
 
 Packages come from nuget.org only, with exact versions in `Directory.Packages.props` and
@@ -103,6 +104,7 @@ Each file records a format version, and an older app refuses a newer file rather
 and keeps the names in `Drives/<folder ID>.json`. `ArtNameIndex` matches file names to cards.
 Google doesn't document that page, so it sits behind `IDriveLister` and can be swapped for the
 official service. Previews are fetched when shown; full-size files only when asked for.
+
 ## Made-up cards
 
 `Playtest.Rendering/Creator` draws cards made in the app: our own frames and symbols, all in code.

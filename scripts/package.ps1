@@ -6,7 +6,7 @@ $folder = Join-Path $out 'MTG Playtest Generator'
 $app = Join-Path $folder 'app'
 if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
 
-dotnet publish (Join-Path $root 'tools/Playtest.Preview') -c Release -p:Packaged=true -p:RestoreLockedMode=true -o $app --nologo
+dotnet publish (Join-Path $root 'src/Playtest.Web') -c Release -p:Packaged=true -p:RestoreLockedMode=true -o $app --nologo
 if ($LASTEXITCODE -ne 0) { throw 'The app could not be built.' }
 Get-ChildItem $app -Filter *.pdb | Remove-Item
 Copy-Item (Join-Path $PSScriptRoot 'download/*') $folder
