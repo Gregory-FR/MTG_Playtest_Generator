@@ -13,5 +13,5 @@ public interface IImageLibrary
 
     /// <summary>Deletes an image. The caller makes sure that nothing uses it.</summary>
     /// <returns>False if it couldn't be deleted just now, such as while it is being read.</returns>
-    bool Remove(string key) => false;
+    bool Remove(string key);
 }

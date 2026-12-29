@@ -31,7 +31,7 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
 
     public bool Suits(CustomFace face, string style) => _styles.Find(style).Suits(face);
 
-    public int? ArtDpi(CustomFace face, int width, int height)
+    public int ArtDpi(CustomFace face, int width, int height)
     {
         var area = _styles.Find(face.Style).Layout(face, FramePalette.For(face)).Art;
         return (int)Math.Round(width / face.Crop.Place(width, height, area).Width * ArtGeometry.MmPerInch);

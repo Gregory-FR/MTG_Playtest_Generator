@@ -25,6 +25,10 @@ internal sealed class FakeCreatorRenderer : ICustomCardRenderer
     /// <summary>When set, a face for which this gives an exception fails with it.</summary>
     public Func<CustomFace, double, Exception?> Fails { get; set; } = (_, _) => null;
 
+    public bool Suits(CustomFace face, string style) => true;
+    public int ArtDpi(CustomFace face, int width, int height) => throw new NotSupportedException();
+    public Task<byte[]?> DrawSymbolAsync(string symbol, CancellationToken cancel = default) => Task.FromResult<byte[]?>(null);
+
     public async Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default)
     {
         if (Fails(face, dpi) is { } problem) throw problem;

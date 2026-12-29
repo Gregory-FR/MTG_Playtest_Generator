@@ -166,6 +166,7 @@ public class SheetPrinterTests
         public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default) => throw new NotSupportedException();
         public bool Contains(string key) => !Missing.Contains(key);
         public Stream OpenRead(string key) => throw new NotSupportedException();
+        public bool Remove(string key) => throw new NotSupportedException();
     }
 
     private sealed class FullDisk : MemoryStream

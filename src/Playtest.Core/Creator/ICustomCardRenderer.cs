@@ -54,13 +54,13 @@ public interface ICustomCardRenderer
     IReadOnlyList<FrameStyleInfo> Styles { get; }
 
     /// <summary>False for a real frame that was never printed for a card like this, such as one without its colour.</summary>
-    bool Suits(CustomFace face, string style) => true;
+    bool Suits(CustomFace face, string style);
 
-    /// <summary>How sharp a picture of this size, in pixels, prints in the face's frame. Null if that isn't known.</summary>
-    int? ArtDpi(CustomFace face, int width, int height) => null;
+    /// <summary>How sharp a picture of this size, in pixels, prints in the face's frame.</summary>
+    int ArtDpi(CustomFace face, int width, int height);
 
     /// <summary>A small PNG of a set symbol such as khm-m, or null if there is no such symbol.</summary>
-    Task<byte[]?> DrawSymbolAsync(string symbol, CancellationToken cancel = default) => Task.FromResult<byte[]?>(null);
+    Task<byte[]?> DrawSymbolAsync(string symbol, CancellationToken cancel = default);
 
     /// <summary>A PNG with <see cref="ArtGeometry.MpcBleedMm"/> of bleed on all sides, and what was drawn where.</summary>
     Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default);

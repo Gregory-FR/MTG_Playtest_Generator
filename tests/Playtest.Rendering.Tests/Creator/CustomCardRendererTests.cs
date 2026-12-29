@@ -83,7 +83,7 @@ public class CustomCardRendererTests
         AddArt("art", 626, 457);
         var face = Full with { Style = style, ArtKey = "art" };
         var placed = (await Draw(face, 100)).Art!;
-        Assert.Equal(626 / placed.Picture.Width * ArtGeometry.MmPerInch, _renderer.ArtDpi(face, 626, 457)!.Value, 1.0);
+        Assert.Equal(626 / placed.Picture.Width * ArtGeometry.MmPerInch, _renderer.ArtDpi(face, 626, 457), 1.0);
     }
 
     [Theory, MemberData(nameof(StyleIds))]

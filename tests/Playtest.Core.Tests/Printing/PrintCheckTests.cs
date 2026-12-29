@@ -15,6 +15,7 @@ public class PrintCheckTests
         public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default) => throw new NotSupportedException();
         public bool Contains(string key) => key == "here";
         public Stream OpenRead(string key) => throw new NotSupportedException();
+        public bool Remove(string key) => throw new NotSupportedException();
     }
 
     [Fact]
