@@ -10,27 +10,22 @@ public sealed record PrintWarning(string Name, int Copies, string Reason);
 public static class PrintCheck
 {
     public static IReadOnlyList<PrintWarning> Cards(Project project, IImageLibrary library) =>
+        Check(project.Cards.Select(c => (c.Name, c.Art)), library);
+
+    public static IReadOnlyList<PrintWarning> Backs(Project project, IImageLibrary library)
+    {
+        var own = Check(project.Cards.Where(c => c.Back is not null).Select(c => ($"Back of {c.Name}", c.Back)), library);
+        return project.Cards.Any(c => c.Back is null) && Problem(project.Back, library) is { } shared
+            ? [new PrintWarning("Card back", 0, shared), .. own] : own;
+    }
+
+    private static PrintWarning[] Check(IEnumerable<(string Name, ArtRef? Art)> prints, IImageLibrary library) =>
     [
-        .. project.Cards
-            .Select(c => (c.Name, Reason: Problem(c.Art, library)))
-            .Where(c => c.Reason is not null)
-            .GroupBy(c => (Name: c.Name.ToUpperInvariant(), c.Reason))
+        .. prints
+            .Select(p => (p.Name, Reason: Problem(p.Art, library)))
+            .Where(p => p.Reason is not null)
+            .GroupBy(p => (Name: p.Name.ToUpperInvariant(), p.Reason))
             .Select(g => new PrintWarning(g.First().Name, g.Count(), g.Key.Reason!)),
-    ];
-
-    public static IReadOnlyList<PrintWarning> Backs(Project project, IImageLibrary library) =>
-        project.Cards.Any(c => c.Back is null) && Problem(project.Back, library) is { } shared
-            ? [new PrintWarning("Card back", 0, shared), .. OwnBacks(project, library)]
-            : OwnBacks(project, library);
-
-    private static PrintWarning[] OwnBacks(Project project, IImageLibrary library) =>
-    [
-        .. project.Cards
-            .Where(c => c.Back is not null)
-            .Select(c => (c.Name, Reason: Problem(c.Back, library)))
-            .Where(c => c.Reason is not null)
-            .GroupBy(c => (Name: c.Name.ToUpperInvariant(), c.Reason))
-            .Select(g => new PrintWarning($"Back of {g.First().Name}", g.Count(), g.Key.Reason!)),
     ];
 
     private static string? Problem(ArtRef? art, IImageLibrary library) => art switch
