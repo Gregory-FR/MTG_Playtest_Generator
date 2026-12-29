@@ -94,7 +94,8 @@ public class WorkerImageSanitizerTests
 
     [Fact]
     public Task A_check_that_runs_too_long_is_stopped() =>
-        AssertRejected(ImageRejection.TookTooLong, TestImages.Make(SKEncodedImageFormat.Png),
+        // A big picture, as a small one can be done before the clock fires on a busy computer.
+        AssertRejected(ImageRejection.TookTooLong, TestImages.Make(SKEncodedImageFormat.Png, 6000, 6000),
             new ImageLimits { Timeout = TimeSpan.FromMilliseconds(1) });
 
     [Fact]
