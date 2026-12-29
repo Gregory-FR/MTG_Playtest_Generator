@@ -19,8 +19,9 @@ public sealed class DriveSources(string folder, DriveCrawler crawler) : IDriveSo
 
     public async Task SaveAsync(DriveIndex index, CancellationToken cancel = default)
     {
+        var loaded = await PrepareAsync(index, cancel);
         await VersionedJson.WriteAsync(PathFor(index.FolderId), index, cancel);
-        _loaded.TryRemove(index.FolderId, out _);
+        _loaded[index.FolderId] = loaded; // not just removed, or an OpenAsync still busy with the old file could put that back
     }
 
     public async Task<DriveIndex?> LoadAsync(string folderId, CancellationToken cancel = default) =>
@@ -67,9 +68,11 @@ public sealed class DriveSources(string folder, DriveCrawler crawler) : IDriveSo
         if (index.FolderId != folderId || index.Files.Any(f => f is null || !DriveLink.IsId(f.Id)) || index.Files.DistinctBy(f => f.Id).Count() != index.Files.Count)
             throw new SavedFileException("This file is damaged and can't be read.");
 
-        var loaded = await Task.Run(() => new Loaded(index, new ArtNameIndex(index.Files), index.Files.ToDictionary(f => f.Id)), cancel);
-        return _loaded.GetOrAdd(folderId, loaded);
+        return _loaded.GetOrAdd(folderId, await PrepareAsync(index, cancel));
     }
+
+    private static Task<Loaded> PrepareAsync(DriveIndex index, CancellationToken cancel) =>
+        Task.Run(() => new Loaded(index, new ArtNameIndex(index.Files), index.Files.ToDictionary(f => f.Id)), cancel);
 
     // A folder that can't be read just now shouldn't make its art look deleted.
     private static DriveIndex KeepUnreadable(DriveIndex before, DriveIndex now)

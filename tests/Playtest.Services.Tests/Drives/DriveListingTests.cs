@@ -146,6 +146,30 @@ public class DriveListingTests
     }
 
     [Fact]
+    public async Task A_list_saved_while_the_old_one_is_being_opened_is_the_one_that_stays()
+    {
+        using var folder = new TempFolder();
+        DriveIndex Index(string name, int files) => new(Id, name, DateTimeOffset.UnixEpoch)
+        {
+            Files = [.. Enumerable.Range(0, files).Select(i => new DriveFile($"image-{i:00000}", $"Card {i}.png", "", DriveFileKind.Image, null))],
+        };
+        await new DriveSources(folder.Path, null!).SaveAsync(Index("Old", 20_000), Cancel);
+        var old = await System.IO.File.ReadAllBytesAsync(Assert.Single(folder.Files), Cancel);
+
+        // Opening takes a while, and the new list has to arrive in the middle of it.
+        for (var wait = 0; wait <= 400; wait += 40)
+        {
+            await System.IO.File.WriteAllBytesAsync(folder.Files[0], old, Cancel);
+            var sources = new DriveSources(folder.Path, null!);
+            var opening = sources.LoadAsync(Id, Cancel);
+            await Task.Delay(wait, Cancel);
+            await sources.SaveAsync(Index("New", 1), Cancel);
+            await opening;
+            Assert.Equal("New", (await sources.LoadAsync(Id, Cancel))!.Name);
+        }
+    }
+
+    [Fact]
     public async Task Checking_reports_changes_keeps_private_folders_and_survives_failure()
     {
         using var folder = new TempFolder();
