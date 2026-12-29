@@ -18,7 +18,8 @@
                     @for (var i = 0; i < _names.Count; i++)
                     {
                         var (index, name) = (i, _names[i]);
-                        <li id="add-card-@index" role="option" aria-selected="@(index == _at ? "true" : "false")" @onclick="() => AddNamed(name)">
+                        <li id="add-card-@index" role="option" aria-selected="@(index == _at ? "true" : "false")" @onclick="() => AddNamed(name)"
+                            @onmousemove="@(index == _at ? default : EventCallback.Factory.Create<MouseEventArgs>(this, () => _at = index))">
                             <span>@name</span>
                             @if (index == _at) { <span class="hint" aria-hidden="true">Enter</span> }
                         </li>
@@ -75,7 +76,7 @@
         {
             <label class="tick"><input type="checkbox" @bind="_maybeboard" /> Include the maybeboard</label>
         }
-        <button type="submit" id="add-list-now">Add the list</button>
+        <button type="submit" id="add-list-now" title="Ctrl Enter">Add the list</button>
         @if (_listMessage is not null)
         {
             <p class="hint" role="status">@_listMessage</p>
@@ -162,10 +163,14 @@
 
     private void Hide() => (_names, _at) = ([], 0);
 
-    private void OnKey(KeyboardEventArgs e)
+    private async Task OnKey(KeyboardEventArgs e)
     {
         if (e.Key == "Escape") Hide();
-        if (_names.Count == 0) return;
+        if (_names.Count == 0)
+        {
+            if (e.Key == "ArrowDown") await SuggestAsync(); // brings the list back
+            return;
+        }
         _at = e.Key switch
         {
             "ArrowDown" => (_at + 1) % _names.Count,

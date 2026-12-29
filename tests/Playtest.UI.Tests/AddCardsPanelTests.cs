@@ -162,6 +162,37 @@ public sealed class AddCardsPanelTests : BunitContext
     }
 
     [Fact]
+    public void Enter_adds_the_name_the_mouse_is_on_and_the_arrows_carry_on_from_there()
+    {
+        _names.Index = new(["Sol Ring", "Sol Talisman", "Solemn Simulacrum"]);
+        var panel = Open();
+        panel.Find("#add-card").Input("sol");
+        panel.FindAll("[role=option]")[1].MouseMove();
+        Assert.Equal([false, true, false], panel.FindAll("[role=option]").Select(o => o.GetAttribute("aria-selected") == "true"));
+        panel.Find("form").Submit();
+        Assert.Equal(("Sol Talisman", 1), _added[^1]);
+
+        panel.Find("#add-card").Input("sol");
+        panel.FindAll("[role=option]")[1].MouseMove();
+        panel.Find("#add-card").KeyDown("ArrowDown");
+        panel.Find("form").Submit();
+        Assert.Equal(("Solemn Simulacrum", 1), _added[^1]);
+    }
+
+    [Fact]
+    public void The_arrows_go_round_and_bring_a_closed_list_back()
+    {
+        _names.Index = new(["Sol Ring", "Solemn Simulacrum"]);
+        var panel = Open();
+        panel.Find("#add-card").Input("sol");
+        panel.Find("#add-card").KeyDown("ArrowUp");
+        Assert.Equal("true", panel.FindAll("[role=option]")[1].GetAttribute("aria-selected"));
+        panel.Find("#add-card").KeyDown("Escape");
+        panel.Find("#add-card").KeyDown("ArrowDown");
+        Assert.Equal(["Sol Ring", "Solemn Simulacrum"], Offered(panel));
+    }
+
+    [Fact]
     public void A_suggestion_can_be_clicked_and_Escape_leaves_what_was_typed()
     {
         _names.Index = new(["Sol Ring", "Solemn Simulacrum"]);

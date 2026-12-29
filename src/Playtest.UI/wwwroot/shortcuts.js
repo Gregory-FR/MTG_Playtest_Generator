@@ -43,6 +43,15 @@ export function start(app) {
         if (e.altKey) return;
         const key = e.key.toLowerCase();
         const ctrl = e.ctrlKey || e.metaKey;
+        if (ctrl && key === "enter") {
+            const form = e.target instanceof Element ? e.target.closest(".add-panel form") : null;
+            if (!form) return;
+            e.preventDefault();
+            if (!e.repeat) form.requestSubmit();
+            return;
+        }
+        // These move through the names, so they shouldn't move the cursor in the box too.
+        if ((key === "arrowdown" || key === "arrowup") && e.target instanceof Element && e.target.id === "add-card") e.preventDefault();
         let action = (ctrl ? withCtrl : alone)[key];
         if (ctrl && e.shiftKey) action = key === "z" ? "redo" : null;
         if (!action) return;
