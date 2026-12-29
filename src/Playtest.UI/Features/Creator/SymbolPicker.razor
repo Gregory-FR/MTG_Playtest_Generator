@@ -44,8 +44,8 @@
             @foreach (var choice in _shown)
             {
                 <button type="button" class="@(choice.Code == Set ? "on" : "")" title="@choice.Name" @key="choice.Code"
-                        @onclick='() => SymbolChanged.InvokeAsync($"{choice.Code}-{(Rarity.Length > 0 ? Rarity : "r")}")'>
-                    <span class="cc-symbol-picture">@Picture($"{choice.Code}-{(Rarity.Length > 0 ? Rarity : "r")}")</span>
+                        @onclick="() => SymbolChanged.InvokeAsync(SymbolOf(choice))">
+                    <span class="cc-symbol-picture">@Picture(SymbolOf(choice))</span>
                     <span>@choice.Name</span>
                 </button>
             }
@@ -76,6 +76,7 @@
 
     private string Set => SetRarity.Split(Symbol).Set;
     private string Rarity => SetRarity.Split(Symbol).Rarity;
+    private string SymbolOf(SetSymbolChoice choice) => $"{choice.Code}-{(Rarity.Length > 0 ? Rarity : "r")}";
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -165,7 +166,7 @@
             if (Symbol.Length > 0) yield return Symbol;
             if (!_isOpen) yield break;
             foreach (var choice in _shown)
-                yield return $"{choice.Code}-{(Rarity.Length > 0 ? Rarity : "r")}";
+                yield return SymbolOf(choice);
         }
     }
 

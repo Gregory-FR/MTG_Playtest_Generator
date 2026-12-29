@@ -16,7 +16,6 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
     public AppSettings Settings { get; private set; } = new();
     public Project Project => _history.Current;
     public bool CanUndo => _history.CanUndo;
-    public bool CanRedo => _history.CanRedo;
     public bool HasUnsavedChanges => _history.HasUnsavedChanges;
 
     /// <summary>False until this project has been saved for the first time.</summary>

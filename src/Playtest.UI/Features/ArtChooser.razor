@@ -13,7 +13,7 @@
 }
 else if (_search is not null && Card is { } card)
 {
-    if (_isGalleryOpen)
+    if (IsGalleryOpen)
     {
         <ArtGallery @key="_opening" Card="card" Search="_search" Copies="Copies" CopiesDiffer="Workspace.Project.CopiesHaveDifferentArt(card.Id)"
                     OnChoose="ChooseAsync" OnClose="CloseGalleryAsync" />
@@ -36,7 +36,7 @@ else if (_search is not null && Card is { } card)
     private ArtSearch? _search;
     private Guid _cardId;
     private Guid _opening;
-    private bool _allCopies, _isGalleryOpen;
+    private bool _allCopies;
 
     // Where to put a popup that has not been placed yet.
     private (double X, double Y, bool ByKeyboard)? _place;
@@ -58,9 +58,9 @@ else if (_search is not null && Card is { } card)
     /// <summary>The card creator should open with this.</summary>
     [Parameter] public EventCallback<Creator.CreateCardStart> OnEdit { get; set; }
 
-    public bool IsGalleryOpen => _isGalleryOpen && _search is not null;
+    public bool IsGalleryOpen { get; private set; }
 
-    private bool IsPopupOpen => _search is not null && !_isGalleryOpen && Card is not null;
+    private bool IsPopupOpen => _search is not null && !IsGalleryOpen && Card is not null;
 
     private CardEntry? Card => Workspace.Project.Cards.Find(c => c.Id == _cardId);
     private int Copies => Workspace.Project.CopiesOf(_cardId).Count;
@@ -92,7 +92,7 @@ else if (_search is not null && Card is { } card)
         else if (_shownFor is { } shown && !IsPopupOpen && _script is not null)
         {
             _shownFor = null;
-            await _script.InvokeVoidAsync("hide", shown.ToString(), !_isGalleryOpen);
+            await _script.InvokeVoidAsync("hide", shown.ToString(), !IsGalleryOpen);
         }
     }
 
@@ -133,7 +133,7 @@ else if (_search is not null && Card is { } card)
     {
         if (Card is not { } card) return;
         Forget();
-        _isGalleryOpen = true;
+        IsGalleryOpen = true;
         await SearchAsync(card);
     }
 
@@ -162,7 +162,7 @@ else if (_search is not null && Card is { } card)
         if (Card is not { } card || _search is not { } search) return;
         if (search.IsBusy || IsOutOfDate(card))
             search = await SearchAsync(card);
-        if (search != _search || _isGalleryOpen) return; // moved on meanwhile
+        if (search != _search || IsGalleryOpen) return; // moved on meanwhile
         if (search.Options.FirstOrDefault(o => o.Art.Kind == ArtKind.Frame) is { } first)
             await UseAsync(first.Art, _allCopies, MergeKey);
     }
@@ -203,7 +203,7 @@ else if (_search is not null && Card is { } card)
 
     private async Task OpenGallery()
     {
-        _isGalleryOpen = true;
+        IsGalleryOpen = true;
         if (Card is { } card && IsOutOfDate(card))
             await SearchAsync(card);
     }
@@ -239,7 +239,7 @@ else if (_search is not null && Card is { } card)
     private void Forget()
     {
         _search?.Dispose();
-        (_search, _isGalleryOpen, _place, _menu) = (null, false, null, null);
+        (_search, IsGalleryOpen, _place, _menu) = (null, false, null, null);
         Cleanup.IsChoosing = false;
     }
 
