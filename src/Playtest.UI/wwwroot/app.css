@@ -81,8 +81,6 @@ main { flex: 1; min-height: 0; display: flex; position: relative; }
 .add-panel form { display: flex; flex-direction: column; gap: .5rem; }
 .add-panel form + form, .add-panel .part, .add-panel .part + form { margin-top: 1.2rem; }
 .add-panel label { font-weight: 600; }
-.add-panel label.tick { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
-.add-panel label.tick input { min-height: 0; width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--accent); }
 .add-panel p { margin: 0; }
 .add-panel h3 { margin: 0; font-size: 1rem; }
 .add-panel textarea { resize: vertical; padding: .7rem .9rem; line-height: 1.5; }
@@ -152,8 +150,9 @@ main { flex: 1; min-height: 0; display: flex; position: relative; }
 .dialog form { display: flex; flex-direction: column; gap: .8rem; }
 .dialog p { margin: 0; }
 .dialog label { display: flex; flex-direction: column; gap: .3rem; }
-.dialog label.tick { flex-direction: row; align-items: center; gap: .5rem; }
-.dialog label.tick input { min-height: 0; width: 1.05rem; height: 1.05rem; }
+/* After the labels above, which it changes. */
+label.tick { display: flex; flex-direction: row; align-items: center; gap: .5rem; font-weight: 400; }
+label.tick input { min-height: 0; width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--accent); }
 .dialog fieldset { border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column; gap: .5rem; }
 .dialog input.short { width: 6rem; }
 .row { display: flex; gap: .8rem; }
@@ -166,8 +165,6 @@ main { flex: 1; min-height: 0; display: flex; position: relative; }
 
 .card-menu { position: fixed; width: 16rem; outline: none; }
 .card-menu strong { padding: .3rem .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-menu .tick { display: flex; flex-direction: row; align-items: center; gap: .5rem; }
-.card-menu .tick input { margin: 0; min-height: 0; }
 .card-menu .tick, .card-menu p { margin: 0; padding: .3rem .8rem; }
 .card-menu .cc-file { position: relative; padding: .4rem .8rem; border-radius: 6px; cursor: pointer; }
 .card-menu .cc-file:hover { background: var(--hover); }
