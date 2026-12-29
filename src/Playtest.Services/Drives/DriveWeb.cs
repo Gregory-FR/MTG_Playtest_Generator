@@ -39,21 +39,12 @@ internal static class DriveWeb
 
     /// <summary>Reads the whole answer, giving up on anything unreasonably long.</summary>
     /// <returns>Null if it is longer than <paramref name="maxBytes"/>.</returns>
-    public static async Task<MemoryStream?> ReadAsync(HttpResponseMessage response, long maxBytes, CancellationToken cancel)
+    public static async Task<byte[]?> ReadAsync(HttpResponseMessage response, long maxBytes, CancellationToken cancel)
     {
         await using var body = await response.Content.ReadAsStreamAsync(cancel);
-        var copy = new MemoryStream();
-        var chunk = new byte[81920];
-        int read;
-        while ((read = await body.ReadAsync(chunk, cancel)) > 0)
-        {
-            if (copy.Length + read > maxBytes) return null;
-            copy.Write(chunk, 0, read);
-        }
-        copy.Position = 0;
-        return copy;
+        return await body.ReadAtMostAsync(maxBytes, cancel);
     }
 
     public static async Task<string?> ReadTextAsync(HttpResponseMessage response, int maxBytes, CancellationToken cancel) =>
-        await ReadAsync(response, maxBytes, cancel) is { } text ? Encoding.UTF8.GetString(text.GetBuffer(), 0, (int)text.Length) : null;
+        await ReadAsync(response, maxBytes, cancel) is { } text ? Encoding.UTF8.GetString(text) : null;
 }

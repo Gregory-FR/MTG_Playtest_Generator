@@ -20,7 +20,7 @@ public sealed class WorkerImageSanitizer(ImageLimits? limits = null, string? wor
 
     public async Task<CleanImage> SanitizeAsync(Stream untrusted, CancellationToken cancel = default)
     {
-        var bytes = await ReadCappedAsync(untrusted, cancel);
+        var bytes = await untrusted.ReadAtMostAsync(_limits.MaxFileBytes, cancel) ?? throw new ImageRejectedException(ImageRejection.FileTooLarge);
 
         var header = ImageHeader.TryRead(bytes) ?? throw new ImageRejectedException(ImageRejection.NotAnImage);
         if (!_limits.Allows(header.Width, header.Height))
@@ -32,20 +32,6 @@ public sealed class WorkerImageSanitizer(ImageLimits? limits = null, string? wor
         if (ImageHeader.TryRead(png) is not { Kind: ImageKind.Png } clean || !_limits.Allows(clean.Width, clean.Height))
             throw new ImageRejectedException(ImageRejection.Damaged);
         return new CleanImage(png, clean.Width, clean.Height);
-    }
-
-    private async Task<byte[]> ReadCappedAsync(Stream source, CancellationToken cancel)
-    {
-        using var copy = new MemoryStream();
-        var chunk = new byte[81920];
-        int read;
-        while ((read = await source.ReadAsync(chunk, cancel)) > 0)
-        {
-            if (copy.Length + read > _limits.MaxFileBytes)
-                throw new ImageRejectedException(ImageRejection.FileTooLarge);
-            copy.Write(chunk, 0, read);
-        }
-        return copy.ToArray();
     }
 
     private async Task<byte[]> RedrawAsync(byte[] bytes, CancellationToken cancel)

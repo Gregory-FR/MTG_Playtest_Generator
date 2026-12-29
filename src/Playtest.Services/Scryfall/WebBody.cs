@@ -18,15 +18,7 @@ internal static class WebBody
         try
         {
             await using var body = await response.Content.ReadAsStreamAsync(stop.Token);
-            using var copy = new MemoryStream();
-            var chunk = new byte[81920];
-            int read;
-            while ((read = await body.ReadAsync(chunk, stop.Token)) > 0)
-            {
-                if (copy.Length + read > maxBytes) return null;
-                copy.Write(chunk, 0, read);
-            }
-            return copy.ToArray();
+            return await body.ReadAtMostAsync(maxBytes, stop.Token);
         }
         catch (Exception e) when (e is IOException or HttpRequestException || (e is OperationCanceledException && !cancel.IsCancellationRequested))
         {

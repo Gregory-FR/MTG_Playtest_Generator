@@ -58,9 +58,9 @@ public sealed partial class DriveDownloads(AllowedHttp previews, AllowedHttp fil
     {
         try
         {
-            using var picture = await DriveWeb.GetAsync(previews, new Uri(address), PreviewTime,
+            var picture = await DriveWeb.GetAsync(previews, new Uri(address), PreviewTime,
                 async (response, stop) => response.IsSuccessStatusCode && !IsPage(response) ? await DriveWeb.ReadAsync(response, _maxBytes, stop) : null, cancel);
-            return picture is null ? null : await library.AddAsync(picture, cancel);
+            return picture is null ? null : await library.AddAsync(new MemoryStream(picture), cancel);
         }
         catch (Exception e) when (e is ImageRejectedException or OutsideServiceException { WasBlocked: true })
         {
@@ -76,14 +76,14 @@ public sealed partial class DriveDownloads(AllowedHttp previews, AllowedHttp fil
         var address = new Uri($"https://drive.google.com/uc?export=download&id={fileId}");
         try
         {
-            using var file = await DriveWeb.GetAsync(files, address, FullTime, async (response, stop) =>
+            var file = await DriveWeb.GetAsync(files, address, FullTime, async (response, stop) =>
             {
                 if (DriveWeb.IsGone(response)) throw NotShared();
                 if (IsPage(response)) throw new OutsideServiceException(Explain(await DriveWeb.ReadTextAsync(response, MaxNoticeBytes, stop) ?? ""));
                 if (!response.IsSuccessStatusCode) throw new OutsideServiceException(DriveWeb.TryLater);
                 return await DriveWeb.ReadAsync(response, _maxBytes, stop) ?? throw new ImageRejectedException(ImageRejection.FileTooLarge);
             }, cancel);
-            return await library.AddAsync(file, cancel);
+            return await library.AddAsync(new MemoryStream(file), cancel);
         }
         catch (OutsideServiceException e) when (e.WasBlocked)
         {
