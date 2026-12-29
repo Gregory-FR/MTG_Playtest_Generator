@@ -84,16 +84,15 @@ internal sealed record RealPlan(string Id, string Name, Func<string, string> Fra
 internal sealed record RowDrawing(SKCanvas Canvas, FrameParts Parts, FrameLayout Layout, int Index, bool IsLast, TextRow Row, RectMm Area);
 
 /// <summary>What the writing needs from a picture frame.</summary>
-/// <param name="SetSymbol">The file of the symbol at the end of the type line.</param>
-internal sealed record RealDetails(RealPlan Plan, FrameParts Parts, RealLook Look, string? SetSymbol)
+/// <param name="SetSymbol">The symbol at the end of the type line.</param>
+internal sealed record RealDetails(RealPlan Plan, FrameParts Parts, RealLook Look, SetSymbols.SetSymbol? SetSymbol)
 {
     /// <summary>What the type line has to leave free for the symbol.</summary>
-    public double SetSymbolRoom => SetSymbol is null || Plan.SymbolSpot is not null ? 0 : Parts.Sets.WidthOf(SetSymbol) + 1;
+    public double SetSymbolRoom => SetSymbol is null || Plan.SymbolSpot is not null ? 0 : SetSymbol.WidthOnCard + 1;
 
     public void DrawSetSymbol(SKCanvas canvas, FrameLayout layout)
     {
-        if (SetSymbol is not null)
-            Parts.Sets.Draw(canvas, SetSymbol, Plan.SymbolSpot ?? layout.Type with { Width = layout.Type.Width - .8 }, isCentred: Plan.SymbolSpot is not null);
+        SetSymbol?.Draw(canvas, Plan.SymbolSpot ?? layout.Type with { Width = layout.Type.Width - .8 }, isCentred: Plan.SymbolSpot is not null);
     }
 
     public void DrawCorner(SKCanvas canvas)
@@ -152,7 +151,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
         return plan.Layout with
         {
             Letters = plan.Layout.Letters with { Symbols = parts.Symbols },
-            Real = new RealDetails(plan, parts, look, parts.Sets.FileFor(face.SetSymbol)),
+            Real = new RealDetails(plan, parts, look, parts.Sets.Open(face.SetSymbol)),
             TitleInk = isWhite ? SKColors.White : plan.Layout.TitleInk,
             StatsBox = isWhite ? (SKColors.White, SKColors.White, SKColors.White) : plan.Layout.StatsBox,
             SmallPrintInk = plan.HasDarkSides(Single(look, isPart: true)) ? SKColors.White : plan.Layout.SmallPrintInk,

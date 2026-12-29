@@ -6,13 +6,15 @@ using SkiaSharp;
 namespace Playtest.Rendering.Tests.Creator;
 
 /// <summary>Stands in for the downloaded frames: plain pictures, one symbol shape and this PC's own font.</summary>
-internal sealed class FakeFramePack(IReadOnlySet<string>? names = null) : IFramePack
+internal sealed class FakeFramePack(IReadOnlySet<string>? names = null, string? icon = null) : IFramePack
 {
     private readonly ConcurrentDictionary<string, bool> _fetched = new();
 
     /// <summary>Has everything, unless told otherwise.</summary>
     public IReadOnlySet<string> Names { get; } = names ?? new Everything();
     public ICollection<string> Fetched => _fetched.Keys;
+
+    public string? IconFor(string set) => icon is null ? null : $"icons/{set}.svg";
 
     public Task FetchAsync(IReadOnlyCollection<string> names, CancellationToken cancel = default)
     {
@@ -25,6 +27,8 @@ internal sealed class FakeFramePack(IReadOnlySet<string>? names = null) : IFrame
     {
         if (!_fetched.ContainsKey(name))
             throw new InvalidOperationException($"{name} was used without being fetched first.");
+        if (name.StartsWith("icons/", StringComparison.Ordinal))
+            return icon!.Length > 0 ? Encoding.UTF8.GetBytes(icon) : throw new FileNotFoundException();
         if (name.EndsWith(".svg", StringComparison.Ordinal))
             return Encoding.UTF8.GetBytes("""<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><circle cx="300" cy="300" r="300" fill="#ff00ff"/></svg>""");
         if (name.StartsWith("fonts/", StringComparison.Ordinal))

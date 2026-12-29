@@ -9,6 +9,11 @@ public interface IFramePack
     /// <summary>Makes sure these are on this PC and have passed their checks.</summary>
     Task FetchAsync(IReadOnlyCollection<string> names, CancellationToken cancel = default);
 
+    /// <summary>The file with a set's plain black symbol, for sets that have no coloured ones. Null if the pack has no such thing.
+    /// It may turn out not to exist when it is fetched. That is no error, but reading it then is.</summary>
+    string? IconFor(string set) => null;
+
     /// <summary>A file fetched before.</summary>
+    /// <exception cref="FileNotFoundException">There was no such icon.</exception>
     byte[] Read(string name);
 }

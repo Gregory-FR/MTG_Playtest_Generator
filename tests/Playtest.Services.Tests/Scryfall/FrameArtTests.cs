@@ -45,7 +45,8 @@ public sealed class FrameArtTests : IDisposable
     }
 
     private FrameArt Finder(FakeWeb api, string typeLine = "Creature") =>
-        new(FakeScryfall.Api(api), new AllowedHttp([ScryfallArt.ImageHost], _images), new Cards(typeLine), _renderer, _library);
+        new(FakeScryfall.Api(api), new AllowedHttp([ScryfallArt.ImageHost], _images), new Cards(typeLine), _renderer, _library,
+            new ScryfallSets(FakeScryfall.Api(new FakeWeb(_ => FakeScryfall.Json(new { data = Array.Empty<object>() }))), new HashSet<string>(), Path.Combine(_folder.Path, "sets.json")));
 
     private static FakeWeb Api(string crop = Crop) => new(_ =>
     {

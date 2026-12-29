@@ -96,16 +96,55 @@ public sealed class RealFrameTests
     [Theory]
     [InlineData("khm-m", "khm-m.svg")]
     [InlineData("khm-s", "khm-r.svg")] // no such colour, so the nearest there is
-    [InlineData("pkhm-m", "khm-m.svg")]
     [InlineData("cmm-u", "cmm-u.png")]
     [InlineData("zzz-r", null)]
-    [InlineData("pmic-m", null)]
     [InlineData("", null)]
     [InlineData("../x-r", null)]
     public void A_set_symbol_is_found_by_set_and_rarity(string symbol, string? file)
     {
         var pack = new FakeFramePack(new[] { "khm-r.svg", "khm-m.svg", "cmm-u.png", "mic-m.svg" }.Select(n => "img/setSymbols/official/" + n).ToHashSet());
         Assert.Equal(file is null ? null : "img/setSymbols/official/" + file, new FrameParts(pack).Sets.FileFor(symbol));
+    }
+
+    [Theory]
+    [InlineData("new-c", 0, 0, 0, 255)]
+    [InlineData("new-u", 0xD9, 0xEA, 0xF3, 0)]
+    [InlineData("new-r", 0xE3, 0xCD, 0x99, 0)]
+    [InlineData("new-m", 0xF3, 0x99, 0x21, 0)]
+    public async Task A_plain_black_symbol_gets_its_raritys_colours(string symbol, int red, int green, int blue, int edge)
+    {
+        var pack = new FakeFramePack(new HashSet<string>(), """<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100"/></svg>""");
+        var parts = new FrameParts(pack);
+        await parts.PrepareAsync([parts.Sets.FileFor(symbol)!], Cancel);
+        using var drawn = new SKBitmap(216, 216);
+        using (var canvas = new SKCanvas(drawn))
+        {
+            canvas.Scale(216 / 3.7f);
+            parts.Sets.Open(symbol)!.Draw(canvas, new(0, 0, 3.7, 3.7), isCentred: true);
+        }
+        var middle = drawn.GetPixel(108, 108);
+        Assert.InRange(Math.Abs(middle.Red - red) + Math.Abs(middle.Green - green) + Math.Abs(middle.Blue - blue), 0, 12);
+        Assert.InRange((int)drawn.GetPixel(108, 4).Red, edge - 3, edge + 3);
+    }
+
+    [Theory]
+    [InlineData("")] // there is no such icon
+    [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\"><script>x</script></svg>")]
+    public async Task A_card_is_drawn_without_a_symbol_that_cannot_be_used(string icon)
+    {
+        var pack = new FakeFramePack(null, icon);
+        var parts = new FrameParts(pack);
+        await parts.PrepareAsync(["icons/new.svg"], Cancel);
+        var sets = new SetSymbols(new OnlyIcons(pack), parts);
+        Assert.Null(sets.Open("new-r"));
+    }
+
+    private sealed class OnlyIcons(FakeFramePack pack) : IFramePack
+    {
+        public IReadOnlySet<string> Names { get; } = new HashSet<string>();
+        public Task FetchAsync(IReadOnlyCollection<string> names, CancellationToken cancel = default) => pack.FetchAsync(names, cancel);
+        public string? IconFor(string set) => pack.IconFor(set);
+        public byte[] Read(string name) => pack.Read(name);
     }
 
     [Fact]

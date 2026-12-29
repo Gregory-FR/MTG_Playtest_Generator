@@ -14,7 +14,7 @@ namespace Playtest.Services.Scryfall;
 /// Scryfall and the frame from the frame pack; the card is put together here.
 /// </summary>
 /// <param name="images">May contact only <see cref="ScryfallArt.ImageHost"/>.</param>
-public sealed partial class FrameArt(ScryfallApi api, AllowedHttp images, ICardDatabase cards, ICustomCardRenderer renderer, IImageLibrary library) : IArtFinder, IDisposable
+public sealed partial class FrameArt(ScryfallApi api, AllowedHttp images, ICardDatabase cards, ICustomCardRenderer renderer, IImageLibrary library, ScryfallSets sets) : IArtFinder, IDisposable
 {
     private const double PreviewDpi = 220;
     private const long MaxImageBytes = 30 * 1024 * 1024;
@@ -37,7 +37,7 @@ public sealed partial class FrameArt(ScryfallApi api, AllowedHttp images, ICardD
         /// <summary>Scryfall takes its older art pictures away after 1 January 2027. The newer ones have the same address but for this.</summary>
         public static string Renewed(string address) => address.Replace("/art_crop/", "/art/").Replace(".jpg", address.Contains("/art_crop/") ? ".webp" : ".jpg");
 
-        [GeneratedRegex(@"\A[a-z0-9]{2,8}-[curms]\z")]
+        [GeneratedRegex(@"\A[a-z0-9]{2,16}-[curms]\z")]
         private static partial Regex Symbol();
     }
 
@@ -98,7 +98,7 @@ public sealed partial class FrameArt(ScryfallApi api, AllowedHttp images, ICardD
             var holder = face.TryGetProperty("image_uris", out _) ? face : card;
             return holder.TryGetProperty("image_uris", out var sizes) && sizes.ValueKind == JsonValueKind.Object &&
                 (ScryfallArt.ImageAddress(ScryfallJson.Text(sizes, "art")) ?? ScryfallArt.ImageAddress(ScryfallJson.Text(sizes, "art_crop") is { } old ? Plan.Renewed(old) : null)) is { } art
-                ? (art, ScryfallJson.Text(face, "artist") ?? ScryfallJson.Text(card, "artist") ?? "", SetSymbol(card)) : null;
+                ? (art, ScryfallJson.Text(face, "artist") ?? ScryfallJson.Text(card, "artist") ?? "", await SetSymbolAsync(card, cancel)) : null;
         }
         catch (InvalidOperationException e)
         {
@@ -106,12 +106,12 @@ public sealed partial class FrameArt(ScryfallApi api, AllowedHttp images, ICardD
         }
     }
 
-    private static string SetSymbol(JsonElement card)
+    private async Task<string> SetSymbolAsync(JsonElement card, CancellationToken cancel)
     {
         var rarity = ScryfallJson.Text(card, "rarity") switch { "common" => "c", "uncommon" => "u", "rare" => "r", "mythic" => "m", _ => "s" };
         // Until Exodus, in June 1998, every symbol was printed in black.
         if (string.CompareOrdinal(ScryfallJson.Text(card, "released_at") ?? "2", "1998-06") < 0) rarity = "c";
-        return ScryfallJson.Text(card, "set") is { } set ? $"{set}-{rarity}" : "";
+        return ScryfallJson.Text(card, "set") is { } set ? $"{await sets.IconAsync(set, cancel)}-{rarity}" : "";
     }
 
     private async Task<string> FetchArtAsync(Uri address, CancellationToken cancel)

@@ -73,8 +73,9 @@ There are about 60 frames: the usual ones, showcase frames from single sets, and
 sagas and tokens only. A frame is offered for a card only if it was printed in that card's colours.
 `RealFrames.cs` and `RealFrames.Showcase.cs` say which pictures each is made of and where the text goes.
 
-Real frames print the set symbol of the printing the art is from, in its rarity colour. There are 291 sets,
-up to early 2024. A picture added in the card creator is cropped to suit whichever frame is chosen
+Real frames print the set symbol of the printing the art is from, in its rarity colour. Coloured ones for 291 sets
+are in the frame collection. For the rest, new sets included, the app takes the plain one from Scryfall and
+gives it the rarity's colours. A picture added in the card creator is cropped to suit whichever frame is chosen
 (`ArtFocus.cs`), until it is moved by hand.
 
 They are kept in the `frames` folder of the app's data. The artwork belongs to Wizards of the Coast,

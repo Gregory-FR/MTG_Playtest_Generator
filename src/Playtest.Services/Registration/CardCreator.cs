@@ -27,12 +27,14 @@ public static partial class PlaytestServices
         services.AddSingleton<IFrameStyle, TokenFrame>();
         foreach (var style in AlternateFrames.All)
             services.AddSingleton(style);
-        services.AddSingleton<IFramePack>(s => new FramePack(new AllowedHttp([FramePack.Host]), s.GetRequiredService<IImageSanitizer>(), dataFolder));
+        services.AddSingleton<IFramePack>(s => new SetIconPack(
+            new FramePack(new AllowedHttp([FramePack.Host]), s.GetRequiredService<IImageSanitizer>(), dataFolder), new AllowedHttp([SetIconPack.Host]), dataFolder));
+        services.AddSingleton(s => new ScryfallSets(s.GetRequiredService<ScryfallApi>(), s.GetRequiredService<IFramePack>().Names, Path.Combine(dataFolder, "Cards", "sets.json")));
         services.AddSingleton<FrameParts>();
         services.AddSingleton(s => new FrameStyles([.. s.GetServices<IFrameStyle>(), .. RealFrames.All(s.GetRequiredService<FrameParts>())]));
         services.AddSingleton<ICustomCardRenderer, CustomCardRenderer>();
         services.AddSingleton<IArtFinder>(s => new FrameArt(
             s.GetRequiredService<ScryfallApi>(), new AllowedHttp([ScryfallArt.ImageHost]), s.GetRequiredService<ICardDatabase>(),
-            s.GetRequiredService<ICustomCardRenderer>(), s.GetRequiredService<IImageLibrary>()));
+            s.GetRequiredService<ICustomCardRenderer>(), s.GetRequiredService<IImageLibrary>(), s.GetRequiredService<ScryfallSets>()));
     }
 }
