@@ -9,7 +9,7 @@ namespace Playtest.Services.Drives;
 /// <summary>Finds art in every Drive the person added, in the order they put them.</summary>
 public sealed class DriveArtFinder(ISettingsStore settings, DriveSources drives, DriveDownloads downloads) : IArtFinder
 {
-    public int Order => 0;
+    public int Order => 100;
 
     public bool Handles(ArtRef art) => art.Kind == ArtKind.Drive;
 

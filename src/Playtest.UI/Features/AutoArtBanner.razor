@@ -5,7 +5,7 @@
 @if (Auto.Problem is { } problem)
 {
     <div class="banner warning" role="alert">
-        <span class="grow">Some cards have no art yet. @problem</span>
+        <span class="grow">Some cards have no picture yet. @problem</span>
         <button type="button" @onclick="Auto.DismissProblem">OK</button>
         <button type="button" class="primary" @onclick="Auto.RunAsync">Try again</button>
     </div>

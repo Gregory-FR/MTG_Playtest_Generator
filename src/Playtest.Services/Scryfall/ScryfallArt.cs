@@ -20,7 +20,8 @@ public sealed class ScryfallArt(ScryfallApi api, AllowedHttp images, IImageLibra
     private static readonly string[] PreviewSizes = ["grid", "display", "normal"];
     private static readonly (string Name, int? Width)[] FullSizes = [("png", 744), ("display", null), ("large", 672)];
 
-    public int Order => 100;
+    // First, so a new card starts with its ordinary printing.
+    public int Order => 0;
 
     public bool Handles(ArtRef art) => art.Kind == ArtKind.Scryfall;
 

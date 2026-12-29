@@ -15,7 +15,7 @@ namespace Playtest.UI.Tests;
 /// <summary>Offers invented art without going online.</summary>
 internal sealed class FakeFinder(ArtKind kind, params ArtOption[] options) : IArtFinder
 {
-    public int Order => (int)kind;
+    public int Order { get; init; } = (int)kind;
     public Exception? Failure { get; set; }
     public TaskCompletionSource? Hold { get; set; }
     public List<string> Previews { get; } = [];

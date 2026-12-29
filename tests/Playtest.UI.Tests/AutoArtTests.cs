@@ -12,7 +12,7 @@ namespace Playtest.UI.Tests;
 public sealed class AutoArtTests : BunitContext
 {
     private readonly FakeFinder _drive = new(ArtKind.Drive, FakeFinder.Option(ArtKind.Drive, "d"), FakeFinder.Option(ArtKind.Drive, "d2"));
-    private readonly FakeFinder _web = new(ArtKind.Scryfall, FakeFinder.Option(ArtKind.Scryfall, "s"), FakeFinder.Option(ArtKind.Scryfall, "s2"));
+    private readonly FakeFinder _web = new(ArtKind.Scryfall, FakeFinder.Option(ArtKind.Scryfall, "s"), FakeFinder.Option(ArtKind.Scryfall, "s2")) { Order = 0 };
 
     private Workspace Workspace => Services.GetRequiredService<Workspace>();
     private AutoArt Auto => Services.GetRequiredService<AutoArt>();
@@ -35,15 +35,16 @@ public sealed class AutoArtTests : BunitContext
     [Fact]
     public void Cards_added_by_name_start_with_what_the_popup_counts_as_1()
     {
-        Use(_web, _drive); // registered out of order on purpose
+        Use(_drive, _web); // registered out of order on purpose
         var screen = Render<MainScreen>();
         screen.FindAll("button").First(b => b.TextContent == "Add cards").Click();
         screen.Find(".dialog input").Input("Mossy Hollow");
         screen.Find(".dialog form").Submit();
 
-        screen.WaitForAssertion(() => Assert.Equal(["d"], Keys));
+        screen.WaitForAssertion(() => Assert.Equal(["s"], Keys));
         screen.WaitForAssertion(() => Assert.NotNull(Workspace.Project.Cards[0].Art!.PreviewKey));
-        Assert.Empty(_drive.Pulls); // full size is still only pulled when asked for
+        Assert.Empty(_drive.Previews); // Drives are only for choosing from
+        Assert.Empty(_web.Pulls); // full size is still only pulled when asked for
 
         screen.InvokeAsync(Workspace.UndoAsync);
         Assert.Empty(Workspace.Project.Cards); // one undo, not one for the art and one for the card
@@ -60,12 +61,12 @@ public sealed class AutoArtTests : BunitContext
     }
 
     [Fact]
-    public async Task A_card_the_Drives_do_not_have_gets_the_next_source()
+    public async Task A_card_Scryfall_does_not_have_gets_the_next_source()
     {
-        Use(new FakeFinder(ArtKind.Drive), _web);
+        Use(new FakeFinder(ArtKind.Scryfall) { Order = 0 }, _drive);
         await Workspace.EditAsync(p => p.AddCards("Family Card"));
         await Auto.RunAsync();
-        Assert.Equal(["s"], Keys);
+        Assert.Equal(["d"], Keys);
     }
 
     [Fact]
@@ -114,9 +115,50 @@ public sealed class AutoArtTests : BunitContext
         await Task.WhenAll(first, second);
     }
 
+    [Fact]
+    public async Task While_Scryfall_is_away_a_card_waits_and_does_not_take_Drive_art()
+    {
+        Use(_drive, _web);
+        _web.Failure = new OutsideServiceException("Scryfall can't be reached.");
+        await Workspace.EditAsync(p => p.AddCards("Mossy Hollow"));
+        await Auto.RunAsync();
+        Assert.Equal([null], Keys);
+
+        _web.Failure = null;
+        await Auto.RunAsync();
+        Assert.Equal(["s"], Keys);
+        Assert.Null(Auto.Problem);
+    }
+
+    [Fact]
+    public async Task A_picture_that_fails_at_first_is_fetched_again_without_being_asked()
+    {
+        var shaky = new LateFinder { Has = true, Failures = 1 };
+        Use(shaky);
+        await Workspace.EditAsync(p => p.AddCards("Mossy Hollow"));
+        await Auto.RunAsync();
+        Assert.Equal("p", Workspace.Project.Cards[0].Art!.PreviewKey);
+        Assert.Null(Auto.Problem);
+    }
+
+    [Fact]
+    public async Task A_picture_that_keeps_failing_says_why_and_can_be_tried_again()
+    {
+        var shaky = new LateFinder { Has = true, Failures = 3 };
+        Use(shaky);
+        await Workspace.EditAsync(p => p.AddCards("Mossy Hollow"));
+        await Auto.RunAsync();
+        Assert.Equal("The pictures can't be reached.", Auto.Problem);
+        Assert.Null(Workspace.Project.Cards[0].Art!.PreviewKey);
+
+        await Auto.RunAsync(); // what Try again does
+        Assert.Equal("p", Workspace.Project.Cards[0].Art!.PreviewKey);
+    }
+
     private sealed class LateFinder : IArtFinder
     {
         public bool Has { get; set; }
+        public int Failures { get; set; }
         public TaskCompletionSource? Loading { get; init; }
         public int Order => 50;
         public bool Handles(ArtRef art) => true;
@@ -124,6 +166,7 @@ public sealed class AutoArtTests : BunitContext
             Task.FromResult<IReadOnlyList<ArtOption>>(Has ? [FakeFinder.Option(ArtKind.Scryfall, "late")] : []);
         public async Task<ArtRef> FetchPreviewAsync(ArtRef art, CancellationToken cancel = default)
         {
+            if (Failures-- > 0) throw new OutsideServiceException("The pictures can't be reached.");
             if (Loading is not null) await Loading.Task;
             return art with { PreviewKey = "p" };
         }

@@ -4,12 +4,16 @@ using Playtest.Core.Projects;
 namespace Playtest.UI.Features;
 
 /// <summary>Gives new cards some art straight away, so only the ones someone cares about need choosing by hand.</summary>
-public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders, ArtPreviews previews) : IDisposable
+public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders, ArtPreviews previews, TimeProvider? time = null) : IDisposable
 {
+    // How long to wait before each further try at a picture. The first one of a day is the likeliest to fail.
+    private static readonly TimeSpan[] TryAgainAfter = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(4)];
+
     // In the same order as the art popup, so a card starts with what the popup counts as 1.
     private readonly IArtFinder[] _finders = [.. finders.OrderBy(f => f.Order)];
     private readonly HashSet<string> _nothingFor = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource _closing = new();
+    private readonly HashSet<(ArtKind, string)> _loading = [];
     private bool _hideNotFound;
 
     public event Action? Changed;
@@ -26,10 +30,24 @@ public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders
     /// <summary>Different cards still waiting for art.</summary>
     public int Waiting => Names().Count();
 
-    /// <summary>Finds art for every card that has none. Art chosen meanwhile is never replaced.</summary>
+    /// <summary>
+    /// Finds art for every card that has none, and pictures for art that so far has none. Art chosen meanwhile
+    /// is never replaced.
+    /// </summary>
     public async Task RunAsync()
     {
-        if (IsRunning || _finders.Length == 0 || !Names().Any()) return;
+        if (_finders.Length == 0) return;
+        if (!IsRunning) Problem = null;
+        // Such as cards whose picture couldn't be fetched the last time the project was open.
+        var missing = workspace.Project.Cards.Select(c => c.Art).OfType<ArtRef>()
+            .Where(a => !ArtPreviews.HasPicture(a) && _finders.Any(f => f.Handles(a))).DistinctBy(a => (a.Kind, a.Key)).Select(ShowAsync).ToArray();
+        await FillAsync();
+        await Task.WhenAll(missing);
+    }
+
+    private async Task FillAsync()
+    {
+        if (IsRunning || !Names().Any()) return;
         (IsRunning, Problem) = (true, null);
         Changed?.Invoke();
         var pictures = new List<Task>();
@@ -95,7 +113,9 @@ public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                problem ??= ArtProblem.Describe(e);
+                // The next source isn't asked: a card would then keep other art only because this one was briefly away.
+                problem = ArtProblem.Describe(e);
+                break;
             }
         }
 
@@ -111,12 +131,31 @@ public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders
 
     private async Task ShowAsync(ArtRef art)
     {
+        if (!_loading.Add((art.Kind, art.Key))) return; // already on its way
         try
         {
-            var (ready, _) = await previews.GetAsync(art, _closing.Token);
-            if (ready.PreviewKey is not null)
-                await workspace.KeepFetchedAsync(ready);
+            for (var tries = 0; ; tries++)
+            {
+                var (ready, problem) = await previews.GetAsync(art, _closing.Token);
+                if (problem is null)
+                {
+                    await workspace.KeepFetchedAsync(ready);
+                    return;
+                }
+                if (tries == TryAgainAfter.Length)
+                {
+                    // Without this the card would just stay dark, and nobody could tell why.
+                    Problem = problem;
+                    Changed?.Invoke();
+                    return;
+                }
+                await Task.Delay(TryAgainAfter[tries], time ?? TimeProvider.System, _closing.Token);
+            }
         }
         catch (OperationCanceledException) { }
+        finally
+        {
+            _loading.Remove((art.Kind, art.Key));
+        }
     }
 }

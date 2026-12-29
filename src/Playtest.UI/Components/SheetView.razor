@@ -12,7 +12,7 @@
             {
                 <g class="card" @key="card.Id" data-card="@card.Id" tabindex="0" role="group" aria-label="@card.Name, @(card.Art?.Label ?? "no art yet"). Press Enter to choose art, or right-click for more.">
                     <rect class="bleed" x="@S(slot.Bleed.X)" y="@S(slot.Bleed.Y)" width="@S(slot.Bleed.Width)" height="@S(slot.Bleed.Height)" />
-                    @if (card.Art is { } art && Pictures.For(art, card.Name, Layout.Profile.Card, Layout.Profile.BleedMm) is { } picture)
+                    @if (card.Art is { } art && Features.ArtPreviews.HasPicture(art) && Pictures.For(art, card.Name, Layout.Profile.Card, Layout.Profile.BleedMm) is { } picture)
                     {
                         <image href="@picture" x="@S(slot.Bleed.X)" y="@S(slot.Bleed.Y)" width="@S(slot.Bleed.Width)" height="@S(slot.Bleed.Height)" preserveAspectRatio="none" />
                     }
@@ -24,7 +24,7 @@
                         {
                             @((MarkupString)$"<text class=\"name\" x=\"{S(slot.Card.CentreX)}\" y=\"{S(slot.Card.CentreY + (i - (lines.Count - 1) / 2.0) * 6)}\">{System.Net.WebUtility.HtmlEncode(lines[i])}</text>")
                         }
-                        @((MarkupString)$"<text class=\"note\" x=\"{S(slot.Card.CentreX)}\" y=\"{S(slot.Card.Bottom - 9)}\">{System.Net.WebUtility.HtmlEncode(card.Art?.Label ?? "No art yet")}</text>")
+                        @((MarkupString)$"<text class=\"note\" x=\"{S(slot.Card.CentreX)}\" y=\"{S(slot.Card.Bottom - 9)}\">{System.Net.WebUtility.HtmlEncode(card.Art is null ? "No art yet" : "Loading the picture…")}</text>")
                     }
                     <g class="remove" role="button" tabindex="0" aria-label="Remove @card.Name"
                        @onclick="() => OnRemove.InvokeAsync(card.Id)" @onkeydown="e => OnKey(e, card.Id)">
