@@ -25,6 +25,52 @@ public class WorkspaceTests
 
         await workspace.UndoAsync();
         Assert.Empty(workspace.Project.Cards);
+        Assert.Null(_projects.Recovery);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Work_that_was_left_unsaved_on_purpose_does_not_come_back(bool isNew)
+    {
+        var other = Project.Create("Other");
+        _projects.Saved[other.Id] = other;
+        var workspace = await Start();
+        await workspace.EditAsync(p => p.AddCards("Forest"));
+        if (isNew) await workspace.NewAsync();
+        else await workspace.OpenAsync(other.Id);
+        Assert.Null(_projects.Recovery);
+        Assert.Empty((await Start()).Project.Cards);
+    }
+
+    [Fact]
+    public async Task An_edit_made_while_saving_still_needs_saving()
+    {
+        var workspace = await Start();
+        await workspace.EditAsync(p => p.AddCards("Forest"));
+        var slow = _projects.Hold = new TaskCompletionSource();
+        var saving = workspace.SaveAsync();
+        var editing = workspace.EditAsync(p => p.AddCards("Island"));
+        slow.SetResult();
+        Assert.True(await saving);
+        await editing;
+
+        Assert.Equal(2, workspace.Project.Cards.Count);
+        Assert.Single(_projects.Saved[workspace.Project.Id].Cards);
+        Assert.True(workspace.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task A_duplicate_is_a_separate_project_with_the_same_cards()
+    {
+        var workspace = await Start();
+        await workspace.EditAsync(p => p.AddCards("Forest", 2));
+        await workspace.SaveAsAsync("Deck");
+        await workspace.DuplicateAsync((await workspace.ListAsync()).Single());
+
+        Assert.Equal(["Deck", "Deck copy"], _projects.Saved.Values.Select(p => p.Name).Order());
+        Assert.All(_projects.Saved.Values, p => Assert.Equal(2, p.Cards.Count));
+        Assert.Equal("Deck", workspace.Project.Name);
     }
 
     [Fact]
