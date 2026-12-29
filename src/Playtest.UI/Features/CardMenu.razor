@@ -139,9 +139,8 @@
         return Copies > 1 && !_allCopies ? card with { Id = Guid.NewGuid() } : card;
     }
 
-    private CustomFace FullArt(CustomFace face) => Renderer.FullArtStyle(face) is { } style
-        ? face with { Style = style.Id, Crop = ArtCrop.Automatic }
-        : throw new Core.Cards.OutsideServiceException(FrameStyleIds.NoFullArt);
+    private CustomFace FullArt(CustomFace face) =>
+        face with { Style = Renderer.NeededFullArtStyle(face).Id, Crop = ArtCrop.Automatic };
 
     private Task OpenCreatorAsync(CustomCard card, Func<CustomFace, CustomFace> change)
     {

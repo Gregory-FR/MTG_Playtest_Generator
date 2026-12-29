@@ -44,7 +44,7 @@ public sealed class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDa
     public async Task<ArtRef> FullArtAsync(string cardName, ArtRef? current, CancellationToken cancel = default)
     {
         var face = await NeededFaceAsync(cardName, cancel);
-        var style = renderer.FullArtStyle(face) ?? throw new OutsideServiceException(FrameStyleIds.NoFullArt);
+        var style = renderer.NeededFullArtStyle(face);
         return RefFor(style, await NeededArtAsync(cardName, current, cancel), cardName);
     }
 

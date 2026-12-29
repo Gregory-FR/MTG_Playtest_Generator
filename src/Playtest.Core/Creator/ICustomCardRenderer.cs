@@ -1,3 +1,4 @@
+using Playtest.Core.Cards;
 using Playtest.Core.Layout;
 
 namespace Playtest.Core.Creator;
@@ -77,4 +78,8 @@ public static class RealStyles
     }
 
     public static FrameStyleInfo? FullArtStyle(this ICustomCardRenderer renderer, CustomFace face) => renderer.RealStylesFor(face).FirstOrDefault(s => s.IsFullArt);
+
+    /// <exception cref="OutsideServiceException">There is none for this card.</exception>
+    public static FrameStyleInfo NeededFullArtStyle(this ICustomCardRenderer renderer, CustomFace face) =>
+        renderer.FullArtStyle(face) ?? throw new OutsideServiceException("There's no full-art frame for this kind of card.");
 }
