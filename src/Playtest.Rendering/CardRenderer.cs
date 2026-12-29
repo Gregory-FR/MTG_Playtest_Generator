@@ -43,7 +43,9 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
     {
         using var stream = library.OpenRead(key);
         using var data = SKData.Create(stream);
-        using var image = SKImage.FromEncodedData(data) ?? throw new InvalidDataException("A library image can't be read.");
+        using var original = SKImage.FromEncodedData(data) ?? throw new InvalidDataException("A library image can't be read.");
+        using var rounded = HasWhiteCorners(original, card) ? CutCorners(original, card) : null;
+        var image = rounded ?? original;
 
         // Scans have see-through rounded corners. Fill them with the border colour first.
         canvas.Clear(BorderColour(image));
@@ -78,13 +80,38 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
     private static bool IsCardShaped(SKImage image, CardFormat card) =>
         Math.Abs((double)image.Width / image.Height / (card.WidthMm / card.HeightMm) - 1) < .1;
 
-    private static SKColor BorderColour(SKImage image)
+    private static SKColor BorderColour(SKImage image) =>
+        Pixel(image, Math.Min(2, image.Width - 1), image.Height / 2)?.WithAlpha(255) ?? SKColors.Black;
+
+    private static SKColor? Pixel(SKImage image, int x, int y)
     {
         var info = new SKImageInfo(1, 1, SKColorType.Rgba8888, SKAlphaType.Unpremul);
         using var target = new SKBitmap(info);
-        return image.ReadPixels(info, target.GetPixels(), info.RowBytes, Math.Min(2, image.Width - 1), image.Height / 2)
-            ? target.GetPixel(0, 0).WithAlpha(255)
-            : SKColors.Black;
+        return image.ReadPixels(info, target.GetPixels(), info.RowBytes, x, y) ? target.GetPixel(0, 0) : null;
+    }
+
+    /// <summary>Some scans have white paper around their rounded corners instead of nothing.</summary>
+    private static bool HasWhiteCorners(SKImage image, CardFormat card)
+    {
+        var (right, bottom) = (image.Width - 1, image.Height - 1);
+        return IsCardShaped(image, card) && ArtGeometry.DetectBleedMm(image.Width, image.Height, card) == 0 &&
+            IsWhite(0, 0) && IsWhite(right, 0) && IsWhite(0, bottom) && IsWhite(right, bottom) &&
+            !IsWhite(Math.Min(2, right), image.Height / 2) && !IsWhite(image.Width / 2, bottom - Math.Min(2, bottom));
+
+        bool IsWhite(int x, int y) => Pixel(image, x, y) is { Alpha: 255, Red: > 235, Green: > 235, Blue: > 235 };
+    }
+
+    private static SKImage CutCorners(SKImage image, CardFormat card)
+    {
+        // A little rounder than the card, to take off the blurred edge as well.
+        var radius = (float)(card.CornerRadiusMm * 1.25 / card.WidthMm * image.Width);
+        using var surface = SKSurface.Create(new SKImageInfo(image.Width, image.Height, SKColorType.Rgba8888, SKAlphaType.Premul))
+            ?? throw new InvalidDataException("There isn't enough memory to draw this image.");
+        using var shape = new SKRoundRect(SKRect.Create(image.Width, image.Height), radius);
+        surface.Canvas.Clear(SKColors.Transparent);
+        surface.Canvas.ClipRoundRect(shape, antialias: true);
+        surface.Canvas.DrawImage(image, SKRect.Create(image.Width, image.Height), Smooth);
+        return surface.Snapshot();
     }
 
     private static void DrawPlaceholder(SKCanvas canvas, string name, CardFormat card)

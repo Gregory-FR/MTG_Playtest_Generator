@@ -112,6 +112,27 @@ public class CardRendererTests
         Assert.Equal(SKColors.Navy, result.GetPixel(0, 0));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task White_paper_at_rounded_corners_is_filled_but_a_white_card_is_left_alone(bool isBlackBorder)
+    {
+        var art = Art(630, 880, c =>
+        {
+            c.Clear(SKColors.White);
+            using var paint = new SKPaint { Color = isBlackBorder ? SKColors.Black : SKColors.White };
+            c.DrawRoundRect(SKRect.Create(630, 880), 30, 30, paint);
+            Fill(c, SKColors.Red, SKRect.Create(40, 40, 550, 800));
+        });
+
+        using var result = await Render(art, 1.5);
+
+        var border = isBlackBorder ? SKColors.Black : SKColors.White;
+        foreach (var (x, y) in new[] { (0, 0), (16, 16), (643, 16), (16, 893), (659, 909), (330, 5) })
+            Assert.Equal(border, result.GetPixel(x, y));
+        Assert.Equal(SKColors.Red, result.GetPixel(330, 455));
+    }
+
     [Fact]
     public async Task Art_missing_from_the_library_becomes_a_named_placeholder()
     {
