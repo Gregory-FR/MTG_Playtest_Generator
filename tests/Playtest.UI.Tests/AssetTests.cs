@@ -2,10 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Playtest.UI.Tests;
 
-/// <summary>
-/// Whether every script and stylesheet the source names is really served. The other tests here pretend to be the browser,
-/// so a wrong address would pass them and only be noticed on screen.
-/// </summary>
+// The other tests pretend to be the browser, so a wrong address would pass them.
 public sealed partial class AssetTests
 {
     private static readonly Uri Root = new("http://app/");
@@ -18,7 +15,7 @@ public sealed partial class AssetTests
 
     private static readonly string[] Pages = [.. Files.Where(f => f.Value.Contains("<!DOCTYPE html>", StringComparison.OrdinalIgnoreCase)).Select(f => f.Key)];
 
-    /// <summary>Address to file. Isolated styles have no file: one address stands for all of them.</summary>
+    // Address to file, without isolated styles: those share one address.
     private static readonly Dictionary<Uri, string> Served = Files.Keys.Where(f => f.EndsWith(".js", StringComparison.Ordinal) || f.EndsWith(".css", StringComparison.Ordinal))
         .Select(f => (Address: AddressOf(f), File: f)).Where(s => s.Address is not null).ToDictionary(s => s.Address!, s => s.File);
 
@@ -49,7 +46,7 @@ public sealed partial class AssetTests
     [Fact]
     public void Every_app_loads_every_stylesheet()
     {
-        Assert.Equal(2, Pages.Length); // in the browser and in a window of its own
+        Assert.Equal(2, Pages.Length); // Web and Desktop
         foreach (var page in Pages)
         {
             var needed = Served.Where(s => s.Value.EndsWith(".css", StringComparison.Ordinal)).Select(s => s.Key);
@@ -62,7 +59,7 @@ public sealed partial class AssetTests
 
     private static Project ProjectOf(string file) => Projects.Single(p => file.StartsWith(p.Folder, StringComparison.Ordinal));
 
-    /// <summary>Null for files that aren't served by themselves.</summary>
+    // Null for files that aren't served by themselves.
     private static Uri? AddressOf(string file)
     {
         var project = ProjectOf(file);
@@ -74,7 +71,7 @@ public sealed partial class AssetTests
 
     private static IEnumerable<Uri> NamedIn(string file)
     {
-        // Scripts and styles name others from where they are themselves. Everything else does so from the page.
+        // Addresses in scripts and styles are relative to the file itself, all others to the page.
         var from = Path.GetExtension(file) is ".js" or ".css" ? AddressOf(file) ?? ProjectOf(file).Address : Root;
         return Name().Matches(Files[file]).Select(m => new Uri(from, m.Groups[1].Value)).Where(a => a.Host == Root.Host && !a.AbsolutePath.StartsWith("/_framework/", StringComparison.Ordinal));
     }

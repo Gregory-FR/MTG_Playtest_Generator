@@ -26,18 +26,18 @@ public sealed class AutoArtTests : AppTests
     [Fact]
     public void Cards_added_by_name_start_with_what_the_popup_counts_as_1()
     {
-        Use(_drive, _web); // registered out of order on purpose
+        Use(_drive, _web); // out of order on purpose
         var screen = Render<Home>();
         screen.Find("#add-card").Input("Mossy Hollow");
         screen.Find(".add-panel form").Submit();
 
         screen.WaitForAssertion(() => Assert.Equal(["s"], Keys));
         screen.WaitForAssertion(() => Assert.NotNull(Workspace.Project.Cards[0].Art!.PreviewKey));
-        Assert.Empty(_drive.Previews); // Drives are only for choosing from
-        Assert.Empty(_web.Pulls); // full size is still only pulled when asked for
+        Assert.Empty(_drive.Previews);
+        Assert.Empty(_web.Pulls);
 
         screen.InvokeAsync(Workspace.UndoAsync);
-        Assert.Empty(Workspace.Project.Cards); // one undo, not one for the art and one for the card
+        Assert.Empty(Workspace.Project.Cards); // one undo for the card and its art
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public sealed class AutoArtTests : AppTests
         Assert.Equal("The pictures can't be reached.", Auto.Problem);
         Assert.Null(Workspace.Project.Cards[0].Art!.PreviewKey);
 
-        await Auto.RunAsync(); // what Try again does
+        await Auto.RunAsync(); // as Try again does
         Assert.Equal("p", Workspace.Project.Cards[0].Art!.PreviewKey);
     }
 

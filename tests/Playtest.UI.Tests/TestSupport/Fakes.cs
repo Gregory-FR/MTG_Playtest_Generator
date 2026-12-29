@@ -17,7 +17,7 @@ internal sealed class FakeProjects : IProjectStore
     public bool DiskIsFull { get; set; }
     public bool RecoveryIsDamaged { get; set; }
 
-    /// <summary>When set, everything waits for this, as on a slow disk.</summary>
+    // When set, everything waits for this.
     public TaskCompletionSource? Hold { get; set; }
 
     public async Task<IReadOnlyList<ProjectSummary>> ListAsync(CancellationToken cancel = default)
@@ -79,7 +79,6 @@ internal sealed class FakeProjects : IProjectStore
     }
 }
 
-/// <summary>A clock that stands still until a test moves it on.</summary>
 internal sealed class StillClock : TimeProvider
 {
     private readonly List<Timer> _waiting = [];
@@ -135,7 +134,7 @@ internal sealed class FakeSettings : ISettingsStore
     }
 }
 
-/// <summary>Holds every picture anyone names, until it is removed. What is added is kept as text.</summary>
+// Claims to hold any picture asked for until it is removed. Added ones are kept as text.
 internal sealed class FakeImages : IImageLibrary
 {
     public Dictionary<string, string> Images { get; } = [];
@@ -144,7 +143,7 @@ internal sealed class FakeImages : IImageLibrary
     public ImageRejection? Reject { get; set; }
     public bool IsBusy { get; set; }
 
-    /// <summary>What every picture claims to be.</summary>
+    // The same for every picture.
     public (int Width, int Height) Size { get; set; } = (819, 1114);
 
     public async Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default)
@@ -192,7 +191,6 @@ internal sealed class FakeRenderer : ICardRenderer
     }
 }
 
-/// <summary>Knows every card unless told otherwise.</summary>
 internal sealed class FakeCardDatabase : ICardDatabase
 {
     public HashSet<string> Unknown { get; } = [];
@@ -218,7 +216,6 @@ internal sealed class FakeNames : ICardNames
     public Task<IReadOnlyList<string>> SuggestAsync(string typed, int most, CancellationToken cancel = default) => Task.FromResult(Index.Best(typed, most));
 }
 
-/// <summary>Offers invented art without going online.</summary>
 internal sealed class FakeFinder(ArtKind kind, params ArtOption[] options) : IArtFinder
 {
     public int Order { get; init; } = (int)kind;
@@ -238,7 +235,7 @@ internal sealed class FakeFinder(ArtKind kind, params ArtOption[] options) : IAr
     public Task<ArtRef> FetchPreviewAsync(ArtRef art, CancellationToken cancel = default)
     {
         Previews.Add(art.Key);
-        // The card back has one size, which is good enough for both.
+        // The card back's only size serves as both.
         return Task.FromResult(art with { PreviewKey = Hash(art.Key), LibraryKey = art.IsSameArt(CardBacks.Magic) ? Hash(art.Key) : art.LibraryKey });
     }
 
@@ -249,7 +246,6 @@ internal sealed class FakeFinder(ArtKind kind, params ArtOption[] options) : IAr
         return Failure is null ? art with { LibraryKey = Hash("full" + art.Key) } : throw Failure;
     }
 
-    /// <summary>The art the card had when this was last asked.</summary>
     public ArtRef? LastCurrent { get; private set; }
 
     public Task<IReadOnlyList<ArtOption>> FindAsync(string cardName, ArtRef? current, CancellationToken cancel = default)

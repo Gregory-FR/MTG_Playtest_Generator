@@ -52,7 +52,7 @@ public sealed class PrintWindowTests : BunitContext
         window.WaitForAssertion(() => Assert.Contains("Saved Deck- one.pdf", window.Find("[role=status]").TextContent));
         Assert.Equal((300, true), (_printer.Options!.Dpi, _printer.Options.IncludeBacks));
         Assert.Equal(1.5, _printer.Project!.Cutter.BackOffsetXMm);
-        Assert.Equal(1.5, _settings.Settings.DefaultCutter.BackOffsetXMm); // remembered for the next project
+        Assert.Equal(1.5, _settings.Settings.DefaultCutter.BackOffsetXMm);
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public sealed class PrintWindowTests : BunitContext
         Measure(120, 200);
         Assert.Contains("more than 5% out", window.Find(".part [role=status]").TextContent);
         Assert.Equal(PrinterCorrection.None, _workspace.Project.Cutter.Correction);
-        Measure(150, 190.5); // the sheet would then be taller than the page
+        Measure(150, 190.5); // makes the sheet taller than the page
         Assert.Contains("no longer fit", window.Find(".part [role=status]").TextContent);
 
         Measure(149, 200);

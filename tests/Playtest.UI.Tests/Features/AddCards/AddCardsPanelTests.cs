@@ -42,7 +42,7 @@ public sealed class AddCardsPanelTests : BunitContext
     public void A_whole_decklist_is_added_in_one_step_with_the_sideboard_but_not_the_maybeboard()
     {
         var panel = Open();
-        Assert.Empty(panel.FindAll("input[type=checkbox]")); // only asked about when the list has them
+        Assert.Empty(panel.FindAll("input[type=checkbox]"));
 
         Paste(panel, "4 Forest\n1 Fire // Ice\nSideboard\n2 Duress\nMaybeboard\n3 Opt");
 
@@ -79,8 +79,8 @@ public sealed class AddCardsPanelTests : BunitContext
         Assert.Equal(["Line 1", "Line 3", "Line 4", "Line 5"], fixes.Select(f => f.QuerySelector("input")!.GetAttribute("aria-label")!));
         Assert.Contains("Copies must be", fixes[3].TextContent);
 
-        fixes[2].QuerySelectorAll("button")[1].Click(); // leave out Junk
-        panel.FindAll(".fixes li")[1].QuerySelector("button")!.Click(); // add my own card anyway
+        fixes[2].QuerySelectorAll("button")[1].Click(); // Leave out, for Junk
+        panel.FindAll(".fixes li")[1].QuerySelector("button")!.Click(); // Add anyway, for My own card
         Assert.Equal(("My own card", 1), _added[^1]);
 
         panel.FindAll(".fixes input")[0].Input("2 Forest");
@@ -154,7 +154,7 @@ public sealed class AddCardsPanelTests : BunitContext
         Paste(panel, string.Join('\n', Enumerable.Repeat("999 Forest", 3)));
         Assert.Contains("more than 2000 cards", Said(panel));
         Assert.Empty(_added);
-        Assert.Contains("999 Forest", panel.Find("textarea").GetAttribute("value")); // kept, so it can be corrected
+        Assert.Contains("999 Forest", panel.Find("textarea").GetAttribute("value"));
     }
 
     private static string[] Offered(IRenderedComponent<AddCardsPanel> panel) => [.. panel.FindAll("[role=option] span:first-child").Select(o => o.TextContent)];

@@ -11,7 +11,7 @@ using Playtest.UI.State;
 
 namespace Playtest.UI.Tests.TestSupport;
 
-/// <summary>The app's screens over invented services. A test adds the art finders it needs.</summary>
+// Has no art finders: a test adds those it needs.
 public abstract class AppTests : BunitContext
 {
     private protected FakeProjects Projects { get; } = new();
@@ -44,7 +44,6 @@ public abstract class AppTests : BunitContext
 
     protected Workspace Workspace => Services.GetRequiredService<Workspace>();
 
-    /// <summary>The key of each card's art.</summary>
     protected string?[] Keys => [.. Workspace.Project.Cards.Select(c => c.Art?.Key)];
 
     protected static IElement Button<T>(IRenderedComponent<T> screen, string text) where T : IComponent =>

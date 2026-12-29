@@ -120,8 +120,8 @@ public class WorkspaceTests
         Assert.Equal(lost, workspace.Project);
         Assert.True(workspace.HasUnsavedChanges);
         Assert.False(workspace.HasBeenSaved);
-        Assert.Equal(lost, _projects.Recovery); // a second crash would still not lose it
-        Assert.False(workspace.CanUndo); // undo must not make it vanish
+        Assert.Equal(lost, _projects.Recovery); // so a second crash wouldn't lose it
+        Assert.False(workspace.CanUndo); // undo would lose it
     }
 
     [Fact]

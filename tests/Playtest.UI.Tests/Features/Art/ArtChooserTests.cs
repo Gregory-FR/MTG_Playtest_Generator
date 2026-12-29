@@ -19,7 +19,7 @@ public sealed class ArtChooserTests : AppTests
 
     public ArtChooserTests()
     {
-        Services.AddSingleton<IArtFinder>(_web); // registered out of order on purpose
+        Services.AddSingleton<IArtFinder>(_web); // out of order on purpose
         Services.AddSingleton<IArtFinder>(_drive);
     }
 
@@ -53,7 +53,7 @@ public sealed class ArtChooserTests : AppTests
         await Step(screen, 1);
         await Step(screen, 1);
         Assert.Equal(["bare", "bare", "bare", null], Keys);
-        Assert.Empty(screen.FindAll(".dialog")); // no confirmation
+        Assert.Empty(screen.FindAll(".dialog"));
 
         await screen.InvokeAsync(Workspace.UndoAsync);
         Assert.Equal([null, "b", null, null], Keys);
@@ -79,12 +79,12 @@ public sealed class ArtChooserTests : AppTests
         Services.AddSingleton<IArtFinder>(_frames);
         var screen = Start(1);
         await Open(screen);
-        for (var i = 0; i < 4; i++) await Step(screen, 1); // onto the Scryfall art, which the frames have to be looked up for again
+        for (var i = 0; i < 4; i++) await Step(screen, 1); // to the Scryfall art, for which the frames are looked up again
         Assert.Equal("s", Keys[0]);
 
         Button(screen, "Try other frames").Click();
         screen.WaitForAssertion(() => Assert.Equal("f", Keys[0]));
-        Button(screen, "Back to printings").Click(); // in the same place, so the popup keeps its size
+        Button(screen, "Back to printings").Click();
         screen.WaitForAssertion(() => Assert.Equal("s", Keys[0]));
         Button(screen, "Try other frames").Click();
         screen.WaitForAssertion(() => Assert.Equal("f", Keys[0]));
@@ -119,7 +119,7 @@ public sealed class ArtChooserTests : AppTests
         await Step(screen, 1);
 
         Assert.NotNull(Workspace.Project.Cards[0].Art!.PreviewKey);
-        Assert.Contains("b", _drive.Previews); // the next one is made ready
+        Assert.Contains("b", _drive.Previews); // the next one, ready early
         await screen.InvokeAsync(Workspace.UndoAsync);
         Assert.Null(Keys[0]);
     }
@@ -171,7 +171,7 @@ public sealed class ArtChooserTests : AppTests
     {
         var screen = Start(3);
         await Open(screen);
-        await Step(screen, 1); // now the copies differ
+        await Step(screen, 1); // so the copies differ
         screen.Find(".art-count").Click();
 
         Assert.Empty(screen.FindAll(".art-popup"));
@@ -224,7 +224,7 @@ public sealed class ArtChooserTests : AppTests
         Assert.Equal("bare", Keys[0]);
         var start = screen.WaitForElement(".cc-picture") is not null ? screen.FindComponent<CreateCardWindow>().Instance.Start! : null!;
         Assert.Equal((Workspace.Project.Cards[0].Id, false, "bare", CardName(0)), (start.ReplaceCardId, start.ReplaceAllCopies, start.Art!.Key, start.CardName));
-        screen.Find(".dialog [aria-label=Close]").Click(); // the plain art stays
+        screen.Find(".dialog [aria-label=Close]").Click();
         Assert.Equal("bare", Keys[0]);
     }
 
@@ -233,7 +233,7 @@ public sealed class ArtChooserTests : AppTests
     {
         var screen = Start(3);
         await Open(screen);
-        await screen.InvokeAsync(() => screen.FindComponent<ArtChooser>().Instance.Step(-1)); // wraps to the last one, from the web
+        await screen.InvokeAsync(() => screen.FindComponent<ArtChooser>().Instance.Step(-1)); // wraps to the last one
         while (Keys[0] != "bare") await screen.InvokeAsync(() => screen.FindComponent<ArtChooser>().Instance.Step(-1));
         screen.Find(".art-popup input[type=checkbox]").Change(true);
         Button(screen, "Add a frame").Click();

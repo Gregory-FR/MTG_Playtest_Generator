@@ -109,7 +109,7 @@ public sealed class HomeTests : AppTests
         Open(screen, "Project", "New");
         Assert.Contains("Save your changes?", screen.Find(".dialog").TextContent);
 
-        Button(screen, "Save").Click(); // never saved before, so it asks for a name
+        Button(screen, "Save").Click();
         screen.Find(".dialog input").Input("Kept");
         screen.Find(".dialog form").Submit();
 
@@ -240,7 +240,7 @@ public sealed class HomeTests : AppTests
 
         Button(screen, "Show backs").Click();
         Assert.Equal(2, screen.FindAll(".back-side").Count);
-        Assert.Empty(screen.FindAll("[data-card], .remove")); // art is chosen on the fronts
+        Assert.Empty(screen.FindAll("[data-card], .remove"));
         screen.Find(".back-side").Click();
         Assert.Contains("ard back", screen.Find(".dialog h2").TextContent);
         screen.Find(".dialog button.icon").Click();
@@ -259,7 +259,7 @@ public sealed class HomeTests : AppTests
         Button(screen, "Dark mode").Click();
         Assert.Single(screen.FindAll(".app.dark"));
         Assert.True(Settings.Settings.IsDark);
-        Assert.Equal("true", screen.Find("[role=menuitemcheckbox]").GetAttribute("aria-checked")); // still open, to switch it back
+        Assert.Equal("true", screen.Find("[role=menuitemcheckbox]").GetAttribute("aria-checked")); // the menu is still open
 
         Button(screen, "Dark mode").Click();
         Assert.Empty(screen.FindAll(".app.dark"));

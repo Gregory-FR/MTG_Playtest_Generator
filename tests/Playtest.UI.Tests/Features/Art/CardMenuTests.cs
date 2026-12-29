@@ -119,7 +119,7 @@ public sealed class CardMenuTests : AppTests
 
         var start = screen.WaitForComponent<CreateCardWindow>().Instance.Start!;
         Assert.Equal(("My words", "key1"), (start.Card!.Front.RulesText, start.Card.Front.ArtKey));
-        Assert.NotEqual(card.Id, start.Card.Id); // the other copy still uses the saved one
+        Assert.NotEqual(card.Id, start.Card.Id); // other copies may still use the saved one
     }
 
     private sealed class Dropped(string text) : IJSStreamReference

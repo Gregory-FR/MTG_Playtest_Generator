@@ -5,7 +5,7 @@ namespace Playtest.UI.Tests.Components;
 
 public sealed class DialogTests : BunitContext
 {
-    /// <summary>Its buttons can take themselves away when pressed, and Escape must still reach the window then.</summary>
+    // A pressed button can remove itself, and Escape must still reach the window.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -18,6 +18,6 @@ public sealed class DialogTests : BunitContext
         var dialog = Render<Dialog>(p => p.Add(d => d.ContentTakesFocus, contentTakesFocus).AddChildContent("<button>Delete</button>"));
         dialog.Render();
 
-        dialog.WaitForAssertion(() => Assert.Single(keeps.Invocations)); // not again for every change
+        dialog.WaitForAssertion(() => Assert.Single(keeps.Invocations)); // despite the second render
     }
 }

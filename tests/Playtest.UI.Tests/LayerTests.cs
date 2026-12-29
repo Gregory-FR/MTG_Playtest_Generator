@@ -2,13 +2,12 @@ using System.Text.RegularExpressions;
 
 namespace Playtest.UI.Tests;
 
-/// <summary>What lies above what on screen. Something covered can't be clicked, which no other test here would notice.</summary>
+// Something covered can't be clicked, which no other test here would notice.
 public sealed class LayerTests
 {
     private static readonly string Styles = string.Join('\n', Directory.EnumerateFiles(Path.Combine(AssetTests.Repository, "src/Playtest.UI"), "*.css", SearchOption.AllDirectories)
         .Where(f => !f.Replace('\\', '/').Contains("/obj/") && !f.Replace('\\', '/').Contains("/bin/")).Select(File.ReadAllText));
 
-    /// <summary>Whichever stylesheet it is in, a layer is only given once.</summary>
     private static int Layer(string rule) =>
         int.Parse(Assert.Single(Regex.Matches(Styles, $@"^{Regex.Escape(rule)} \{{[^}}]*z-index: (\d+)", RegexOptions.Multiline)).Groups[1].Value);
 
@@ -19,7 +18,7 @@ public sealed class LayerTests
         Assert.DoesNotMatch(@"\.card-menu \{[^}]*z-index", Styles);
     }
 
-    // On one level the later one is on top: each window above its own backdrop, and a second backdrop above the first window.
+    // On one level the later one is on top, so a second backdrop covers the first window.
     [Fact]
     public void A_question_over_a_window_keeps_clicks_away_from_it() => Assert.Equal(Layer(".backdrop"), Layer(".dialog"));
 

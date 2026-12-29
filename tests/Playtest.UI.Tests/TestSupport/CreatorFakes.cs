@@ -6,22 +6,21 @@ using Playtest.Core.Projects;
 
 namespace Playtest.UI.Tests.TestSupport;
 
-/// <summary>Answers with a "picture" that is just the face's title, so tests can see which face is on screen.</summary>
+// Its "picture" is just the face's title and DPI, so tests can see which face is on screen.
 internal sealed class FakeCreatorRenderer : ICustomCardRenderer
 {
     public IReadOnlyList<FrameStyleInfo> Styles { get; } = [new("standard", "Standard"), new("borderless", "Borderless"), new("old", "Old") { IsRetired = true }, new("real-modern", "Modern") { IsReal = true }, new("real-show", "Show") { IsReal = true, IsShowcase = true }];
     private readonly List<(CustomFace Face, double Dpi)> _drawn = [];
 
-    /// <summary>True once a full preview of a face with this name has been started.</summary>
+    // Whether a full preview was started, not just a small one.
     public bool Has(string name)
     {
         lock (_drawn) return _drawn.Exists(d => d.Face.Name == name && d.Dpi > 100);
     }
 
-    /// <summary>When set, drawings wait for this, as a slow PC's would.</summary>
+    // When set, previews wait for this.
     public TaskCompletionSource? Hold { get; set; }
 
-    /// <summary>When set, a face for which this gives an exception fails with it.</summary>
     public Func<CustomFace, double, Exception?> Fails { get; set; } = (_, _) => null;
 
     public bool Suits(CustomFace face, string style) => true;
@@ -68,7 +67,7 @@ internal sealed class FakeMadeCards : ICustomCardStore
     }
 }
 
-/// <summary>Three sets. The promo one wears the symbol of its main set.</summary>
+// A promo set (p before the code) wears the symbol of its main set.
 internal sealed class FakeSymbols : ISetSymbols
 {
     public string? OfArt { get; set; }

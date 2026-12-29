@@ -20,10 +20,10 @@ public sealed class CreateCardWindowTests : AppTests
 
     public CreateCardWindowTests()
     {
-        DefaultWaitTimeout = TimeSpan.FromSeconds(10); // a busy PC can be slow
+        DefaultWaitTimeout = TimeSpan.FromSeconds(10);
         var script = JSInterop.SetupModule("./_content/Playtest.UI/Features/Creator/CardEditor.razor.js");
         script.Mode = JSRuntimeMode.Loose;
-        script.Setup<double>("startDrag", _ => true).SetResult(630); // 10 pixels to a millimetre
+        script.Setup<double>("startDrag", _ => true).SetResult(630); // 10 pixels per mm
     }
 
     private IRenderedComponent<CreateCardWindow> Open(CreateCardStart? start = null)
@@ -33,14 +33,14 @@ public sealed class CreateCardWindowTests : AppTests
         return window;
     }
 
-    /// <summary>Lets clicks and typing sent so far finish. On a busy PC they can still be waiting their turn.</summary>
+    // Clicks and typing may still be waiting their turn on a busy PC.
     private static IRenderedComponent<CreateCardWindow> Settled(IRenderedComponent<CreateCardWindow> window)
     {
         window.InvokeAsync(() => { }).Wait(TimeSpan.FromSeconds(10));
         return window;
     }
 
-    /// <summary>Finds something, waiting for it if need be, and uses it before the screen can be redrawn in between.</summary>
+    // Finds and uses it in one turn, so the screen can't be redrawn in between.
     private static void Do(IRenderedComponent<CreateCardWindow> window, Func<IElement> find, Action<IElement> use)
     {
         for (var tries = 0; ; tries++)
@@ -105,7 +105,7 @@ public sealed class CreateCardWindowTests : AppTests
         Assert.Equal(new CustomFace
         {
             Name = "Granny Smith", ManaCost = "2G", TypeLine = "Creature — Human", RulesText = "Reach", FlavorText = "Yum.", Power = "3", Toughness = "4", Artist = "Me",
-            Style = "real-modern", // new cards start on a real frame
+            Style = "real-modern", // what new cards start with
         }, saved.Front);
 
         Assert.True(Workspace.CanUndo);
@@ -140,7 +140,7 @@ public sealed class CreateCardWindowTests : AppTests
         slow.SetResult();
 
         ShowsPicture(window, "Newest");
-        Assert.False(CreatorRenderer.Has("Newer")); // typing in between is skipped
+        Assert.False(CreatorRenderer.Has("Newer"));
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public sealed class CreateCardWindowTests : AppTests
         Type(window, "Card name", "Granny");
         Do(window, () => Settled(window).Find("[aria-label=Close]"), e => e.Click());
         Assert.Contains("without saving", Question(window));
-        Do(window, () => Settled(window).Find(".dialog"), e => e.KeyDown("Escape")); // answers the question with "no"
+        Do(window, () => Settled(window).Find(".dialog"), e => e.KeyDown("Escape")); // means no
         Assert.Empty(Settled(window).FindAll("[role=alertdialog]"));
         Assert.Equal(1, _closed);
 
@@ -215,7 +215,7 @@ public sealed class CreateCardWindowTests : AppTests
         window.WaitForElement(".cc-art[tabindex]");
 
         Do(window, () => window.Find(".cc-art[tabindex]"), e => e.PointerDown(new PointerEventArgs { ClientX = 100, ClientY = 100 }));
-        Do(window, () => Settled(window).Find(".cc-art"), e => e.PointerMove(new PointerEventArgs { ClientX = 200, ClientY = 100 })); // 10 mm to the right
+        Do(window, () => Settled(window).Find(".cc-art"), e => e.PointerMove(new PointerEventArgs { ClientX = 200, ClientY = 100 })); // 10 mm
         Do(window, () => Settled(window).Find(".cc-art"), e => e.PointerUp(new PointerEventArgs()));
         Assert.Equal(.5 - 10.0 / 80, Now().Crop.X, 6); // the picture is 80 mm wide
 
@@ -242,7 +242,7 @@ public sealed class CreateCardWindowTests : AppTests
 
         window.WaitForAssertion(() => Assert.Contains("Only a small preview", Settled(window).Markup));
         Assert.Equal(["d"], finder.Previews);
-        Assert.Empty(finder.Pulls); // full size only when asked for
+        Assert.Empty(finder.Pulls);
     }
 
     [Fact]
@@ -372,7 +372,7 @@ public sealed class CreateCardWindowTests : AppTests
 
         Assert.Equal(["Day", "Night"], Workspace.Project.Cards.Select(c => c.Name));
         Workspace.UndoAsync();
-        Assert.Empty(Workspace.Project.Cards); // both go in one step
+        Assert.Empty(Workspace.Project.Cards);
     }
 
     [Fact]
@@ -385,7 +385,7 @@ public sealed class CreateCardWindowTests : AppTests
         Do(window, () => window.Find("[aria-label='Start a copy of Old card']"), e => e.Click());
         ShowsPicture(window, "Old card");
         Do(window, () => Button(window, "Save to library"), e => e.Click());
-        Assert.Equal(2, Made.Saved.Count); // the copy is separate
+        Assert.Equal(2, Made.Saved.Count);
 
         Do(window, () => Button(window, "Open from library"), e => e.Click());
         Do(window, () => window.Find("[aria-label='Delete Old card']"), e => e.Click());

@@ -60,7 +60,7 @@ public sealed class ArtCleanupTests : IDisposable
         await _workspace.UndoAsync();
         var back = _workspace.Project.Cards[0].Art!;
         Assert.Equal(("a", null, null), (back.Key, back.LibraryKey, back.PreviewKey));
-        Assert.Null(_previews.Known(Art("a")).PreviewKey); // the open popup may still remember where it was
+        Assert.Null(_previews.Known(Art("a")).PreviewKey); // an open popup may still hold the old key
         Assert.NotNull((await _previews.GetAsync(back, TestContext.Current.CancellationToken)).Art.PreviewKey);
         Assert.Equal(["a"], _web.Previews);
     }
@@ -138,11 +138,11 @@ public sealed class ArtCleanupTests : IDisposable
             case "the second face of a card made here": _made.Saved[made.Id] = made with { Back = face }; break;
             case "the back for new projects" or "a back uploaded earlier":
                 _settings.Settings = place == "a back uploaded earlier" ? new() { UploadedBacks = [mine] } : new() { DefaultBack = mine };
-                _projects.Recovery = project; // so the project itself has another back
+                _projects.Recovery = project; // so the open project has another back
                 await _workspace.StartAsync();
                 break;
         }
-        // The open project is backed up as well, which would hide that nothing else protects it.
+        // Otherwise the open project's own backup would protect the picture in every case.
         _projects.Recovery = place == "unsaved work" ? withIt : null;
 
         await _cleanup.StartAsync();
@@ -166,7 +166,7 @@ public sealed class ArtCleanupTests : IDisposable
         await StartWith(new ArtRef(ArtKind.Scryfall, "same", "Same", OwnPicture));
         await Swap(new ArtRef(ArtKind.Frame, $"style|own:{OwnPicture}||Mossy Hollow|", "Frame", null, "drawn"));
         await Swap(Art("b"));
-        Assert.Equal(["drawn"], _library.Removed); // it can be drawn again, but only from the picture
+        Assert.Equal(["drawn"], _library.Removed); // can be drawn again, but only from the person's picture
     }
 
     private async Task<string> LookAt(string key) =>
@@ -179,7 +179,7 @@ public sealed class ArtCleanupTests : IDisposable
         await Swap(Art("b"));
         Assert.Equal((null, null), (_previews.Known(Art("a")).LibraryKey, _previews.Known(Art("a")).PreviewKey));
 
-        _library.Removed.Clear(); // the same pictures have the same keys when they are back
+        _library.Removed.Clear(); // as if downloaded again: the same pictures get the same keys
         Assert.Equal(Art("a"), _previews.Known(Art("a")));
     }
 
@@ -190,7 +190,7 @@ public sealed class ArtCleanupTests : IDisposable
         _cleanup.IsChoosing = true;
         var seen = await LookAt("x");
         await LookAt("y");
-        await _workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, new ArtRef(ArtKind.Scryfall, "y", "y"))); // its picture isn't noted yet
+        await _workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, new ArtRef(ArtKind.Scryfall, "y", "y"))); // without its PreviewKey yet
         await _cleanup.CleanAsync();
         Assert.DoesNotContain(seen, _library.Removed);
 
@@ -199,7 +199,7 @@ public sealed class ArtCleanupTests : IDisposable
         await _cleanup.CleanAsync();
         Assert.Equal([seen], _library.Removed);
         await LookAt("x");
-        Assert.Equal(["x", "y", "x"], _web.Previews); // fetched again when it is wanted again
+        Assert.Equal(["x", "y", "x"], _web.Previews);
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public sealed class ArtCleanupTests : IDisposable
         await StartWith(Art("a"));
         await _workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, Art("b")));
         _clock.Advance(TimeSpan.FromSeconds(4));
-        await _workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, Art("c"))); // the wait begins afresh
+        await _workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, Art("c")));
         _clock.Advance(TimeSpan.FromSeconds(4));
         Assert.Empty(_library.Removed);
         Assert.Equal(1, _clock.Waiting);
