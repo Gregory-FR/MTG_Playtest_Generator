@@ -10,6 +10,7 @@ public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders
     private readonly IArtFinder[] _finders = [.. finders.OrderBy(f => f.Order)];
     private readonly HashSet<string> _nothingFor = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource _closing = new();
+    private bool _hideNotFound;
 
     public event Action? Changed;
 
@@ -17,6 +18,10 @@ public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders
 
     /// <summary>Why it stopped early, or null.</summary>
     public string? Problem { get; private set; }
+
+    /// <summary>Cards that were looked up everywhere without finding any art, until someone dismisses it.</summary>
+    public IReadOnlyList<string> NotFound => _hideNotFound ? [] : [.. workspace.Project.Cards
+        .Where(c => c.Art is null && _nothingFor.Contains(c.Name)).Select(c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>Different cards still waiting for art.</summary>
     public int Waiting => Names().Count();
@@ -37,20 +42,38 @@ public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders
                 pictures.Add(ShowAsync(art));
                 Changed?.Invoke();
             }
-            await Task.WhenAll(pictures);
         }
         catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            Problem = ArtProblem.Describe(e); // nobody waits for this task, so say it here or it is never seen
+        }
         finally
         {
+            // Before the pictures arrive, so cards added meanwhile get their own turn.
             IsRunning = false;
             Changed?.Invoke();
         }
+        await Task.WhenAll(pictures);
     }
 
     public void DismissProblem()
     {
         Problem = null;
         Changed?.Invoke();
+    }
+
+    public void DismissNotFound()
+    {
+        _hideNotFound = true;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Looks again for cards that had no art, for example after adding a Drive.</summary>
+    public Task TryAgainAsync()
+    {
+        _nothingFor.Clear();
+        return RunAsync();
     }
 
     public void Dispose() => _closing.Cancel();
@@ -77,15 +100,23 @@ public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders
         }
 
         // If something couldn't be reached, this card deserves another try later.
-        if (problem is null) _nothingFor.Add(name);
-        else Problem = problem;
+        if (problem is not null) Problem = problem;
+        else
+        {
+            _nothingFor.Add(name);
+            _hideNotFound = false;
+        }
         return null;
     }
 
     private async Task ShowAsync(ArtRef art)
     {
-        var (ready, _) = await previews.GetAsync(art, _closing.Token);
-        if (ready.PreviewKey is not null)
-            await workspace.KeepFetchedAsync(ready);
+        try
+        {
+            var (ready, _) = await previews.GetAsync(art, _closing.Token);
+            if (ready.PreviewKey is not null)
+                await workspace.KeepFetchedAsync(ready);
+        }
+        catch (OperationCanceledException) { }
     }
 }

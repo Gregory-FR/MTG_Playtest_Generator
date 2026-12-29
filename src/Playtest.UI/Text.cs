@@ -1,9 +1,15 @@
 using System.Globalization;
+using System.Reflection;
 
 namespace Playtest.UI;
 
 internal static class Text
 {
+    /// <summary>The start of the commit this was built from, the same as the start window shows.</summary>
+    public static string Version { get; } =
+        typeof(Text).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+') is [_, { Length: >= 7 } commit]
+            ? commit[..7] : "unknown";
+
     public static string Cards(int count) => count == 1 ? "1 card" : $"{count} cards";
 
     /// <summary>A number for SVG, which always needs a full stop whatever the PC's region.</summary>

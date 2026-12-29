@@ -69,13 +69,65 @@ public sealed class AutoArtTests : BunitContext
     }
 
     [Fact]
-    public async Task A_card_with_no_art_anywhere_stays_blank_without_a_fuss()
+    public async Task A_card_with_no_art_anywhere_says_so()
     {
         Use(new FakeFinder(ArtKind.Scryfall));
-        await Workspace.EditAsync(p => p.AddCards("Nobody Knows Me"));
-        await Auto.RunAsync();
+        var screen = Render<MainScreen>();
+        await screen.InvokeAsync(() => Workspace.EditAsync(p => p.AddCards("Nobody Knows Me")));
+        await screen.InvokeAsync(Auto.RunAsync);
         Assert.Equal([null], Keys);
         Assert.Null(Auto.Problem);
+        screen.WaitForAssertion(() => Assert.Contains("No art found for Nobody Knows Me.", screen.Find(".banner").TextContent));
+
+        await screen.InvokeAsync(Auto.DismissNotFound);
+        Assert.Empty(screen.FindAll(".banner"));
+    }
+
+    [Fact]
+    public async Task Look_again_finds_art_that_has_turned_up_since()
+    {
+        var empty = new FakeFinder(ArtKind.Drive);
+        var late = new LateFinder();
+        Use(empty, late);
+        await Workspace.EditAsync(p => p.AddCards("Mossy Hollow"));
+        await Auto.RunAsync();
+        Assert.Equal(["Mossy Hollow"], Auto.NotFound);
+
+        late.Has = true;
+        await Auto.TryAgainAsync();
+        Assert.Equal(["late"], Keys);
+        Assert.Empty(Auto.NotFound);
+    }
+
+    [Fact]
+    public async Task A_card_added_while_pictures_are_loading_gets_art_too()
+    {
+        var slow = new LateFinder { Has = true, Loading = new TaskCompletionSource() };
+        Use(slow);
+        await Workspace.EditAsync(p => p.AddCards("Mossy Hollow"));
+        var first = Auto.RunAsync();
+        await Workspace.EditAsync(p => p.AddCards("Ember Warden"));
+        var second = Auto.RunAsync();
+        Assert.Equal(["late", "late"], Keys);
+
+        slow.Loading.SetResult();
+        await Task.WhenAll(first, second);
+    }
+
+    private sealed class LateFinder : IArtFinder
+    {
+        public bool Has { get; set; }
+        public TaskCompletionSource? Loading { get; init; }
+        public int Order => 50;
+        public bool Handles(ArtRef art) => true;
+        public Task<IReadOnlyList<ArtOption>> FindAsync(string cardName, CancellationToken cancel = default) =>
+            Task.FromResult<IReadOnlyList<ArtOption>>(Has ? [FakeFinder.Option(ArtKind.Scryfall, "late")] : []);
+        public async Task<ArtRef> FetchPreviewAsync(ArtRef art, CancellationToken cancel = default)
+        {
+            if (Loading is not null) await Loading.Task;
+            return art with { PreviewKey = "p" };
+        }
+        public Task<ArtRef> PullFullSizeAsync(ArtRef art, CancellationToken cancel = default) => Task.FromResult(art);
     }
 
     [Fact]

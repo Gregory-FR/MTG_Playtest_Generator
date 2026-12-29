@@ -6,12 +6,16 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 
 function Test-App { try { Invoke-WebRequest $address -UseBasicParsing -TimeoutSec 5 | Out-Null; $true } catch { $false } }
 
+# An older copy that is still running would be shown instead of the new one. Unsaved work is kept for Restore.
 if (Test-App) {
-    Write-Host 'The app is already running, so it was not updated.' -ForegroundColor Yellow
-    Write-Host 'To update it, close its other window and then start it again.'
-    Start-Process $address
-    Read-Host 'Press Enter to close this window'
-    exit
+    Write-Host 'Closing the copy that is already running...'
+    Get-Process -Name 'Playtest.Preview' -ErrorAction SilentlyContinue | Stop-Process -Force
+    for ($i = 0; $i -lt 10 -and (Test-App); $i++) { Start-Sleep 1 }
+    if (Test-App) {
+        Write-Host 'The old copy is still running. Close its window, then start this again.' -ForegroundColor Red
+        Read-Host 'Press Enter to close this window'
+        exit
+    }
 }
 
 Write-Host 'Getting the latest version...'
@@ -19,7 +23,7 @@ git pull --ff-only
 if ($LASTEXITCODE -ne 0) {
     Write-Host 'Could not get the latest version, so this starts the one you already have.' -ForegroundColor Yellow
 }
-Write-Host "Version: $(git log -1 --format='%h, %cd, %s' --date=short)"
+Write-Host "Version: $(git log -1 --abbrev=7 --format='%h, %cd, %s' --date=short)"
 
 # Opens the browser once the app answers.
 $opener = Start-Job -ArgumentList $address {

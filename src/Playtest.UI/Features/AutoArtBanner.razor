@@ -16,6 +16,14 @@ else if (Auto.IsRunning && Auto.Waiting > 0)
         <span class="grow">Finding art. @(Auto.Waiting == 1 ? "1 card" : $"{Auto.Waiting} different cards") to go. You can keep working.</span>
     </div>
 }
+@if (!Auto.IsRunning && Auto.NotFound is { Count: > 0 } missing)
+{
+    <div class="banner warning" role="status">
+        <span class="grow">No art found for @string.Join("; ", missing.Take(3))@(missing.Count > 3 ? $" and {missing.Count - 3} more" : ""). Check the spelling, or add a Drive that has it.</span>
+        <button type="button" @onclick="Auto.DismissNotFound">OK</button>
+        <button type="button" class="primary" @onclick="Auto.TryAgainAsync">Look again</button>
+    </div>
+}
 
 @code {
     protected override void OnInitialized() => Auto.Changed += OnChanged;

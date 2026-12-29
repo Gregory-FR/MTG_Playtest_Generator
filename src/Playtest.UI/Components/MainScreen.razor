@@ -63,6 +63,7 @@
             <button type="button" class="change-back" @onclick="() => Show(Window.CardBack)">Change</button>
             <button type="button" @onclick="() => Show(Window.PrintSetup)">Print setup</button>
             <span class="hint">@Workspace.Project.Paper.Name, @(Workspace.Project.Cutter.BleedMm) mm bleed</span>
+            <span class="hint version">Version @Text.Version</span>
         </aside>
         <div class="sheets">
             @for (var i = 0; i < SheetTotal; i++)
