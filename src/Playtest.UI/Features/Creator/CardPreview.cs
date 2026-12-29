@@ -1,4 +1,6 @@
+using Playtest.Core.Cards;
 using Playtest.Core.Creator;
+using Playtest.Core.Images;
 
 namespace Playtest.UI.Features.Creator;
 
@@ -35,7 +37,7 @@ internal sealed class CardPreview(ICustomCardRenderer renderer, Action<DrawnCard
                 {
                     drawn = await renderer.DrawAsync(now, Dpi);
                 }
-                catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or Core.Cards.OutsideServiceException) { }
+                catch (Exception e) when (e is OutsideServiceException or ImageRejectedException or IOException or InvalidDataException or UnauthorizedAccessException) { }
                 if (subject == _subject)
                     show(drawn);
             }

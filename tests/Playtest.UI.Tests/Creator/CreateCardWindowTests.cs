@@ -433,6 +433,67 @@ public sealed class CreateCardWindowTests : BunitContext
         Assert.Single(Workspace.Project.Cards);
     }
 
+    public static TheoryData<Exception> FrameProblems => [new OutsideServiceException("The frames can't be reached."), new ImageRejectedException(ImageRejection.Damaged)];
+
+    [Theory, MemberData(nameof(FrameProblems))]
+    public void A_frame_that_cannot_be_had_when_finishing_is_explained(Exception problem)
+    {
+        var window = Open();
+        Type(window, "Card name", "Granny");
+        _renderer.Fails = (_, dpi) => dpi == ICustomCardRenderer.PrintDpi ? problem : null;
+        Do(window, () => Settled(window).Find(".cc-foot form"), e => e.Submit());
+
+        window.WaitForAssertion(() => Assert.Contains(problem.Message, Settled(window).Find(".cc-foot [role=status]").TextContent));
+        Assert.Equal(0, _closed);
+        Assert.Empty(Workspace.Project.Cards);
+    }
+
+    [Theory, MemberData(nameof(FrameProblems))]
+    public void The_library_lists_every_card_when_a_frame_cannot_be_had(Exception problem)
+    {
+        foreach (var name in new[] { "Bad", "Good" })
+        {
+            var card = CustomCard.Create() with { Front = new CustomFace { Name = name } };
+            _cards.Saved[card.Id] = card;
+        }
+        _renderer.Fails = (face, _) => face.Name == "Bad" ? problem : null;
+        var window = Open();
+        Do(window, () => Button(window, "Open from library"), e => e.Click());
+
+        window.WaitForAssertion(() => Assert.Single(Settled(window).FindAll(".cc-saved img")));
+        Assert.Equal(2, Settled(window).FindAll(".cc-saved li").Count);
+    }
+
+    [Theory, MemberData(nameof(FrameProblems))]
+    public void A_preview_that_cannot_be_drawn_is_explained_and_comes_back(Exception problem)
+    {
+        _renderer.Fails = (_, dpi) => dpi > 100 ? problem : null;
+        var window = Render<CreateCardWindow>(p => p.Add(w => w.Workspace, Workspace));
+        window.WaitForAssertion(() => Assert.Contains("The preview couldn't be drawn.", window.Markup));
+
+        _renderer.Fails = (_, _) => null;
+        Do(window, () => Settled(window).Find("[aria-label=Red]"), e => e.Click());
+        window.WaitForElement(".cc-picture");
+    }
+
+    [Theory, MemberData(nameof(FrameProblems))]
+    public void Frames_that_cannot_be_had_do_not_hold_up_the_others(Exception problem)
+    {
+        var window = Open();
+        Do(window, () => Settled(window).FindAll(".cc-more summary")[1], e => e.Click());
+        Do(window, () => Settled(window).FindAll(".cc-more summary")[0], e => e.Click());
+        window.WaitForAssertion(() => Assert.Equal(4, Settled(window).FindAll(".cc-style img").Count));
+
+        var isLastDrawn = false;
+        _renderer.Fails = (face, dpi) =>
+        {
+            isLastDrawn |= face.Style == "borderless" && face.Colour == CardColour.Red;
+            return dpi < 100 && face.Style != "borderless" ? problem : null;
+        };
+        Do(window, () => Settled(window).Find("[aria-label=Red]"), e => e.Click());
+        window.WaitForAssertion(() => Assert.True(isLastDrawn), TimeSpan.FromSeconds(3));
+    }
+
     [Fact]
     public void More_frames_are_only_drawn_once_their_group_is_opened()
     {

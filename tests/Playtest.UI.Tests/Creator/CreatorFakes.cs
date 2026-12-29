@@ -22,8 +22,12 @@ internal sealed class FakeCreatorRenderer : ICustomCardRenderer
     /// <summary>When set, drawings wait for this, as a slow PC's would.</summary>
     public TaskCompletionSource? Hold { get; set; }
 
+    /// <summary>When set, a face for which this gives an exception fails with it.</summary>
+    public Func<CustomFace, double, Exception?> Fails { get; set; } = (_, _) => null;
+
     public async Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default)
     {
+        if (Fails(face, dpi) is { } problem) throw problem;
         lock (_drawn) _drawn.Add((face, dpi));
         if (Hold is { } hold && dpi is > 100 and < 800) await hold.Task;
         cancel.ThrowIfCancellationRequested();

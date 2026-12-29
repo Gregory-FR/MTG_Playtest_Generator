@@ -1,4 +1,6 @@
 @* The library of cards made in the app. *@
+@using Playtest.Core.Cards
+@using Playtest.Core.Images
 @inject ICustomCardStore Store
 @inject ICustomCardRenderer Renderer
 @implements IDisposable
@@ -75,7 +77,7 @@ else
                 StateHasChanged();
             }
             catch (OperationCanceledException) { return; }
-            catch (Exception e) when (e is SavedFileException or IOException or InvalidDataException or UnauthorizedAccessException) { }
+            catch (Exception e) when (e is SavedFileException or OutsideServiceException or ImageRejectedException or IOException or InvalidDataException or UnauthorizedAccessException) { }
         }
     }
 

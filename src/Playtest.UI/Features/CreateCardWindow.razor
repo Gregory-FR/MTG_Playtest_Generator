@@ -399,7 +399,7 @@
                     if (_stylesDrawnFor[style.Id] == look) // or else a newer picture of it is on its way
                         _stylePictures[style.Id] = ImageAddress(drawn.Png);
                 }
-                catch (Core.Cards.OutsideServiceException) { } // a real frame that can't be downloaded now; the rest still can be drawn
+                catch (Exception e) when (e is OutsideServiceException or ImageRejectedException) { } // a real frame that can't be downloaded now; the rest still can be drawn
                 StateHasChanged();
             }
         }
@@ -736,9 +736,9 @@
                 Say("The card is on the sheet, but it couldn't be saved to your card library.", failed: true);
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) when (e is ImageRejectedException or IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception e) when (e is OutsideServiceException or ImageRejectedException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            Say(e is ImageRejectedException or Core.Cards.OutsideServiceException ? e.Message : "The finished card couldn't be drawn or stored. Check that the disk isn't full and try again.", failed: true);
+            Say(e is OutsideServiceException or ImageRejectedException ? e.Message : "The finished card couldn't be drawn or stored. Check that the disk isn't full and try again.", failed: true);
         }
         finally
         {
