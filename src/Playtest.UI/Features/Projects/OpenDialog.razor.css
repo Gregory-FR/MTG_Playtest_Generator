@@ -1,0 +1,4 @@
+.projects { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
+.projects li { display: flex; align-items: center; gap: .5rem; min-height: 3.6rem; }
+.projects .open { display: flex; flex-direction: column; text-align: left; min-width: 0; }
+.projects .open strong { overflow: hidden; text-overflow: ellipsis; }

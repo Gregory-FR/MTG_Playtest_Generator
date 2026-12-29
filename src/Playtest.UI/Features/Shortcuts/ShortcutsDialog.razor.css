@@ -1,0 +1,3 @@
+.keys { display: grid; grid-template-columns: auto 1fr; gap: .6rem 1.2rem; margin: 0; }
+.keys dt { display: flex; gap: .25rem; }
+.keys dd { margin: 0; }
