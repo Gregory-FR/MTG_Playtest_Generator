@@ -8,7 +8,7 @@ namespace Playtest.Rendering.Creator.Frames;
 internal abstract class FacetFrame : IFrameStyle
 {
     protected static readonly SKColor DarkInk = new(0x1C, 0x1A, 0x1E);
-    protected static readonly RectMm WholeCard = new RectMm(0, 0, CardFormat.Standard.WidthMm, CardFormat.Standard.HeightMm).Inflate(ArtGeometry.MpcBleedMm);
+    protected static readonly RectMm WholeCard = CardFormat.Standard.WithBleed(ArtGeometry.MpcBleedMm);
 
     protected const double Side = 3.2, BoxWidth = 63 - 2 * Side;
 

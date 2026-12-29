@@ -13,8 +13,8 @@ public static class ArtGeometry
     {
         var shape = (double)width / height;
         var bare = card.WidthMm / card.HeightMm;
-        var withBleed = (card.WidthMm + 2 * MpcBleedMm) / (card.HeightMm + 2 * MpcBleedMm);
-        return Math.Abs(shape - withBleed) < Math.Abs(shape - bare) ? MpcBleedMm : 0;
+        var withBleed = card.WithBleed(MpcBleedMm);
+        return Math.Abs(shape - withBleed.Width / withBleed.Height) < Math.Abs(shape - bare) ? MpcBleedMm : 0;
     }
 
     public static int Pixels(double mm, double dpi) => (int)Math.Round(mm / MmPerInch * dpi);

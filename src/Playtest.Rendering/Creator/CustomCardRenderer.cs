@@ -54,22 +54,20 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
     private DrawnCard DrawNow(CustomFace face, double dpi, CancellationToken cancel)
     {
         const double bleed = ArtGeometry.MpcBleedMm;
-        var card = CardFormat.Standard;
-        var width = ArtGeometry.Pixels(card.WidthMm + 2 * bleed, dpi);
-        var height = ArtGeometry.Pixels(card.HeightMm + 2 * bleed, dpi);
+        var all = CardFormat.Standard.WithBleed(bleed);
+        var (width, height) = CardFormat.Standard.PixelSize(bleed, dpi);
         using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Opaque));
         DrawnCard drawn;
         using (var canvas = new SKCanvas(bitmap))
         {
             // From here on, one unit is a millimetre and 0,0 is the card's cut corner.
-            canvas.Scale((float)(width / (card.WidthMm + 2 * bleed)), (float)(height / (card.HeightMm + 2 * bleed)));
+            canvas.Scale((float)(width / all.Width), (float)(height / all.Height));
             canvas.Translate((float)bleed, (float)bleed);
             var art = _art.Open(face.ArtKey, isPreview: dpi < PreviewBelowDpi);
             drawn = Draw(canvas, face, art);
         }
         cancel.ThrowIfCancellationRequested();
-        using var image = SKImage.FromBitmap(bitmap);
-        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
         return drawn with { Png = png.ToArray() };
     }
 

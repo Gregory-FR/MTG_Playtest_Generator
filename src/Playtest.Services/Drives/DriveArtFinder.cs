@@ -69,7 +69,7 @@ public sealed class DriveArtFinder(ISettingsStore settings, DriveSources drives,
     private static int DpiOf(FetchedImages.Image image)
     {
         var card = CardFormat.Standard;
-        var bleed = ArtGeometry.DetectBleedMm(image.Width, image.Height, card);
-        return (int)Math.Round(image.Width / ((card.WidthMm + 2 * bleed) / ArtGeometry.MmPerInch));
+        var printed = card.WithBleed(ArtGeometry.DetectBleedMm(image.Width, image.Height, card));
+        return (int)Math.Round(image.Width / (printed.Width / ArtGeometry.MmPerInch));
     }
 }

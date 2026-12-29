@@ -177,7 +177,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
         if (plan.HasBlackBehindCrown)
         {
             using (var black = Pen.Fill(SKColors.Black))
-                canvas.DrawRect(new RectMm(-Bleed, -Bleed, Card.WidthMm + 2 * Bleed, Bleed + 4.2).ToSkia(), black);
+                canvas.DrawRect((Card.WithBleed(Bleed) with { Height = Bleed + 4.2 }).ToSkia(), black);
             DrawTitleBar(canvas, look);
         }
         canvas.Save();
@@ -309,7 +309,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
 
     private void Draw(SKCanvas canvas, Layer layer)
     {
-        var all = new RectMm(-Bleed, -Bleed, Card.WidthMm + 2 * Bleed, Card.HeightMm + 2 * Bleed).ToSkia();
+        var all = Card.WithBleed(Bleed).ToSkia();
         canvas.Save();
         if (layer.Areas is { } areas)
         {

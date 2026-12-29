@@ -17,9 +17,7 @@ public static class MpcOrder
 
     public static int OrdersNeeded(int cards) => (cards + MaxCards - 1) / MaxCards;
 
-    public static (int Width, int Height) PixelSize(int dpi) => (
-        ArtGeometry.Pixels(Card.WidthMm + 2 * ArtGeometry.MpcBleedMm, dpi),
-        ArtGeometry.Pixels(Card.HeightMm + 2 * ArtGeometry.MpcBleedMm, dpi));
+    public static (int Width, int Height) PixelSize(int dpi) => Card.PixelSize(ArtGeometry.MpcBleedMm, dpi);
 
     // The site's exact button wording hasn't been confirmed, so the text says it may differ.
     public static ImmutableArray<string> Steps(int cards) =>

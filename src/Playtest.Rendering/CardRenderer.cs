@@ -14,19 +14,18 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
         ArtRef? art, string name, CardFormat card, double bleedMm, double dpi, CancellationToken cancel = default) =>
         Task.Run(() =>
         {
-            var width = ArtGeometry.Pixels(card.WidthMm + 2 * bleedMm, dpi);
-            var height = ArtGeometry.Pixels(card.HeightMm + 2 * bleedMm, dpi);
+            var all = card.WithBleed(bleedMm);
+            var (width, height) = card.PixelSize(bleedMm, dpi);
             using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
             using (var canvas = new SKCanvas(bitmap))
             {
                 // From here on, one unit is a millimetre and 0,0 is the card's cut corner.
-                canvas.Scale((float)(width / (card.WidthMm + 2 * bleedMm)), (float)(height / (card.HeightMm + 2 * bleedMm)));
+                canvas.Scale((float)(width / all.Width), (float)(height / all.Height));
                 canvas.Translate((float)bleedMm, (float)bleedMm);
                 Draw(canvas, art, name, card, bleedMm);
             }
             cancel.ThrowIfCancellationRequested();
-            using var image = SKImage.FromBitmap(bitmap);
-            using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
             return png.ToArray();
         }, cancel);
 
@@ -55,8 +54,8 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
         if (!IsCardShaped(image, card))
         {
             // A plain picture. Fill the card and trim what hangs over, rather than squash it.
-            var (fullWidth, fullHeight) = ((float)(card.WidthMm + 2 * bleedMm), (float)(card.HeightMm + 2 * bleedMm));
-            var scale = Math.Max(fullWidth / image.Width, fullHeight / image.Height);
+            var all = card.WithBleed(bleedMm);
+            var scale = Math.Max((float)all.Width / image.Width, (float)all.Height / image.Height);
             canvas.DrawImage(image, SKRect.Create(
                 ((float)card.WidthMm - image.Width * scale) / 2, ((float)card.HeightMm - image.Height * scale) / 2,
                 image.Width * scale, image.Height * scale), Smooth);

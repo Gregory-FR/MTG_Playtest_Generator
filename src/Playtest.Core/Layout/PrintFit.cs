@@ -14,9 +14,8 @@ public readonly record struct PrintFit(double Dpi, bool IsStretched)
 
     public static PrintFit Of(int width, int height, CardFormat card)
     {
-        var bleed = ArtGeometry.DetectBleedMm(width, height, card);
-        var across = width / (card.WidthMm + 2 * bleed);
-        var down = height / (card.HeightMm + 2 * bleed);
+        var printed = card.WithBleed(ArtGeometry.DetectBleedMm(width, height, card));
+        var (across, down) = (width / printed.Width, height / printed.Height);
         return new PrintFit(
             Math.Min(across, down) * ArtGeometry.MmPerInch,
             Math.Abs(across / down - 1) > ShapeTolerance);

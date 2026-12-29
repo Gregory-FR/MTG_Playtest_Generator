@@ -16,9 +16,7 @@ public sealed class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDa
     private const double PreviewDpi = 220;
 
     /// <summary>The size of a drawn preview in pixels, which nothing else in the library has.</summary>
-    internal static (int Width, int Height) PreviewSize { get; } = (
-        ArtGeometry.Pixels(CardFormat.Standard.WidthMm + 2 * ArtGeometry.MpcBleedMm, PreviewDpi),
-        ArtGeometry.Pixels(CardFormat.Standard.HeightMm + 2 * ArtGeometry.MpcBleedMm, PreviewDpi));
+    internal static (int Width, int Height) PreviewSize { get; } = CardFormat.Standard.PixelSize(ArtGeometry.MpcBleedMm, PreviewDpi);
 
     public int Order => 200;
 
