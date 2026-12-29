@@ -15,12 +15,14 @@
     else
     {
         <ArtPopup @key="_opening" @ref="_popup" Card="card" Search="_search" Copies="Copies" AllCopies="_allCopies" AllCopiesChanged="SetAllCopiesAsync"
-                  OnStep="Step" OnGallery="OpenGallery" OnPicture="Workspace.KeepFetchedAsync"
+                  OnStep="Step" OnGallery="OpenGallery" OnTryFrames="@(Finders.Any(f => f.Handles(AnyFrame)) ? EventCallback.Factory.Create(this, TryFramesAsync) : default)" OnPicture="Workspace.KeepFetchedAsync"
                   OnFrame="@(OnNeedsFrame.HasDelegate ? EventCallback.Factory.Create<ArtOption>(this, FrameAsync) : default)" />
     }
 }
 
 @code {
+    private static readonly ArtRef AnyFrame = new(ArtKind.Frame, "", "");
+
     private IJSObjectReference? _script;
     private DotNetObjectReference<ArtChooser>? _self;
     private ArtPopup? _popup;
@@ -90,9 +92,30 @@
         (_cardId, _opening, _allCopies, _place) = (id, Guid.NewGuid(), false, (x, y, byKeyboard));
         if (Card is not { } card) return;
 
+        await SearchAsync(card);
+    }
+
+    private async Task<ArtSearch> SearchAsync(CardEntry card)
+    {
+        _search?.Dispose();
         var search = _search = new ArtSearch(Finders, card.Name, card.Art, () => InvokeAsync(StateHasChanged));
         StateHasChanged();
         await search.RunAsync();
+        return search;
+    }
+
+    /// <summary>Frames are drawn around the art a card had when the search began, so look again if it has changed.</summary>
+    private bool IsOutOfDate(CardEntry card) =>
+        card.Art is { Kind: ArtKind.Scryfall } art && !art.IsSameArt(_search?.Start);
+
+    private async Task TryFramesAsync()
+    {
+        if (Card is not { } card || _search is not { } search) return;
+        if (search.IsBusy || IsOutOfDate(card))
+            search = await SearchAsync(card);
+        if (search != _search || _isGalleryOpen) return; // moved on meanwhile
+        if (search.Options.FirstOrDefault(o => o.Art.Kind == ArtKind.Frame) is { } first)
+            await UseAsync(first.Art, _allCopies, MergeKey);
     }
 
     [JSInvokable]
@@ -120,7 +143,12 @@
             await UseAsync(art, allCopies: true, MergeKey);
     }
 
-    private void OpenGallery() => _isGalleryOpen = true;
+    private async Task OpenGallery()
+    {
+        _isGalleryOpen = true;
+        if (Card is { } card && IsOutOfDate(card))
+            await SearchAsync(card);
+    }
 
     private async Task CloseGalleryAsync()
     {

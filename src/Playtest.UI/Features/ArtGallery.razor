@@ -14,8 +14,13 @@
             <p class="hint">@(Search.IsBusy ? "Looking for art…" : "No art found for this name. Add a Drive to search more art.")</p>
         }
         <div class="art-gallery" @ref="_grid">
+            @{ var firstFrame = Search.Options.FirstOrDefault(o => o.Art.Kind == ArtKind.Frame); }
             @foreach (var option in Search.Options)
             {
+                @if (option == firstFrame)
+                {
+                    <h3 class="art-group">Other frames for this art</h3>
+                }
                 <ArtTile @key="(option.Art.Kind, option.Art.Key)" Option="option" Name="@Card.Name" IsVisible="_visible.Contains(IdOf(option))"
                          Id="@IdOf(option)" IsChosen="option.Art.IsSameArt(Card.Art)" OnChoose="Choose" />
             }

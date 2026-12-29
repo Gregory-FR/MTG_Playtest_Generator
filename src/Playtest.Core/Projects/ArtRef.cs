@@ -1,6 +1,6 @@
 namespace Playtest.Core.Projects;
 
-public enum ArtKind { BuiltIn, Upload, Drive, Scryfall, Custom }
+public enum ArtKind { BuiltIn, Upload, Drive, Scryfall, Custom, Frame }
 
 /// <summary>Which art a card uses.</summary>
 /// <param name="Key">Identifies the art within its kind, such as a Drive file ID.</param>

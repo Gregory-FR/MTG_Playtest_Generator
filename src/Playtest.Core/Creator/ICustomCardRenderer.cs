@@ -33,6 +33,9 @@ public interface ICustomCardRenderer
     /// <summary>Every frame style, in the order to offer them.</summary>
     IReadOnlyList<FrameStyleInfo> Styles { get; }
 
+    /// <summary>How sharp a picture of this size, in pixels, prints in the face's frame. Null if that isn't known.</summary>
+    int? ArtDpi(CustomFace face, int width, int height) => null;
+
     /// <summary>A PNG with <see cref="ArtGeometry.MpcBleedMm"/> of bleed on all sides, and what was drawn where.</summary>
     Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default);
 }

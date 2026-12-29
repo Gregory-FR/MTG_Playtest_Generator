@@ -35,6 +35,10 @@
     {
         <button type="button" @onclick="() => OnFrame.InvokeAsync(bare)">Add a frame</button>
     }
+    @if (Card.Art is not { Kind: ArtKind.Frame } && OnTryFrames.HasDelegate)
+    {
+        <button type="button" title="Puts this card's art in other frames" @onclick="OnTryFrames">Try other frames</button>
+    }
     @foreach (var notice in Search.Notices)
     {
         <p class="warning">@notice</p>
@@ -63,6 +67,7 @@
     /// <summary>A picture arrived for this art.</summary>
     [Parameter] public Func<ArtRef, Task>? OnPicture { get; set; }
     [Parameter] public EventCallback<ArtOption> OnFrame { get; set; }
+    [Parameter] public EventCallback OnTryFrames { get; set; }
 
     private int Place => Search.IndexOf(Card.Art);
     private ArtOption? Current => Place is >= 0 and var i ? Search.Options[i] : null;

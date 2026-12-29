@@ -102,18 +102,43 @@ public sealed class ScryfallArt(ScryfallApi api, AllowedHttp images, IImageLibra
         if ((preview ?? full) is not { } small || (full ?? preview) is not { } large)
             return null;
 
-        var style = $"{ScryfallJson.Text(card, "set_name")} #{ScryfallJson.Text(card, "collector_number")}";
+        var printing = $"{ScryfallJson.Text(card, "set_name")} #{ScryfallJson.Text(card, "collector_number")}";
+        var style = FrameName(card) is { } frame ? $"{frame} · {printing}" : printing;
         return new ArtOption(new ArtRef(ArtKind.Scryfall, $"{small.AbsoluteUri} {large.AbsoluteUri}", style), style, "Scryfall")
         {
             Dpi = width is { } w ? (int)Math.Round(w / (CardFormat.Standard.WidthMm / ArtGeometry.MmPerInch)) : null,
         };
     }
 
+    /// <summary>What is special about a printing's frame, or null for the usual one.</summary>
+    private static string? FrameName(JsonElement card)
+    {
+        var effects = card.TryGetProperty("frame_effects", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()).ToHashSet() : [];
+        string?[] names =
+        [
+            effects.Contains("showcase") ? "Showcase" : null,
+            effects.Contains("extendedart") ? "Extended art" : null,
+            effects.Contains("etched") ? "Etched" : null,
+            ScryfallJson.Text(card, "border_color") switch { "borderless" => "Borderless", "white" => "White border", _ => null },
+            IsTrue("textless") ? "Textless" : IsTrue("full_art") ? "Full art" : null,
+            ScryfallJson.Text(card, "frame") switch { "1993" => "1993 frame", "1997" => "Retro frame", "2003" => "2003 frame", "future" => "Future frame", _ => null },
+        ];
+        return names.Any(n => n is not null) ? string.Join(", ", names.Where(n => n is not null)) : null;
+
+        bool IsTrue(string name) => card.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+    }
+
+    /// <summary>Scryfall's ID for the printing some art came from, or null.</summary>
+    internal static Guid? PrintingOf(ArtRef art) =>
+        art.Kind == ArtKind.Scryfall && ReadKey(art.Key) is { } addresses &&
+        Guid.TryParse(Path.GetFileNameWithoutExtension(addresses.Full.AbsolutePath), out var id) ? id : null;
+
     // The key holds both addresses. It can come from someone else's project file, so it is checked every time.
     private static (Uri Preview, Uri Full)? ReadKey(string key) =>
         key.Split(' ') is [var preview, var full] && ImageAddress(preview) is { } p && ImageAddress(full) is { } f ? (p, f) : null;
 
-    private static Uri? ImageAddress(string? text) =>
+    internal static Uri? ImageAddress(string? text) =>
         Uri.TryCreate(text, UriKind.Absolute, out var address) && address.Scheme == Uri.UriSchemeHttps &&
         address.IsDefaultPort && address.UserInfo.Length == 0 && address.Host == ImageHost ? address : null;
 

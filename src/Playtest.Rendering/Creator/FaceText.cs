@@ -44,7 +44,7 @@ internal sealed class FaceText
         _regions.Add(new(CardPart.Art, layout.Art));
         _costWidth = PrepareTitle();
         _realName = PrepareRealName();
-        AddLine(CardPart.TypeLine, "type line", TextRole.Title, face.TypeLine.Trim(), layout.Type, 2.75, false);
+        AddLine(CardPart.TypeLine, "type line", TextRole.Title, face.TypeLine.Trim(), layout.Type, 2.75, false, layout.TitleInk);
         _regions.Add(new(CardPart.TypeLine, layout.Type));
 
         var box = layout.Text;
@@ -86,7 +86,7 @@ internal sealed class FaceText
         var codes = ManaText.Cost(_face.ManaCost);
         var width = codes.Sum(c => ManaSymbols.Width(c) * CostSize + CostGap);
         width = Math.Min(width, bar.Width * .6);
-        AddLine(CardPart.Title, "name", TextRole.Title, _face.Title, bar with { Width = bar.Width - (width > 0 ? width + 1 : 0) }, 3.7, _layout.CentreTitle);
+        AddLine(CardPart.Title, "name", TextRole.Title, _face.Title, bar with { Width = bar.Width - (width > 0 ? width + 1 : 0) }, 3.7, _layout.CentreTitle, _layout.TitleInk);
 
         // The cost always has somewhere to click, even when there isn't one, but not on top of the name.
         var spare = bar.Right - _lines.Select(l => l.X + Pen.Measure(l.Role, l.Text, l.Size) * l.Squeeze).LastOrDefault(bar.X);
@@ -116,7 +116,7 @@ internal sealed class FaceText
     {
         _regions.Add(new(CardPart.Stats, _layout.Stats));
         if (_face.Stats.Length > 0)
-            AddLine(CardPart.Stats, "bottom corner", TextRole.Title, _face.Stats, _layout.Stats, 4, true);
+            AddLine(CardPart.Stats, "bottom corner", TextRole.Title, _face.Stats, _layout.Stats, 4, true, _layout.StatsBox?.Ink);
     }
 
     private void PrepareSmallPrint()
@@ -169,6 +169,8 @@ internal sealed class FaceText
 
     private void CheckText()
     {
+        if (!_layout.HasText)
+            return;
         if (!_block.Fits)
             _warnings.Add(new(CardPart.Text, "There is too much text to fit on the card. Shorten it, or it will print over other parts."));
         else if (_block.Size < ReadableSize)
@@ -253,6 +255,8 @@ internal sealed class FaceText
             _ => Pen.Facet(a, 1.3),
         };
         var isLight = _layout.BoxInk.Red > 128;
-        Pen.Shape(canvas, shape, isLight ? new SKColor(0x12, 0x13, 0x18, 235) : colours.Panel, isLight ? Pen.Mix(colours.Ground, SKColors.White, .25) : colours.Deep, .4);
+        var fill = _layout.StatsBox?.Fill ?? (isLight ? new SKColor(0x12, 0x13, 0x18, 235) : colours.Panel);
+        var edge = _layout.StatsBox?.Edge ?? (isLight ? Pen.Mix(colours.Ground, SKColors.White, .25) : colours.Deep);
+        Pen.Shape(canvas, shape, fill, edge, .4);
     }
 }

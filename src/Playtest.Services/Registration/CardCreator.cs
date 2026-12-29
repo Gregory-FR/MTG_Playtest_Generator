@@ -1,8 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
+using Playtest.Core.Cards;
 using Playtest.Core.Creator;
+using Playtest.Core.Images;
 using Playtest.Rendering.Creator;
 using Playtest.Rendering.Creator.Frames;
+using Playtest.Services.Scryfall;
 using Playtest.Services.Storage;
+using Playtest.Services.Web;
 
 namespace Playtest.Services.Registration;
 
@@ -19,7 +23,12 @@ public static partial class PlaytestServices
         services.AddSingleton<IFrameStyle, PlaneswalkerFrame>();
         services.AddSingleton<IFrameStyle, SagaFrame>();
         services.AddSingleton<IFrameStyle, TokenFrame>();
+        foreach (var style in AlternateFrames.All)
+            services.AddSingleton(style);
         services.AddSingleton<FrameStyles>();
         services.AddSingleton<ICustomCardRenderer, CustomCardRenderer>();
+        services.AddSingleton<IArtFinder>(s => new FrameArt(
+            s.GetRequiredService<ScryfallApi>(), new AllowedHttp([ScryfallArt.ImageHost]), s.GetRequiredService<ICardDatabase>(),
+            s.GetRequiredService<ICustomCardRenderer>(), s.GetRequiredService<IImageLibrary>()));
     }
 }

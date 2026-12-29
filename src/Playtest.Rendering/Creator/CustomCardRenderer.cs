@@ -18,6 +18,12 @@ public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles
 
     public IReadOnlyList<FrameStyleInfo> Styles { get; } = [.. styles.All.Select(s => s.Info)];
 
+    public int? ArtDpi(CustomFace face, int width, int height)
+    {
+        var area = styles.Find(face.Style).Layout(face, FramePalette.For(face)).Art;
+        return (int)Math.Round(width / face.Crop.Place(width, height, area).Width * ArtGeometry.MmPerInch);
+    }
+
     public Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default) => Task.Run(() =>
     {
         const double bleed = ArtGeometry.MpcBleedMm;

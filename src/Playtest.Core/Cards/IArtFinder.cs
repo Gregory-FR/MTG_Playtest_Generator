@@ -29,6 +29,9 @@ public interface IArtFinder
 
     Task<IReadOnlyList<ArtOption>> FindAsync(string cardName, CancellationToken cancel = default);
 
+    /// <summary>The same, for a finder whose choices depend on the art the card has now.</summary>
+    Task<IReadOnlyList<ArtOption>> FindAsync(string cardName, ArtRef? current, CancellationToken cancel = default) => FindAsync(cardName, cancel);
+
     /// <summary>Returns the same art with <see cref="ArtRef.PreviewKey"/> filled in.</summary>
     /// <exception cref="OutsideServiceException">The service can't be reached.</exception>
     /// <exception cref="Images.ImageRejectedException">The image failed a safety check.</exception>

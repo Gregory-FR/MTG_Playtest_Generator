@@ -40,6 +40,12 @@ public sealed record FrameLayout
 
     public required SKColor BoxInk { get; init; }
     public required SKColor SmallPrintInk { get; init; }
+
+    /// <summary>For the name and type line, when they aren't on the same colour as the text.</summary>
+    public SKColor? TitleInk { get; init; }
+
+    /// <summary>The box in the bottom corner. Left out, it follows the ink.</summary>
+    public (SKColor Fill, SKColor Edge, SKColor Ink)? StatsBox { get; init; }
     public bool CentreTitle { get; init; }
     public BadgeKind Badges { get; init; }
     public double MaxTextSize { get; init; } = 3.1;

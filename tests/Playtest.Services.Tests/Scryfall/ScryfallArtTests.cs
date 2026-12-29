@@ -62,6 +62,20 @@ public sealed class ScryfallArtTests : IDisposable
         Assert.Equal([$"{set} #{(set == "Real" ? 1 : 2)}"], options.Select(o => o.Style));
     }
 
+    [Theory]
+    [InlineData("borderless", "2015", "showcase", false, "Showcase, Borderless · Set A #1")]
+    [InlineData("black", "1997", null, false, "Retro frame · Set A #1")]
+    [InlineData("black", "2015", "extendedart", false, "Extended art · Set A #1")]
+    [InlineData("black", "2015", null, true, "Full art · Set A #1")]
+    [InlineData("black", "2015", "legendary", false, "Set A #1")]
+    public async Task An_unusual_frame_is_named(string border, string frame, string? effect, bool isFullArt, string expected)
+    {
+        var card = Printing("Set A", "1", "png");
+        (card["border_color"], card["frame"], card["full_art"]) = (border, frame, isFullArt);
+        if (effect is not null) card["frame_effects"] = new JsonArray(effect);
+        Assert.Equal(expected, (await Only(card)).Style);
+    }
+
     [Fact]
     public async Task All_pages_of_printings_are_listed()
     {

@@ -16,6 +16,8 @@ public sealed class ArtSearch(IEnumerable<IArtFinder> finders, string cardName, 
 
     public IReadOnlyList<ArtOption> Options { get; private set; } = [];
     public IReadOnlyList<string> Notices { get; private set; } = [];
+    /// <summary>The art the card had when this search began.</summary>
+    public ArtRef? Start => current;
     public bool IsBusy { get; private set; } = true;
 
     public async Task RunAsync()
@@ -39,7 +41,7 @@ public sealed class ArtSearch(IEnumerable<IArtFinder> finders, string cardName, 
     {
         try
         {
-            _answers[place] = await finder.FindAsync(cardName, _stop.Token);
+            _answers[place] = await finder.FindAsync(cardName, current, _stop.Token);
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested)
         {

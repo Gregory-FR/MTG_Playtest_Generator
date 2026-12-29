@@ -14,7 +14,7 @@ public class CustomCardRendererTests
     private const double PerMm = 10; // at 254 DPI
 
     private static readonly IFrameStyle[] AllStyles =
-        [new StandardFrame(), new BorderlessFrame(), new LandFrame(), new PlaneswalkerFrame(), new SagaFrame(), new TokenFrame()];
+        [new StandardFrame(), new BorderlessFrame(), new LandFrame(), new PlaneswalkerFrame(), new SagaFrame(), new TokenFrame(), .. AlternateFrames.All];
 
     private readonly MemoryLibrary _library = new();
     private readonly CustomCardRenderer _renderer;
@@ -52,6 +52,38 @@ public class CustomCardRendererTests
         using var image = SKImage.FromBitmap(bitmap);
         using var png = image.Encode(SKEncodedImageFormat.Png, 100);
         _library.Images[key] = png.ToArray();
+    }
+
+    [Fact]
+    public void Every_style_has_its_own_ID_and_name()
+    {
+        Assert.Equal(AllStyles.Length, AllStyles.Select(s => s.Info.Id).Distinct().Count());
+        Assert.Equal(AllStyles.Length, AllStyles.Select(s => s.Info.Name).Distinct().Count());
+    }
+
+    [Theory, MemberData(nameof(StyleIds))]
+    public async Task Planeswalkers_two_colours_and_blank_cards_work_in_every_style(string style)
+    {
+        CustomFace[] faces =
+        [
+            new() { Name = "Walker", ManaCost = "{2}{U}", TypeLine = "Planeswalker — Test", RulesText = "+1: Draw a card.\n−7: Draw seven cards.", Loyalty = "3" },
+            new() { Name = "Pair", ManaCost = "{R}{W}", TypeLine = "Instant", RulesText = "Do a thing." },
+            new() { Name = "Blank", TypeLine = "Creature — Bear", Power = "2", Toughness = "2" },
+        ];
+        foreach (var face in faces)
+        {
+            var card = await Draw(face with { Style = style }, 100);
+            Assert.DoesNotContain(card.Warnings, w => w.Part is CardPart.Text or CardPart.Title or CardPart.TypeLine);
+        }
+    }
+
+    [Theory, MemberData(nameof(StyleIds))]
+    public async Task Sharpness_is_known_before_drawing(string style)
+    {
+        AddArt("art", 626, 457);
+        var face = Full with { Style = style, ArtKey = "art" };
+        var placed = (await Draw(face, 100)).Art!;
+        Assert.Equal(626 / placed.Picture.Width * ArtGeometry.MmPerInch, _renderer.ArtDpi(face, 626, 457)!.Value, 1.0);
     }
 
     [Theory, MemberData(nameof(StyleIds))]

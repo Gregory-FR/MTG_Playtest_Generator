@@ -103,7 +103,8 @@ public sealed class JsonCustomCardStoreTests : IDisposable
 
         Assert.Equal(
             [typeof(StandardFrame), typeof(BorderlessFrame), typeof(LandFrame), typeof(PlaneswalkerFrame), typeof(SagaFrame), typeof(TokenFrame)],
-            services.Where(s => s.ServiceType == typeof(IFrameStyle)).Select(s => s.ImplementationType));
+            services.Where(s => s.ServiceType == typeof(IFrameStyle)).Select(s => s.ImplementationType).Take(6));
+        Assert.Equal(AlternateFrames.All, services.Where(s => s.ServiceType == typeof(IFrameStyle)).Skip(6).Select(s => s.ImplementationInstance));
         Assert.Contains(services, s => s.ServiceType == typeof(ICustomCardRenderer));
         Assert.Contains(services, s => s.ServiceType == typeof(ICustomCardStore));
     }

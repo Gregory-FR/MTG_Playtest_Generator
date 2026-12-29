@@ -1,0 +1,127 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using Playtest.Core.Cards;
+using Playtest.Core.Creator;
+using Playtest.Core.Images;
+using Playtest.Core.Projects;
+using Playtest.Rendering.Creator;
+using Playtest.Rendering.Creator.Frames;
+using Playtest.Services.Images;
+using Playtest.Services.Scryfall;
+using Playtest.Services.Tests.Web;
+using Playtest.Services.Web;
+using SkiaSharp;
+
+namespace Playtest.Services.Tests.Scryfall;
+
+public sealed class FrameArtTests : IDisposable
+{
+    private const string Printing = "8ae6fc26-cfad-4da8-98d9-49c27c24d293";
+    private const string Crop = "https://cards.scryfall.io/art_crop/front/8/a/" + Printing + ".jpg?1";
+
+    private readonly TempFolder _folder = new();
+    private readonly FileImageLibrary _library;
+    private readonly FakeWeb _images = new(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Picture()) });
+    private readonly CustomCardRenderer _renderer;
+
+    public FrameArtTests()
+    {
+        _library = new FileImageLibrary(_folder.Path, new WorkerImageSanitizer());
+        _renderer = new CustomCardRenderer(_library, new FrameStyles([new StandardFrame(), new LandFrame(), new SagaFrame(), .. AlternateFrames.All]));
+    }
+
+    public void Dispose() => _folder.Dispose();
+
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    private static byte[] Picture()
+    {
+        using var bitmap = new SKBitmap(626, 457);
+        bitmap.Erase(SKColors.Orange);
+        return bitmap.Encode(SKEncodedImageFormat.Png, 100).ToArray();
+    }
+
+    private FrameArt Finder(FakeWeb api, string typeLine = "Creature") =>
+        new(FakeScryfall.Api(api), new AllowedHttp([ScryfallArt.ImageHost], _images), new Cards(typeLine), _renderer, _library);
+
+    private static FakeWeb Api(string crop = Crop) => new(_ =>
+    {
+        var card = FakeScryfall.Card("Mossy Hollow");
+        (card["artist"], card["image_uris"]) = ("A | Painter", new JsonObject { ["art_crop"] = crop });
+        return FakeScryfall.Json(card);
+    });
+
+    [Fact]
+    public async Task Every_frame_is_offered_except_those_for_other_kinds_of_card()
+    {
+        var options = await Finder(Api(), "Land").FindAsync("Mossy Hollow", Cancel);
+
+        Assert.Equal(AlternateFrames.All.Count + 2, options.Count);
+        Assert.Contains(options, o => o.Style == "Land frame");
+        Assert.DoesNotContain(options, o => o.Style == "Saga frame");
+        Assert.All(options, o => Assert.True(o is { NeedsFrame: false, Dpi: > 50, Art.Kind: ArtKind.Frame }));
+        Assert.Single(_images.Requests); // one picture, however many frames
+    }
+
+    [Fact]
+    public async Task The_art_the_card_has_now_is_used_and_kept_from_frame_to_frame()
+    {
+        var api = Api();
+        var finder = Finder(api);
+        var printing = new ArtRef(ArtKind.Scryfall, $"https://cards.scryfall.io/grid/front/8/a/{Printing}.webp?1 https://cards.scryfall.io/png/front/8/a/{Printing}.png?1", "A set");
+        var first = await finder.FindAsync("Mossy Hollow", printing, Cancel);
+        Assert.Equal($"/cards/{Printing}", Assert.Single(api.Requests).AbsolutePath);
+
+        var again = await finder.FindAsync("Mossy Hollow", first[3].Art, Cancel);
+        Assert.Equal(first.Select(o => o.Art.Key), again.Select(o => o.Art.Key));
+        Assert.Single(api.Requests);
+
+        await finder.FindAsync("Mossy Hollow", null, Cancel);
+        Assert.Equal("?exact=Mossy%20Hollow", api.Requests[^1].Query);
+    }
+
+    [Fact]
+    public async Task A_frame_is_drawn_small_for_the_screen_and_sharp_for_print()
+    {
+        var finder = Finder(Api());
+        var art = (await finder.FindAsync("Mossy Hollow", Cancel)).Single(o => o.Style == "Retro 1997 frame").Art;
+
+        art = await finder.FetchPreviewAsync(art, Cancel);
+        Assert.False(art.IsReadyToPrint);
+        art = await finder.PullFullSizeAsync(art, Cancel);
+        Assert.True(art.IsReadyToPrint);
+        Assert.Equal((601, 817), Size(art.PreviewKey!));
+        Assert.Equal((2184, 2972), Size(art.LibraryKey!));
+    }
+
+    [Theory]
+    [InlineData("nonsense")]
+    [InlineData("retro|https://example.com/art.png|Someone|Mossy Hollow")]
+    [InlineData("retro|http://cards.scryfall.io/art.png|Someone|Mossy Hollow")]
+    public async Task A_project_file_cannot_send_the_app_somewhere_else(string key)
+    {
+        await Assert.ThrowsAsync<OutsideServiceException>(() => Finder(Api()).FetchPreviewAsync(new ArtRef(ArtKind.Frame, key, "x"), Cancel));
+        Assert.Empty(_images.Requests);
+    }
+
+    [Fact]
+    public async Task No_frames_are_offered_without_text_or_art()
+    {
+        Assert.Empty(await Finder(Api()).FindAsync("Unknown", Cancel));
+        Assert.Empty(await Finder(Api("https://example.com/art.jpg")).FindAsync("Mossy Hollow", Cancel));
+        Assert.Empty(await Finder(new FakeWeb(_ => new HttpResponseMessage(HttpStatusCode.NotFound))).FindAsync("Mossy Hollow", Cancel));
+    }
+
+    private (int, int) Size(string key)
+    {
+        using var stream = _library.OpenRead(key);
+        using var image = SKBitmap.Decode(stream);
+        return (image.Width, image.Height);
+    }
+
+    private sealed class Cards(string typeLine) : ICardDatabase
+    {
+        public Task<CardLookup> FindAsync(IReadOnlyCollection<string> names, CancellationToken cancel = default) => Task.FromResult(new CardLookup(
+            names.Where(n => n == "Mossy Hollow").ToDictionary(n => n, n => new CardInfo(n, [new CardFace(n, "{G}", typeLine, "Made up.")])), []));
+    }
+}

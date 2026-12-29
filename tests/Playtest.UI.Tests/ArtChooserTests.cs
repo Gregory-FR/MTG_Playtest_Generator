@@ -42,6 +42,15 @@ internal sealed class FakeFinder(ArtKind kind, params ArtOption[] options) : IAr
         return Failure is null ? art with { LibraryKey = Hash("full" + art.Key) } : throw Failure;
     }
 
+    /// <summary>The art the card had when this was last asked.</summary>
+    public ArtRef? LastCurrent { get; private set; }
+
+    public Task<IReadOnlyList<ArtOption>> FindAsync(string cardName, ArtRef? current, CancellationToken cancel = default)
+    {
+        LastCurrent = current;
+        return FindAsync(cardName, cancel);
+    }
+
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }
 
@@ -57,6 +66,7 @@ public sealed class ArtChooserTests : BunitContext
     private readonly FakeProjects _projects = new();
     private readonly FakeFinder _drive = new(ArtKind.Drive,
         FakeFinder.Option(ArtKind.Drive, "a"), FakeFinder.Option(ArtKind.Drive, "b"), FakeFinder.Option(ArtKind.Drive, "bare", needsFrame: true));
+    private readonly FakeFinder _frames = new(ArtKind.Frame, FakeFinder.Option(ArtKind.Frame, "f"), FakeFinder.Option(ArtKind.Frame, "f2"));
     private readonly FakeFinder _web = new(ArtKind.Scryfall, FakeFinder.Option(ArtKind.Scryfall, "s"));
 
     public ArtChooserTests()
@@ -127,6 +137,25 @@ public sealed class ArtChooserTests : BunitContext
 
         await screen.InvokeAsync(Workspace.UndoAsync);
         Assert.Equal("a", Keys[0]);
+    }
+
+    [Fact]
+    public async Task Frames_are_one_press_away_and_have_their_own_part_of_the_gallery()
+    {
+        Services.AddSingleton<IArtFinder>(_frames);
+        var screen = Start(1);
+        await Open(screen);
+        for (var i = 0; i < 4; i++) await Step(screen, 1); // onto the Scryfall art, which the frames have to be looked up for again
+        Assert.Equal("s", Keys[0]);
+
+        Button(screen, "Try other frames").Click();
+        screen.WaitForAssertion(() => Assert.Equal("f", Keys[0]));
+        Assert.DoesNotContain(screen.FindAll("button"), b => b.TextContent.Trim() == "Try other frames");
+        Assert.Equal("Scryfall:s", $"{_frames.LastCurrent?.Kind}:{_frames.LastCurrent?.Key}");
+
+        screen.Find(".art-count").Click();
+        Assert.Equal("Other frames for this art", Assert.Single(screen.FindAll(".art-group")).TextContent);
+        Assert.Equal("Frame:f", screen.Find(".art-group").NextElementSibling!.GetAttribute("data-art"));
     }
 
     [Fact]
