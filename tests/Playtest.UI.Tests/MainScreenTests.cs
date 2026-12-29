@@ -1,12 +1,7 @@
 using System.Globalization;
-using AngleSharp.Dom;
 using Bunit;
-using Microsoft.Extensions.DependencyInjection;
-using Playtest.Core.Cards;
-using Playtest.Core.Images;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
-using Playtest.Core.Settings;
 using Playtest.UI.Components;
 
 namespace Playtest.UI.Tests;

@@ -1,11 +1,9 @@
-using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Playtest.Core.Export;
 using Playtest.Core.Images;
 using Playtest.Core.Projects;
-using Playtest.Core.Settings;
 using Playtest.Core.Storage;
 using Playtest.UI.Components;
 
