@@ -92,7 +92,7 @@ main { flex: 1; min-height: 0; display: flex; position: relative; }
 .add-panel .fixes .hint { grid-row: 2; }
 .combo { position: relative; }
 .combo input { width: 100%; min-height: 2.9rem; font-size: 1.05rem; }
-.names { position: absolute; z-index: 2; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: .35rem; list-style: none; background: var(--bar); border: 1px solid var(--edge); border-radius: 12px; box-shadow: var(--float); }
+.names { position: absolute; z-index: 3; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: .35rem; list-style: none; background: var(--bar); border: 1px solid var(--edge); border-radius: 12px; box-shadow: var(--float); }
 .names li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem .7rem; border-radius: 8px; cursor: pointer; }
 /* One mark for both the arrow keys and the mouse, as it is what Enter adds. */
 .names li[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
@@ -107,7 +107,7 @@ main { flex: 1; min-height: 0; display: flex; position: relative; }
 .sheet.unsaved svg { outline: 4px solid var(--unsaved); }
 .sheet.saved svg { outline: 4px solid var(--saved); }
 .sheet figcaption { text-align: center; color: var(--quiet); font-size: .87rem; margin-top: .7rem; }
-.save-state, .zoom { position: absolute; bottom: 1rem; display: flex; align-items: center; gap: .3rem; padding: .3rem; background: var(--bar); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--float); }
+.save-state, .zoom { position: absolute; z-index: 2; bottom: 1rem; display: flex; align-items: center; gap: .3rem; padding: .3rem; background: var(--bar); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--float); }
 .save-state { left: calc(50% + 11rem); transform: translateX(-50%); min-height: 3.1rem; }
 .save-state span { padding: 0 .7rem; font-weight: 600; white-space: nowrap; }
 .save-state span::before { content: ""; display: inline-block; width: .7rem; height: .7rem; margin-right: .55rem; border-radius: 50%; background: var(--unsaved); }
@@ -145,7 +145,8 @@ main { flex: 1; min-height: 0; display: flex; position: relative; }
 .remove path { stroke: #eceef0; stroke-width: .7; }
 
 .backdrop { position: fixed; inset: 0; z-index: 10; background: var(--shade); backdrop-filter: blur(3px); }
-.dialog { position: fixed; z-index: 11; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(30rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; padding: 1.1rem 1.3rem 1.3rem; background: var(--bar); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--float); }
+/* On the backdrop's own level, so a window opened over another covers it with its backdrop too. */
+.dialog { position: fixed; z-index: 10; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(30rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; padding: 1.1rem 1.3rem 1.3rem; background: var(--bar); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--float); }
 .dialog.wide { width: min(42rem, calc(100vw - 2rem)); }
 .dialog > header { display: flex; justify-content: space-between; align-items: center; margin-bottom: .9rem; }
 .dialog form { display: flex; flex-direction: column; gap: .8rem; }

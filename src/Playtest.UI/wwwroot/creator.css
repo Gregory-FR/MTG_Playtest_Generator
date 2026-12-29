@@ -88,7 +88,7 @@
 
 @media (max-width: 60rem) {
     .dialog:has(> .cc) { overflow: auto; }
-    .cc { display: flex; flex-direction: column; }
+    .cc { flex: none; display: flex; flex-direction: column; }
     .cc-stage { flex: none; height: 34rem; }
     .cc-side { overflow: visible; }
 }
