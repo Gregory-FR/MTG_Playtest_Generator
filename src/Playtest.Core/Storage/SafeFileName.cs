@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Playtest.Core.Export;
+namespace Playtest.Core.Storage;
 
 /// <summary>Turns any card or project name into one Windows accepts as a file or folder name.</summary>
 public static class SafeFileName

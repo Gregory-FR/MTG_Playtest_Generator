@@ -3,6 +3,7 @@ using Playtest.Core.Export;
 using Playtest.Core.Images;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
+using Playtest.Core.Storage;
 
 namespace Playtest.Services.Export;
 

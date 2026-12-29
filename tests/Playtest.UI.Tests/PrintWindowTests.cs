@@ -47,7 +47,7 @@ public sealed class PrintWindowTests : BunitContext
         window.Find("select").Change("300");
         window.Find("form").Submit();
 
-        window.WaitForAssertion(() => Assert.Contains("Saved Deck one.pdf", window.Find("[role=status]").TextContent));
+        window.WaitForAssertion(() => Assert.Contains("Saved Deck- one.pdf", window.Find("[role=status]").TextContent));
         Assert.Equal((300, true), (_printer.Options!.Dpi, _printer.Options.IncludeBacks));
         Assert.Equal(1.5, _printer.Project!.Cutter.BackOffsetXMm);
         Assert.Equal(1.5, _settings.Settings.DefaultCutter.BackOffsetXMm); // remembered for the next project

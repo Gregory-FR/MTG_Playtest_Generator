@@ -140,7 +140,7 @@
         }
 
         var (project, options) = (Project, new SheetOptions { Dpi = _dpi, IncludeBacks = _backs });
-        await Save($"{FileNames.Clean(project.Name)}.pdf", (file, progress, cancel) =>
+        await Save($"{SafeFileName.From(project.Name, "Playtest cards", 80)}.pdf", (file, progress, cancel) =>
             Printer.WriteSheetsAsync(project, options, file, progress, cancel));
     }
 
