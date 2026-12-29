@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Playtest.Core.Cards;
@@ -193,7 +195,7 @@ internal sealed class FakeRenderer : ICardRenderer
 }
 
 /// <summary>Knows every card unless told otherwise.</summary>
-internal sealed class FakeCards : ICardDatabase
+internal sealed class FakeCardDatabase : ICardDatabase
 {
     public HashSet<string> Unknown { get; } = [];
     public bool IsOffline { get; set; }
@@ -218,12 +220,55 @@ internal sealed class FakeNames : ICardNames
     public Task<IReadOnlyList<string>> SuggestAsync(string typed, int most, CancellationToken cancel = default) => Task.FromResult(Index.Best(typed, most));
 }
 
+/// <summary>Offers invented art without going online.</summary>
+internal sealed class FakeFinder(ArtKind kind, params ArtOption[] options) : IArtFinder
+{
+    public int Order { get; init; } = (int)kind;
+    public Exception? Failure { get; set; }
+    public TaskCompletionSource? Hold { get; set; }
+    public List<string> Previews { get; } = [];
+    public List<string> Pulls { get; } = [];
+
+    public static ArtOption Option(ArtKind kind, string key, bool needsFrame = false) =>
+        new(new ArtRef(kind, key, $"Style {key}"), $"Style {key}", "Somewhere") { NeedsFrame = needsFrame };
+
+    public bool Handles(ArtRef art) => art.Kind == kind;
+
+    public Task<IReadOnlyList<ArtOption>> FindAsync(string cardName, CancellationToken cancel = default) =>
+        Failure is null ? Task.FromResult<IReadOnlyList<ArtOption>>(options) : Task.FromException<IReadOnlyList<ArtOption>>(Failure);
+
+    public Task<ArtRef> FetchPreviewAsync(ArtRef art, CancellationToken cancel = default)
+    {
+        Previews.Add(art.Key);
+        // The card back has one size, which is good enough for both.
+        return Task.FromResult(art with { PreviewKey = Hash(art.Key), LibraryKey = art.IsSameArt(CardBacks.Magic) ? Hash(art.Key) : art.LibraryKey });
+    }
+
+    public async Task<ArtRef> PullFullSizeAsync(ArtRef art, CancellationToken cancel = default)
+    {
+        Pulls.Add(art.Key);
+        if (Hold is not null) await Hold.Task.WaitAsync(cancel);
+        return Failure is null ? art with { LibraryKey = Hash("full" + art.Key) } : throw Failure;
+    }
+
+    /// <summary>The art the card had when this was last asked.</summary>
+    public ArtRef? LastCurrent { get; private set; }
+
+    public Task<IReadOnlyList<ArtOption>> FindAsync(string cardName, ArtRef? current, CancellationToken cancel = default)
+    {
+        LastCurrent = current;
+        return FindAsync(cardName, cancel);
+    }
+
+    private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+}
+
 internal static class FakeServices
 {
     /// <summary>What the main screen always needs, unless the test brings its own.</summary>
     public static void AddScreenFakes(this IServiceCollection services)
     {
-        services.TryAddSingleton<ICardDatabase>(new FakeCards());
+        services.TryAddSingleton<ICardDatabase>(new FakeCardDatabase());
         services.TryAddSingleton<ICardNames>(new FakeNames());
     }
 }

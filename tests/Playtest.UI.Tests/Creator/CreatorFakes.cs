@@ -41,7 +41,7 @@ internal sealed class FakeCreatorRenderer : ICustomCardRenderer
     }
 }
 
-internal sealed class FakeCards : ICustomCardStore
+internal sealed class FakeMadeCards : ICustomCardStore
 {
     public Dictionary<Guid, CustomCard> Saved { get; } = [];
     public bool DiskIsFull { get; set; }
@@ -63,16 +63,6 @@ internal sealed class FakeCards : ICustomCardStore
         Saved.Remove(id);
         return Task.CompletedTask;
     }
-}
-
-internal sealed class FakeCardDatabase : ICardDatabase
-{
-    public Dictionary<string, CardInfo> Cards { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public bool IsOffline { get; set; }
-
-    public Task<CardLookup> FindAsync(IReadOnlyCollection<string> names, CancellationToken cancel = default) => IsOffline
-        ? throw new OutsideServiceException("The card database can't be reached.")
-        : Task.FromResult(new CardLookup(names.Where(Cards.ContainsKey).ToDictionary(n => n, n => Cards[n]), [.. names.Where(n => !Cards.ContainsKey(n))]));
 }
 
 /// <summary>Three sets. The promo one wears the symbol of its main set.</summary>

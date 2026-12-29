@@ -20,7 +20,7 @@ public sealed class CardMenuTests : BunitContext
 {
     private readonly FakeRemaker _remaker = new();
     private readonly FakeImages _images = new();
-    private readonly Creator.FakeCards _made = new();
+    private readonly FakeMadeCards _made = new();
 
     public CardMenuTests()
     {

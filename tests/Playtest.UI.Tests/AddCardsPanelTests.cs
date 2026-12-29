@@ -8,7 +8,7 @@ namespace Playtest.UI.Tests;
 
 public sealed class AddCardsPanelTests : BunitContext
 {
-    private readonly FakeCards _cards = new();
+    private readonly FakeCardDatabase _cards = new();
     private readonly FakeNames _names = new();
     private readonly List<(string Name, int Copies)> _added = [];
     private int _batches;

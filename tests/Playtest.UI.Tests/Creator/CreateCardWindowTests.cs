@@ -17,7 +17,7 @@ namespace Playtest.UI.Tests.Creator;
 public sealed class CreateCardWindowTests : BunitContext
 {
     private readonly FakeCreatorRenderer _renderer = new();
-    private readonly FakeCards _cards = new();
+    private readonly FakeMadeCards _cards = new();
     private readonly FakeImages _images = new();
     private readonly FakeCardDatabase _database = new();
     private readonly FakeSymbols _symbols = new();
@@ -270,7 +270,8 @@ public sealed class CreateCardWindowTests : BunitContext
     public void A_real_cards_text_can_be_filled_in_and_never_silently_replaces_typing()
     {
         Services.AddSingleton<ICardDatabase>(_database);
-        _database.Cards["Llanowar Elves"] = new CardInfo("Llanowar Elves", [new CardFace("Llanowar Elves", "{G}", "Creature — Elf Druid", "{T}: Add {G}.") { Power = "1", Toughness = "1" }]);
+        _database.Unknown.Add("Lanowar Elfs");
+        _database.Card = _ => new CardInfo("Llanowar Elves", [new CardFace("Llanowar Elves", "{G}", "Creature — Elf Druid", "{T}: Add {G}.") { Power = "1", Toughness = "1" }]);
         var window = Open();
         void LookUp(string name)
         {
@@ -301,7 +302,7 @@ public sealed class CreateCardWindowTests : BunitContext
     {
         Services.AddSingleton<ICardDatabase>(_database);
         Services.AddSingleton<ISetSymbols>(_symbols);
-        _database.Cards["Terra"] = new CardInfo("Terra", [new CardFace("Terra", "{R}", "Creature", "Trance")]) { SetSymbol = "pfic-m" };
+        _database.Card = _ => new CardInfo("Terra", [new CardFace("Terra", "{R}", "Creature", "Trance")]) { SetSymbol = "pfic-m" };
     }
 
     private static CustomFace FaceIn(IRenderedComponent<CreateCardWindow> window) => Settled(window).FindComponent<CardEditor>().Instance.Face;

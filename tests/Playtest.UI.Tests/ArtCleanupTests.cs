@@ -18,7 +18,7 @@ public sealed class ArtCleanupTests : IDisposable
     private readonly FakeProjects _projects = new();
     private readonly FakeSettings _settings = new();
     private readonly FakeImages _library = new();
-    private readonly Creator.FakeCards _made = new();
+    private readonly Creator.FakeMadeCards _made = new();
     private readonly FakeFinder _web = new(ArtKind.Scryfall);
     private readonly StillClock _clock = new();
     private readonly Workspace _workspace;

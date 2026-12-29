@@ -26,7 +26,7 @@ public sealed class AutoArtTests : BunitContext
         Services.AddSingleton<IProjectStore>(new FakeProjects());
         Services.AddSingleton<ISettingsStore>(new FakeSettings());
         Services.AddSingleton<ICardRenderer>(new FakeRenderer());
-        Services.AddSingleton<ICardDatabase>(new FakeCards());
+        Services.AddSingleton<ICardDatabase>(new FakeCardDatabase());
         Services.AddSingleton<IImageLibrary>(new FakeImages());
         foreach (var finder in finders) Services.AddSingleton(finder);
         Services.AddScreenFakes();
