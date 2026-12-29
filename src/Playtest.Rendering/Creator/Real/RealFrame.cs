@@ -139,7 +139,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
     public IReadOnlyList<string> Parts(CustomFace face)
     {
         var look = RealLook.For(face);
-        var symbols = ManaText.Cost(face.ManaCost).Concat(RealLook.Symbols(face.RulesText)).Concat(RealLook.Symbols(face.FlavorText)).Select(parts.Symbols.FileFor);
+        var symbols = ManaText.Cost(face.ManaCost).Concat(ManaText.SymbolsIn(face.RulesText)).Concat(ManaText.SymbolsIn(face.FlavorText)).Select(parts.Symbols.FileFor);
         return [.. Layers(look).SelectMany(l => new[] { l.Picture, l.Mask })
             .Append(CornerFor(plan, parts, look)).Concat(Crowns(look)).Append(MarginFor(look))
             .Append(plan.RowsMask).Append(parts.Sets.FileFor(face.SetSymbol)).Concat(plan.Extras).Concat(FrameParts.FontNames).Concat(symbols).OfType<string>().Distinct()];

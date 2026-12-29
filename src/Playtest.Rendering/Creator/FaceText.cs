@@ -214,22 +214,13 @@ internal sealed class FaceText
             _warnings.Add(new(CardPart.Text, "There is too much text to fit on the card. Shorten it, or it will print over other parts."));
         else if (_block.Size < ReadableSize)
             _warnings.Add(new(CardPart.Text, "There is so much text that it's shrunk too small to read comfortably."));
-        WarnAboutUnknown(SymbolsIn(_face.RulesText + "\n" + _face.FlavorText), CardPart.Text);
+        WarnAboutUnknown(ManaText.SymbolsIn(_face.RulesText + "\n" + _face.FlavorText), CardPart.Text);
     }
 
     private void WarnAboutUnknown(IEnumerable<string> codes, CardPart part)
     {
         foreach (var code in codes.Where(c => !ManaSymbols.IsKnown(c)).Distinct())
             _warnings.Add(new(part, $"{{{code}}} isn't a symbol this app knows, so its letters are shown in a box."));
-    }
-
-    private static IEnumerable<string> SymbolsIn(string text)
-    {
-        for (var i = 0; i < text.Length; i++)
-        {
-            if (ManaText.SymbolAt(text, i) is { } symbol)
-                yield return symbol.Code;
-        }
     }
 
     private void DrawCost(SKCanvas canvas)

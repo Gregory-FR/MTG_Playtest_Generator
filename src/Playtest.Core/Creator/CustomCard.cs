@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Playtest.Core.Creator;
 
 /// <summary>What the bottom corner of a card shows.</summary>
@@ -43,12 +45,15 @@ public sealed record CustomFace
     /// <summary>What the title bar says.</summary>
     public string Title => (HasNickname ? Nickname! : Name).Trim();
 
+    /// <summary>True when there is nothing for a text box to hold.</summary>
+    [JsonIgnore] public bool IsBlank => string.IsNullOrWhiteSpace(RulesText) && string.IsNullOrWhiteSpace(FlavorText);
+
     public StatsKind StatsKind =>
         Power.Length + Toughness.Length > 0 ? StatsKind.PowerToughness
         : Loyalty.Length > 0 ? StatsKind.Loyalty
         : Defense.Length > 0 ? StatsKind.Defense
-        : CardColours.HasType(this, "Planeswalker") || (TypeLine.Length == 0 && Style == FrameStyleIds.Planeswalker) ? StatsKind.Loyalty
-        : CardColours.HasType(this, "Battle") ? StatsKind.Defense
+        : Is("Planeswalker") || (TypeLine.Length == 0 && Style == FrameStyleIds.Planeswalker) ? StatsKind.Loyalty
+        : Is("Battle") ? StatsKind.Defense
         : StatsKind.PowerToughness;
 
     /// <summary>The bottom corner as one piece of text, such as 3/3.</summary>
@@ -58,6 +63,9 @@ public sealed record CustomFace
         StatsKind.Defense => Defense,
         _ => Power.Length + Toughness.Length == 0 ? "" : $"{Power}/{Toughness}",
     };
+
+    /// <param name="type">One word of a type line, such as Land or Legendary.</param>
+    public bool Is(string type) => TypeLine.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(type, StringComparer.OrdinalIgnoreCase);
 
     public CustomFace WithStats(StatsKind kind, string text)
     {

@@ -222,7 +222,7 @@
     private StyleGroup GroupOf(FrameStyleInfo style) => style switch
     {
         { IsReal: false } => StyleGroup.Plain,
-        { OnlyFor: { } kind } => kind == FrameStyleIds.For(Face.TypeLine) ? StyleGroup.Main : StyleGroup.Kinds,
+        { OnlyFor: { } kind } => kind == FrameStyleIds.For(Face) ? StyleGroup.Main : StyleGroup.Kinds,
         { IsShowcase: true } => StyleGroup.Showcase,
         _ => StyleGroup.Main,
     };

@@ -43,9 +43,6 @@ internal abstract class FacetFrame : IFrameStyle
         SmallPrintInk = colours.GroundInk,
     };
 
-    protected static bool IsBlank(CustomFace face) =>
-        string.IsNullOrWhiteSpace(face.RulesText) && string.IsNullOrWhiteSpace(face.FlavorText);
-
     protected static void DrawGround(SKCanvas canvas, FramePalette colours)
     {
         var all = WholeCard.ToSkia();

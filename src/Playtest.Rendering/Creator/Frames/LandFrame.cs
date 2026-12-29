@@ -16,16 +16,15 @@ internal sealed class LandFrame : FacetFrame
 
     public override FrameLayout Layout(CustomFace face, FramePalette colours)
     {
-        var isBlank = IsBlank(face);
         var layout = Base(colours) with
         {
             Art = new RectMm(WholeCard.X, WholeCard.Y, WholeCard.Width, 72 - WholeCard.Y),
             Type = new(Side, 51.2, BoxWidth, 5.4),
             Text = new(Side, 56.6, BoxWidth, 22.4),
-            ShrinkTextTo = isBlank ? 6.5 : 8,
-            HasText = !isBlank,
+            ShrinkTextTo = face.IsBlank ? 6.5 : 8,
+            HasText = !face.IsBlank,
         };
-        if (!isBlank || Mana(face) is not { } mana)
+        if (!face.IsBlank || Mana(face) is not { } mana)
             return layout;
         return layout with { ShrinkTextTo = 9.5, Emblem = (mana, new RectMm(31.5 - 5.5, 78 - 5.5, 11, 11)), SmallPrint = layout.SmallPrint with { Width = 21 } };
     }

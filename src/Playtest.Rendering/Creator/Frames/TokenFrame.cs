@@ -13,7 +13,7 @@ internal sealed class TokenFrame : FacetFrame
         Art = new(Side + .4, 6.4, BoxWidth - .8, 72.2),
         ArtCorner = 7,
         CentreTitle = true,
-        ShrinkTextTo = IsBlank(face) ? 0 : 7.5,
-        HasText = !IsBlank(face),
+        ShrinkTextTo = face.IsBlank ? 0 : 7.5,
+        HasText = !face.IsBlank,
     };
 }

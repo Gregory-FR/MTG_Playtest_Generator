@@ -19,6 +19,10 @@ public static class ManaText
         return code.Any(c => char.IsWhiteSpace(c) || c == '{') ? null : (code.ToUpperInvariant(), end + 1);
     }
 
+    /// <summary>The symbols among the words of a text.</summary>
+    public static IEnumerable<string> SymbolsIn(string text) =>
+        Enumerable.Range(0, text.Length).Select(i => SymbolAt(text, i)?.Code).OfType<string>();
+
     /// <summary>The symbols in a mana cost. Also accepts the quick way of typing it, such as 2GG.</summary>
     public static IReadOnlyList<string> Cost(string cost)
     {

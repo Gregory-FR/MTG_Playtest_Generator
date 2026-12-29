@@ -41,9 +41,9 @@ public static class RealCards
             Toughness = real.Toughness ?? "",
             Loyalty = real.Loyalty ?? "",
             Defense = real.Defense ?? "",
-            Style = FrameStyleIds.For(real.TypeLine),
             Colour = null,
         };
+        filled = filled with { Style = FrameStyleIds.For(filled) };
 
         // Some cards have a colour but no mana cost to read it from.
         return colours is { Length: > 0 } && CardColours.For(filled) is (CardColour.Colourless or CardColour.Artifact)

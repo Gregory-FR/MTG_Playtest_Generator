@@ -17,8 +17,8 @@ internal sealed class BorderlessFrame : FacetFrame
         Art = WholeCard,
         BoxInk = LightInk,
         SmallPrintInk = LightInk,
-        ShrinkTextTo = IsBlank(face) ? 0 : 8,
-        HasText = !IsBlank(face),
+        ShrinkTextTo = face.IsBlank ? 0 : 8,
+        HasText = !face.IsBlank,
     };
 
     public override void DrawBehindArt(SKCanvas canvas, FrameLayout layout, FramePalette colours) => DrawGround(canvas, colours);

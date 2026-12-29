@@ -55,7 +55,7 @@ public class CustomCardTests
     [InlineData("Basic Land — Forest", FrameStyleIds.Land)]
     [InlineData("Land Creature — Forest Dryad", FrameStyleIds.Standard)]
     [InlineData("Instant", FrameStyleIds.Standard)]
-    public void Each_type_has_a_frame_that_suits_it(string type, string style) => Assert.Equal(style, FrameStyleIds.For(type));
+    public void Each_type_has_a_frame_that_suits_it(string type, string style) => Assert.Equal(style, FrameStyleIds.For(new CustomFace { TypeLine = type }));
 
     [Fact]
     public void Starting_from_a_real_card_fills_in_text_and_keeps_the_art_and_nickname()

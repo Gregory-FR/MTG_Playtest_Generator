@@ -13,8 +13,7 @@ internal sealed class ThemedFrame(string id, string name, Func<FramePalette, Fra
     public FrameLayout Layout(CustomFace face, FramePalette colours)
     {
         var layout = plan(colours);
-        var isBlank = string.IsNullOrWhiteSpace(face.RulesText) && string.IsNullOrWhiteSpace(face.FlavorText);
-        var badges = FrameStyleIds.For(face.TypeLine) switch
+        var badges = FrameStyleIds.For(face) switch
         {
             FrameStyleIds.Planeswalker => BadgeKind.Loyalty,
             FrameStyleIds.Saga => BadgeKind.Chapter,
@@ -34,7 +33,7 @@ internal sealed class ThemedFrame(string id, string name, Func<FramePalette, Fra
             };
         }
         // Over full art, no text means no empty box.
-        return isBlank && layout.ShrinkTextTo is not null ? layout with { ShrinkTextTo = 0, HasText = false } : layout;
+        return face.IsBlank && layout.ShrinkTextTo is not null ? layout with { ShrinkTextTo = 0, HasText = false } : layout;
     }
 
     public void DrawBehindArt(SKCanvas canvas, FrameLayout layout, FramePalette colours) => behindArt(new Brush(canvas, layout, colours));

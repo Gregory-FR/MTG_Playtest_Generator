@@ -12,8 +12,7 @@ internal sealed partial record RealLook(string Colours, bool IsLand, bool IsArti
 
     public static RealLook For(CustomFace face)
     {
-        var types = face.TypeLine.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var isLand = types.Contains("Land") || (face.Colour ?? CardColours.For(face)) == CardColour.Land;
+        var isLand = face.Is("Land") || (face.Colour ?? CardColours.For(face)) == CardColour.Land;
         var fromCost = ManaText.ColoursIn(face.ManaCost);
         var colours = face.Colour switch
         {
@@ -24,30 +23,20 @@ internal sealed partial record RealLook(string Colours, bool IsLand, bool IsArti
             CardColour.Green => "G",
             CardColour.Gold => fromCost.Length > 1 ? fromCost : "M",
             CardColour.Colourless or CardColour.Artifact => "",
-            _ => isLand ? OfLand(face, types) : fromCost,
+            _ => isLand ? OfLand(face) : fromCost,
         };
         colours = colours.Length > 2 ? "m" : colours.ToLowerInvariant();
         return new RealLook(Pairs.GetValueOrDefault(colours, colours), isLand,
-            types.Contains("Artifact") || face.Colour == CardColour.Artifact, types.Contains("Vehicle"), types.Contains("Legendary"));
+            face.Is("Artifact") || face.Colour == CardColour.Artifact, face.Is("Vehicle"), face.Is("Legendary"));
     }
 
     /// <summary>The colours of mana a land makes, from its basic types and its "Add" abilities.</summary>
-    private static string OfLand(CustomFace face, HashSet<string> types)
+    private static string OfLand(CustomFace face)
     {
         var made = AddsMana().Matches(face.RulesText).Select(m => m.Value).ToArray();
         if (made.Any(m => m.Contains("any color", StringComparison.OrdinalIgnoreCase))) return "M";
         return string.Concat(new[] { ('W', "Plains"), ('U', "Island"), ('B', "Swamp"), ('R', "Mountain"), ('G', "Forest") }
-            .Where(c => types.Contains(c.Item2) || made.Any(m => Symbols(m).Any(s => s.Split('/').Contains($"{c.Item1}")))).Select(c => c.Item1));
-    }
-
-    /// <summary>The codes of every symbol in a text.</summary>
-    public static IEnumerable<string> Symbols(string text)
-    {
-        for (var i = 0; i < text.Length; i++)
-        {
-            if (ManaText.SymbolAt(text, i) is { } symbol)
-                yield return symbol.Code;
-        }
+            .Where(c => face.Is(c.Item2) || made.Any(m => ManaText.SymbolsIn(m).Any(s => s.Split('/').Contains($"{c.Item1}")))).Select(c => c.Item1));
     }
 
     [GeneratedRegex(@"\badds?\b[^.]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

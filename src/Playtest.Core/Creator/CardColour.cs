@@ -10,11 +10,11 @@ public static class CardColours
     {
         if (face.Colour is { } chosen)
             return chosen;
-        if (HasType(face, "Land"))
+        if (face.Is("Land"))
             return CardColour.Land;
         return ManaText.ColoursIn(face.ManaCost) switch
         {
-            "" => HasType(face, "Artifact") ? CardColour.Artifact : CardColour.Colourless,
+            "" => face.Is("Artifact") ? CardColour.Artifact : CardColour.Colourless,
             { Length: 1 } one => FromLetters(one),
             _ => CardColour.Gold,
         };
@@ -31,7 +31,4 @@ public static class CardColours
         "G" => CardColour.Green,
         _ => CardColour.Gold,
     };
-
-    internal static bool HasType(CustomFace face, string type) =>
-        face.TypeLine.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(type, StringComparer.OrdinalIgnoreCase);
 }

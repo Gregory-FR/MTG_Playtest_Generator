@@ -72,7 +72,7 @@ public static class RealStyles
     public static IEnumerable<FrameStyleInfo> RealStylesFor(this ICustomCardRenderer renderer, CustomFace face)
     {
         // Planeswalkers, sagas and tokens have frames of their own. A land uses the same ones as everything else.
-        var kind = FrameStyleIds.For(face.TypeLine) is var id and not FrameStyleIds.Land and not FrameStyleIds.Standard ? id : null;
+        var kind = FrameStyleIds.For(face) is var id and not FrameStyleIds.Land and not FrameStyleIds.Standard ? id : null;
         return renderer.Styles.Where(s => s is { IsReal: true, IsRetired: false } && s.OnlyFor == kind && renderer.Suits(face, s.Id));
     }
 
