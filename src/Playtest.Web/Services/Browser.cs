@@ -4,7 +4,7 @@ namespace Playtest.Web.Services;
 
 internal static class Browser
 {
-    /// <summary>True after a second double-click, for example.</summary>
+    /// <summary>True if the app is already running, as after a second double-click.</summary>
     public static async Task<bool> HasAppAsync(string address)
     {
         using var web = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };

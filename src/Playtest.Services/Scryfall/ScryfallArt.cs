@@ -37,6 +37,7 @@ public sealed class ScryfallArt(ScryfallApi api, ScryfallPictures pictures, IIma
         }
 
         // Scryfall also finds cards with this name on their second half only, such as "Emeritus of Truce // Swords to Plowshares".
+        // Those only count if there is nothing else.
         return [.. found.Where(p => p.IsNamed || !found.Exists(q => q.IsNamed)).Select(p => p.Option)];
     }
 

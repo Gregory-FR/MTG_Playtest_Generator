@@ -33,7 +33,7 @@ internal static class ScryfallJson
             ? [.. faces.EnumerateArray()]
             : [card];
 
-    /// <summary>Or else the first.</summary>
+    /// <summary>The first if none has this name.</summary>
     public static JsonElement FaceNamed(JsonElement card, string name)
     {
         var (asked, faces) = (CardNames.Key(name), Faces(card));

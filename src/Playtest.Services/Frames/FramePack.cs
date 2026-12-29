@@ -59,7 +59,7 @@ public sealed class FramePack : IFramePack
         if (File.Exists(path)) return;
         await _downloads.RunAsync(path, async stop =>
         {
-            if (File.Exists(path)) return path;
+            if (File.Exists(path)) return path; // another run may have just finished it
             var file = await DownloadAsync(name, stop);
             if (IsPicture(name))
                 file = (await _sanitizer.SanitizeAsync(new MemoryStream(file), stop)).Png;

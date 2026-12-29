@@ -72,7 +72,7 @@ public sealed partial class DriveDownloads(AllowedHttp previews, AllowedHttp fil
         }
         catch (OutsideServiceException e) when (e.WasBlocked)
         {
-            throw NotShared(); // Google's sign-in page
+            throw NotShared(); // private: Google redirected to its sign-in page
         }
     }
 

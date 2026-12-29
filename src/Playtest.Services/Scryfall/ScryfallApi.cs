@@ -21,6 +21,7 @@ public sealed class ScryfallApi(AllowedHttp http, TimeProvider? time = null)
     private long _lockedAt;
     private TimeSpan _lockedFor;
 
+    /// <inheritdoc cref="AskAsync"/>
     /// <param name="address">Such as cards/search?q=forest, or a whole address.</param>
     public Task<T?> GetAsync<T>(string address, Func<JsonElement, T?> read, CancellationToken cancel) where T : class =>
         AskAsync(new HttpRequestMessage(HttpMethod.Get, AddressOf(address)), read, cancel);

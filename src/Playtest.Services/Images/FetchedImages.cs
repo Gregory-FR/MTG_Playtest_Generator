@@ -27,7 +27,7 @@ public sealed partial class FetchedImages(string path, IImageLibrary library, in
     public async Task<Image> GetAsync(string fileId, bool fullSize, Func<CancellationToken, Task<string>> fetch, CancellationToken cancel) =>
         Have(fileId, fullSize) ?? await _work.RunAsync((fileId, fullSize), async stop =>
         {
-            if (Have(fileId, fullSize) is { } ready) return ready;
+            if (Have(fileId, fullSize) is { } ready) return ready; // another run may have just finished it
             var image = Measure(await fetch(stop));
             Add(fileId, fullSize, image);
             return image;

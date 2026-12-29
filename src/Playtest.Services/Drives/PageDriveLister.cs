@@ -45,7 +45,7 @@ public sealed class PageDriveLister(AllowedHttp http, TimeSpan? pauseBeforeRetry
         }
         catch (OutsideServiceException e) when (e.WasBlocked)
         {
-            return (Outcome.Gone, null); // Google's sign-in page
+            return (Outcome.Gone, null); // private: Google redirected to its sign-in page
         }
     }
 }
