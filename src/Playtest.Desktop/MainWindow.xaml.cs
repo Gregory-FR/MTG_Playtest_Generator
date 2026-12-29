@@ -11,22 +11,19 @@ namespace Playtest.Desktop;
 
 public partial class MainWindow : Window
 {
-    private static readonly string DataFolder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTG Playtest Generator");
-
     public MainWindow()
     {
         InitializeComponent();
 
         var services = new ServiceCollection();
         services.AddWpfBlazorWebView();
-        services.AddPlaytest(DataFolder);
+        services.AddPlaytest(App.DataFolder);
         services.AddPlaytestUi();
         services.AddSingleton<Core.Storage.IFolderPicker>(new WindowsFolderPicker(this));
         services.AddSingleton<IFileSaver, DialogFileSaver>();
         Web.Services = services.BuildServiceProvider();
 
-        Web.BlazorWebViewInitializing += (_, e) => e.UserDataFolder = Path.Combine(DataFolder, "WebView");
+        Web.BlazorWebViewInitializing += (_, e) => e.UserDataFolder = Path.Combine(App.DataFolder, "WebView");
         Web.BlazorWebViewInitialized += (_, e) => LockDown(e.WebView.CoreWebView2);
         Web.UrlLoading += (_, e) =>
         {
