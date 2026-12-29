@@ -11,30 +11,8 @@ using Playtest.UI.Components;
 
 namespace Playtest.UI.Tests;
 
-public sealed class MainScreenTests : BunitContext
+public sealed class MainScreenTests : AppTests
 {
-    private readonly FakeProjects _projects = new();
-    private readonly FakeSettings _settings = new();
-    private readonly FakeRenderer _renderer = new();
-
-    public MainScreenTests()
-    {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        JSInterop.SetupModule("./_content/Playtest.UI/shortcuts.js").Mode = JSRuntimeMode.Loose;
-        Services.AddSingleton<IProjectStore>(_projects);
-        Services.AddSingleton<ISettingsStore>(_settings);
-        Services.AddSingleton<ICardRenderer>(_renderer);
-        Services.AddSingleton<IImageLibrary>(new FakeImages());
-        Services.AddSingleton<ICardDatabase>(new FakeCardDatabase());
-        Services.AddScreenFakes();
-        Services.AddPlaytestUi();
-    }
-
-    private Workspace Workspace => Services.GetRequiredService<Workspace>();
-
-    private static IElement Button(IRenderedComponent<MainScreen> screen, string text) =>
-        screen.FindAll("button").Last(b => b.TextContent.Trim() == text);
-
     private static void Open(IRenderedComponent<MainScreen> screen, string menu, string item)
     {
         screen.Find($"button[aria-label={menu}]").Click();
@@ -68,7 +46,7 @@ public sealed class MainScreenTests : BunitContext
     {
         var screen = Render<MainScreen>();
         Add(screen, "Forest", 4);
-        _renderer.Drawn.Clear();
+        CardRenderer.Drawn.Clear();
         var art = new ArtRef(ArtKind.Upload, "k", "Mine", new string('a', 64));
 
         screen.InvokeAsync(() => Workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, art, allCopies: true)));
@@ -76,7 +54,7 @@ public sealed class MainScreenTests : BunitContext
         screen.WaitForAssertion(() => Assert.Equal(4, screen.FindAll("svg image").Count));
         Assert.Equal("66", screen.Find("svg image").GetAttribute("width"));
         Assert.Equal("91", screen.Find("svg image").GetAttribute("height"));
-        Assert.Single(_renderer.Drawn);
+        Assert.Single(CardRenderer.Drawn);
     }
 
     [Fact]
@@ -91,7 +69,7 @@ public sealed class MainScreenTests : BunitContext
         screen.Find(".dialog input").Input(" ");
         screen.Find(".dialog form").Submit();
         Assert.Contains("Enter a name first", screen.Find(".dialog [role=status]").TextContent);
-        Assert.Empty(_projects.Saved);
+        Assert.Empty(Projects.Saved);
     }
 
     [Fact]
@@ -123,7 +101,7 @@ public sealed class MainScreenTests : BunitContext
         Button(screen, "Save").Click();
 
         Assert.Empty(screen.FindAll(".dialog"));
-        Assert.Equal(("My deck", 2), (_projects.Saved.Values.Single().Name, _projects.Saved.Values.Single().Cards.Count));
+        Assert.Equal(("My deck", 2), (Projects.Saved.Values.Single().Name, Projects.Saved.Values.Single().Cards.Count));
     }
 
     [Fact]
@@ -138,7 +116,7 @@ public sealed class MainScreenTests : BunitContext
         screen.Find(".dialog input").Input("Kept");
         screen.Find(".dialog form").Submit();
 
-        Assert.Equal("Kept", _projects.Saved.Values.Single().Name);
+        Assert.Equal("Kept", Projects.Saved.Values.Single().Name);
         Assert.Empty(screen.FindAll(".card"));
         Assert.Empty(screen.FindAll(".dialog"));
     }
@@ -153,7 +131,7 @@ public sealed class MainScreenTests : BunitContext
         Open(screen, "Project", "New");
         Button(screen, "Save").Click();
         screen.Find(".dialog input").Input("Kept");
-        var slow = _projects.Hold = new TaskCompletionSource();
+        var slow = Projects.Hold = new TaskCompletionSource();
         screen.Find(".dialog form").Submit();
 
         await screen.InvokeAsync(() => { _ = Workspace.EditAsync(p => p.AddCards("Island")); });
@@ -179,14 +157,14 @@ public sealed class MainScreenTests : BunitContext
     public void A_saved_project_can_be_opened_and_deleting_asks_first()
     {
         var deck = Project.Create("Old deck").AddCards("Forest", 4);
-        _projects.Saved[deck.Id] = deck;
+        Projects.Saved[deck.Id] = deck;
         var screen = Render<MainScreen>();
         Open(screen, "Project", "Open…");
 
         Button(screen, "Delete").Click();
         Assert.Contains("can't be undone", screen.Find(".dialog").TextContent);
         Button(screen, "Keep").Click();
-        Assert.Single(_projects.Saved);
+        Assert.Single(Projects.Saved);
 
         screen.Find(".open").Click();
         Assert.Equal(4, screen.FindAll(".card").Count);
@@ -240,7 +218,7 @@ public sealed class MainScreenTests : BunitContext
     [Fact]
     public void Unsaved_work_from_last_time_is_simply_there_with_a_yellow_edge()
     {
-        _projects.Recovery = Project.Create("Lost").AddCards("Forest", 2);
+        Projects.Recovery = Project.Create("Lost").AddCards("Forest", 2);
         var screen = Render<MainScreen>();
 
         Assert.Contains("Lost", screen.Find(".title").TextContent);
@@ -283,7 +261,7 @@ public sealed class MainScreenTests : BunitContext
         screen.Find("button[aria-label=Settings]").Click();
         Button(screen, "Dark mode").Click();
         Assert.Single(screen.FindAll(".app.dark"));
-        Assert.True(_settings.Settings.IsDark);
+        Assert.True(Settings.Settings.IsDark);
         Assert.Equal("true", screen.Find("[role=menuitemcheckbox]").GetAttribute("aria-checked")); // still open, to switch it back
 
         Button(screen, "Dark mode").Click();

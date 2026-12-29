@@ -16,31 +16,9 @@ using Playtest.UI.Tests.Creator;
 
 namespace Playtest.UI.Tests;
 
-public sealed class CardMenuTests : BunitContext
+public sealed class CardMenuTests : AppTests
 {
-    private readonly FakeRemaker _remaker = new();
-    private readonly FakeImages _images = new();
-    private readonly FakeMadeCards _made = new();
-
-    public CardMenuTests()
-    {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        foreach (var script in new[] { "shortcuts", "art", "gallery", "creator" })
-            JSInterop.SetupModule($"./_content/Playtest.UI/{script}.js").Mode = JSRuntimeMode.Loose;
-        Services.AddSingleton<IProjectStore>(new FakeProjects());
-        Services.AddSingleton<ISettingsStore>(new FakeSettings());
-        Services.AddSingleton<ICardRenderer>(new FakeRenderer());
-        Services.AddSingleton<ICustomCardRenderer>(new FakeCreatorRenderer());
-        Services.AddSingleton<ICustomCardStore>(_made);
-        Services.AddSingleton<IImageLibrary>(_images);
-        Services.AddSingleton<IArtFinder>(new FakeFinder(ArtKind.Frame, FakeFinder.Option(ArtKind.Frame, "f")));
-        Services.AddSingleton<ICardRemaker>(_remaker);
-        Services.AddScreenFakes();
-        Services.AddPlaytestUi();
-    }
-
-    private Workspace Workspace => Services.GetRequiredService<Workspace>();
-    private string?[] Keys => [.. Workspace.Project.Cards.Select(c => c.Art?.Key)];
+    public CardMenuTests() => Services.AddSingleton<IArtFinder>(new FakeFinder(ArtKind.Frame, FakeFinder.Option(ArtKind.Frame, "f")));
 
     private IRenderedComponent<MainScreen> Start(int copies = 2)
     {
@@ -83,7 +61,7 @@ public sealed class CardMenuTests : BunitContext
         await OpenMenu(screen);
         screen.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("my picture", "me.png"));
         screen.WaitForAssertion(() => Assert.Equal(["own key1", null], Keys));
-        Assert.Equal("my picture", _images.Images["key1"]);
+        Assert.Equal("my picture", Images.Images["key1"]);
     }
 
     [Fact]
@@ -92,7 +70,7 @@ public sealed class CardMenuTests : BunitContext
         var screen = Start();
         await Ask(screen, (c, id) => c.DropPicture(id, 10, 10, new Dropped("dropped")));
         screen.WaitForAssertion(() => Assert.Equal(["own key1", null], Keys));
-        Assert.Equal("dropped", _images.Images["key1"]);
+        Assert.Equal("dropped", Images.Images["key1"]);
         screen.WaitForAssertion(() => Assert.Empty(screen.FindAll(".card-menu")));
     }
 
@@ -107,11 +85,11 @@ public sealed class CardMenuTests : BunitContext
         await Ask(screen, (c, id) => c.DropPicture(id, 10, 10, new Dropped("x") { Length = ImageLimits.Default.MaxFileBytes + 1 }));
         screen.WaitForAssertion(() => Assert.DoesNotContain("wasn't", screen.Find(".card-menu .warning").TextContent));
 
-        _images.Reject = ImageRejection.NotAnImage;
+        Images.Reject = ImageRejection.NotAnImage;
         await Ask(screen, (c, id) => c.DropPicture(id, 10, 10, new Dropped("virus")));
         screen.WaitForAssertion(() => Assert.Contains(new ImageRejectedException(ImageRejection.NotAnImage).Message, screen.Find(".card-menu").TextContent));
 
-        _remaker.Problem = "No real card";
+        Remaker.Problem = "No real card";
         await OpenMenu(screen);
         await Item(screen, "Make it full art").ClickAsync(new());
         screen.WaitForAssertion(() => Assert.Contains("No real card", screen.Find(".card-menu .warning").TextContent));
@@ -131,10 +109,10 @@ public sealed class CardMenuTests : BunitContext
     }
 
     [Fact]
-    public async Task A_card_made_here_keeps_its_own_words_and_goes_back_to_the_creator()
+    public async Task A_cardMade_here_keeps_its_own_words_and_goes_back_to_the_creator()
     {
         var card = CustomCard.Create() with { Front = new CustomFace { Name = "Mizzium Mortars", RulesText = "My words" } };
-        _made.Saved[card.Id] = card;
+        Made.Saved[card.Id] = card;
         var screen = Start();
         await screen.InvokeAsync(() => Workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, new ArtRef(ArtKind.Custom, card.Id.ToString(), "Made here", "key"))));
         await Ask(screen, (c, id) => c.DropPicture(id, 10, 10, new Dropped("mine")));
@@ -142,16 +120,6 @@ public sealed class CardMenuTests : BunitContext
         var start = screen.WaitForComponent<CreateCardWindow>().Instance.Start!;
         Assert.Equal(("My words", "key1"), (start.Card!.Front.RulesText, start.Card.Front.ArtKey));
         Assert.NotEqual(card.Id, start.Card.Id); // the other copy still uses the saved one
-    }
-
-    private sealed class FakeRemaker : ICardRemaker
-    {
-        public string? Problem { get; set; }
-
-        private ArtRef Made(string key) => Problem is null ? new(ArtKind.Frame, key, "Borderless frame") : throw new OutsideServiceException(Problem);
-        public Task<ArtRef> FullArtAsync(string cardName, ArtRef? current, CancellationToken cancel = default) => Task.FromResult(Made("full"));
-        public Task<ArtRef> WithPictureAsync(string cardName, ArtRef? current, string picture, CancellationToken cancel = default) => Task.FromResult(Made($"own {picture}"));
-        public Task<CustomFace> FaceAsync(string cardName, ArtRef? current, CancellationToken cancel = default) => Task.FromResult(new CustomFace { Name = cardName, Style = "real-show" });
     }
 
     private sealed class Dropped(string text) : IJSStreamReference

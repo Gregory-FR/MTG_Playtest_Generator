@@ -1,8 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Playtest.Core.Cards;
 using Playtest.Core.Images;
 using Playtest.Core.Layout;
@@ -261,14 +259,4 @@ internal sealed class FakeFinder(ArtKind kind, params ArtOption[] options) : IAr
     }
 
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-}
-
-internal static class FakeServices
-{
-    /// <summary>What the main screen always needs, unless the test brings its own.</summary>
-    public static void AddScreenFakes(this IServiceCollection services)
-    {
-        services.TryAddSingleton<ICardDatabase>(new FakeCardDatabase());
-        services.TryAddSingleton<ICardNames>(new FakeNames());
-    }
 }

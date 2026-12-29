@@ -10,9 +10,8 @@ using Playtest.UI.Features;
 
 namespace Playtest.UI.Tests;
 
-public sealed class ArtChooserTests : BunitContext
+public sealed class ArtChooserTests : AppTests
 {
-    private readonly FakeProjects _projects = new();
     private readonly FakeFinder _drive = new(ArtKind.Drive,
         FakeFinder.Option(ArtKind.Drive, "a"), FakeFinder.Option(ArtKind.Drive, "b"), FakeFinder.Option(ArtKind.Drive, "bare", needsFrame: true));
     private readonly FakeFinder _frames = new(ArtKind.Frame, FakeFinder.Option(ArtKind.Frame, "f"), FakeFinder.Option(ArtKind.Frame, "f2"));
@@ -20,21 +19,9 @@ public sealed class ArtChooserTests : BunitContext
 
     public ArtChooserTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        foreach (var script in new[] { "shortcuts", "art", "gallery" })
-            JSInterop.SetupModule($"./_content/Playtest.UI/{script}.js").Mode = JSRuntimeMode.Loose;
-        Services.AddSingleton<IProjectStore>(_projects);
-        Services.AddSingleton<ISettingsStore>(new FakeSettings());
-        Services.AddSingleton<ICardRenderer>(new FakeRenderer());
-        Services.AddSingleton<IImageLibrary>(new FakeImages());
         Services.AddSingleton<IArtFinder>(_web); // registered out of order on purpose
         Services.AddSingleton<IArtFinder>(_drive);
-        Services.AddScreenFakes();
-        Services.AddPlaytestUi();
     }
-
-    private Workspace Workspace => Services.GetRequiredService<Workspace>();
-    private string?[] Keys => [.. Workspace.Project.Cards.Select(c => c.Art?.Key)];
 
     private IRenderedComponent<MainScreen> Start(int copies, Action<ComponentParameterCollectionBuilder<MainScreen>>? set = null)
     {
@@ -48,9 +35,6 @@ public sealed class ArtChooserTests : BunitContext
 
     private static Task Step(IRenderedComponent<MainScreen> screen, int by) =>
         screen.InvokeAsync(() => screen.FindComponent<ArtChooser>().Instance.Step(by));
-
-    private static IElement Button(IRenderedComponent<MainScreen> screen, string text) =>
-        screen.FindAll("button").Last(b => b.TextContent.Trim() == text);
 
     [Fact]
     public async Task Arrows_change_the_sheet_at_once_and_one_undo_brings_every_copy_back()
@@ -232,7 +216,6 @@ public sealed class ArtChooserTests : BunitContext
     [Fact]
     public async Task A_single_copy_changes_without_a_question_and_bare_art_is_handed_on_for_a_frame()
     {
-        AddCreator();
         var screen = Start(1);
         await Open(screen);
         screen.Find(".art-count").Click();
@@ -248,7 +231,6 @@ public sealed class ArtChooserTests : BunitContext
     [Fact]
     public async Task Framing_from_the_popup_with_all_copies_ticked_frames_them_all_with_full_size_art()
     {
-        AddCreator();
         var screen = Start(3);
         await Open(screen);
         await screen.InvokeAsync(() => screen.FindComponent<ArtChooser>().Instance.Step(-1)); // wraps to the last one, from the web
@@ -269,14 +251,6 @@ public sealed class ArtChooserTests : BunitContext
     }
 
     private string CardName(int index) => Workspace.Project.Cards[index].Name;
-
-    private void AddCreator()
-    {
-        JSInterop.SetupModule("./_content/Playtest.UI/creator.js").Mode = JSRuntimeMode.Loose;
-        Services.AddSingleton<Playtest.Core.Creator.ICustomCardRenderer>(new Creator.FakeCreatorRenderer());
-        Services.AddSingleton<Playtest.Core.Creator.ICustomCardStore>(new Creator.FakeMadeCards());
-        Services.AddSingleton<IImageLibrary>(new FakeImages());
-    }
 
     [Fact]
     public async Task Full_size_art_is_pulled_once_per_picture_and_keeps_edits_made_meanwhile()

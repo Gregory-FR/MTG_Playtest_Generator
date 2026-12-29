@@ -76,3 +76,13 @@ internal sealed class FakeSymbols : ISetSymbols
     public Task<string> ForAsync(string printed, CancellationToken cancel = default) => Task.FromResult(printed.StartsWith('p') ? printed[1..] : printed);
     public Task<string?> OfArtAsync(ArtRef art, CancellationToken cancel = default) => Task.FromResult(OfArt);
 }
+
+internal sealed class FakeRemaker : ICardRemaker
+{
+    public string? Problem { get; set; }
+
+    private ArtRef Made(string key) => Problem is null ? new(ArtKind.Frame, key, "Borderless frame") : throw new OutsideServiceException(Problem);
+    public Task<ArtRef> FullArtAsync(string cardName, ArtRef? current, CancellationToken cancel = default) => Task.FromResult(Made("full"));
+    public Task<ArtRef> WithPictureAsync(string cardName, ArtRef? current, string picture, CancellationToken cancel = default) => Task.FromResult(Made($"own {picture}"));
+    public Task<CustomFace> FaceAsync(string cardName, ArtRef? current, CancellationToken cancel = default) => Task.FromResult(new CustomFace { Name = cardName, Style = "real-show" });
+}

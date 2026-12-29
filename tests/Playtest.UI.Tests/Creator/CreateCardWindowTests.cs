@@ -4,6 +4,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Playtest.Core.Cards;
 using Playtest.Core.Creator;
 using Playtest.Core.Images;
@@ -14,32 +15,17 @@ using Playtest.UI.Features.Creator;
 
 namespace Playtest.UI.Tests.Creator;
 
-public sealed class CreateCardWindowTests : BunitContext
+public sealed class CreateCardWindowTests : AppTests
 {
-    private readonly FakeCreatorRenderer _renderer = new();
-    private readonly FakeMadeCards _cards = new();
-    private readonly FakeImages _images = new();
-    private readonly FakeCardDatabase _database = new();
-    private readonly FakeSymbols _symbols = new();
     private int _closed;
 
     public CreateCardWindowTests()
     {
         DefaultWaitTimeout = TimeSpan.FromSeconds(10); // a busy PC can be slow
-        JSInterop.Mode = JSRuntimeMode.Loose;
         var script = JSInterop.SetupModule("./_content/Playtest.UI/creator.js");
         script.Mode = JSRuntimeMode.Loose;
         script.Setup<double>("startDrag", _ => true).SetResult(630); // 10 pixels to a millimetre
-        Services.AddSingleton<IProjectStore>(new FakeProjects());
-        Services.AddSingleton<ISettingsStore>(new FakeSettings());
-        Services.AddSingleton<ICardRenderer>(new FakeRenderer());
-        Services.AddSingleton<ICustomCardRenderer>(_renderer);
-        Services.AddSingleton<ICustomCardStore>(_cards);
-        Services.AddSingleton<IImageLibrary>(_images);
-        Services.AddPlaytestUi();
     }
-
-    private Workspace Workspace => Services.GetRequiredService<Workspace>();
 
     private IRenderedComponent<CreateCardWindow> Open(CreateCardStart? start = null)
     {
@@ -114,8 +100,8 @@ public sealed class CreateCardWindowTests : BunitContext
 
         Assert.Equal(["Granny Smith", "Granny Smith"], Workspace.Project.Cards.Select(c => c.Name));
         var art = Workspace.Project.Cards[0].Art!;
-        Assert.Equal((ArtKind.Custom, "Granny Smith@800"), (art.Kind, _images.Images[art.LibraryKey!]));
-        var saved = Assert.Single(_cards.Saved.Values);
+        Assert.Equal((ArtKind.Custom, "Granny Smith@800"), (art.Kind, Images.Images[art.LibraryKey!]));
+        var saved = Assert.Single(Made.Saved.Values);
         Assert.Equal(art.Key, saved.Id.ToString());
         Assert.Equal(new CustomFace
         {
@@ -144,18 +130,18 @@ public sealed class CreateCardWindowTests : BunitContext
     public void An_old_preview_never_replaces_a_newer_one()
     {
         var window = Open();
-        var slow = _renderer.Hold = new TaskCompletionSource();
+        var slow = CreatorRenderer.Hold = new TaskCompletionSource();
         Do(window, () => PartNow(window, "Card name"), e => e.Click());
         Do(window, () => Settled(window).Find(".cc-edit input"), e => e.Input("Old"));
-        Assert.True(SpinWait.SpinUntil(() => _renderer.Has("Old"), TimeSpan.FromSeconds(10)));
+        Assert.True(SpinWait.SpinUntil(() => CreatorRenderer.Has("Old"), TimeSpan.FromSeconds(10)));
         Do(window, () => Settled(window).Find(".cc-edit input"), e => e.Input("Newer"));
         Do(window, () => Settled(window).Find(".cc-edit input"), e => e.Input("Newest"));
 
-        _renderer.Hold = null;
+        CreatorRenderer.Hold = null;
         slow.SetResult();
 
         ShowsPicture(window, "Newest");
-        Assert.False(_renderer.Has("Newer")); // typing in between is skipped
+        Assert.False(CreatorRenderer.Has("Newer")); // typing in between is skipped
     }
 
     [Fact]
@@ -187,7 +173,7 @@ public sealed class CreateCardWindowTests : BunitContext
         Do(window, () => Settled(window).Find("[aria-label=Close]"), e => e.Click());
         Do(window, () => Button(window, "Save to library"), e => e.Click());
         Assert.Equal(2, _closed);
-        Assert.Equal("Granny", Assert.Single(_cards.Saved.Values).Front.Name);
+        Assert.Equal("Granny", Assert.Single(Made.Saved.Values).Front.Name);
     }
 
     [Fact]
@@ -210,15 +196,15 @@ public sealed class CreateCardWindowTests : BunitContext
     public void Uploaded_art_goes_through_the_checks_and_refusals_are_explained()
     {
         var window = Open();
-        _images.Reject = ImageRejection.NotAnImage;
+        Images.Reject = ImageRejection.NotAnImage;
         Settled(window).FindComponents<InputFile>()[0].UploadFiles(InputFileContent.CreateFromText("bad", "bad.png"));
         window.WaitForAssertion(() => Assert.Contains("isn't a PNG", Settled(window).Find(".cc-side .warning").TextContent));
         Assert.Empty(Settled(window).FindAll(".cc-art[tabindex]"));
 
-        _images.Reject = null;
+        Images.Reject = null;
         Settled(window).FindComponents<InputFile>()[0].UploadFiles(InputFileContent.CreateFromText("good", "good.png"));
         window.WaitForElement(".cc-art[tabindex]");
-        Assert.Equal("good", Assert.Single(_images.Images.Values));
+        Assert.Equal("good", Assert.Single(Images.Images.Values));
         window.WaitForAssertion(() => Assert.Contains("Looks good to print", Settled(window).Markup));
     }
 
@@ -263,15 +249,15 @@ public sealed class CreateCardWindowTests : BunitContext
     [Fact]
     public void Without_a_card_database_the_real_card_box_is_explained()
     {
+        Services.RemoveAll<ICardDatabase>();
         Assert.Contains("isn't available in this version", Open().Markup);
     }
 
     [Fact]
     public void A_real_cards_text_can_be_filled_in_and_never_silently_replaces_typing()
     {
-        Services.AddSingleton<ICardDatabase>(_database);
-        _database.Unknown.Add("Lanowar Elfs");
-        _database.Card = _ => new CardInfo("Llanowar Elves", [new CardFace("Llanowar Elves", "{G}", "Creature — Elf Druid", "{T}: Add {G}.") { Power = "1", Toughness = "1" }]);
+        Database.Unknown.Add("Lanowar Elfs");
+        Database.Card = _ => new CardInfo("Llanowar Elves", [new CardFace("Llanowar Elves", "{G}", "Creature — Elf Druid", "{T}: Add {G}.") { Power = "1", Toughness = "1" }]);
         var window = Open();
         void LookUp(string name)
         {
@@ -291,7 +277,7 @@ public sealed class CreateCardWindowTests : BunitContext
         Do(window, () => Button(window, "Keep mine"), e => e.Click());
         Assert.Contains("My own type", Part(window, "Type line").GetAttribute("aria-label"));
 
-        _database.IsOffline = true;
+        Database.IsOffline = true;
         LookUp("llanowar elves");
         Do(window, () => Button(window, "Replace"), e => e.Click());
         Assert.Contains("can't be reached", Settled(window).Find(".cc-side form [role=status]").TextContent);
@@ -300,9 +286,7 @@ public sealed class CreateCardWindowTests : BunitContext
 
     private void AddTerra()
     {
-        Services.AddSingleton<ICardDatabase>(_database);
-        Services.AddSingleton<ISetSymbols>(_symbols);
-        _database.Card = _ => new CardInfo("Terra", [new CardFace("Terra", "{R}", "Creature", "Trance")]) { SetSymbol = "pfic-m" };
+        Database.Card = _ => new CardInfo("Terra", [new CardFace("Terra", "{R}", "Creature", "Trance")]) { SetSymbol = "pfic-m" };
     }
 
     private static CustomFace FaceIn(IRenderedComponent<CreateCardWindow> window) => Settled(window).FindComponent<CardEditor>().Instance.Face;
@@ -338,7 +322,7 @@ public sealed class CreateCardWindowTests : BunitContext
     public void Art_from_a_printing_decides_which_set_symbol_the_card_gets()
     {
         AddTerra();
-        _symbols.OfArt = "fin-r";
+        Symbols.OfArt = "fin-r";
         var window = Open(new CreateCardStart { CardName = "Terra", RealCardName = "Terra", Art = new ArtRef(ArtKind.Scryfall, "key", "Final Fantasy", PreviewKey: "small") });
         window.WaitForAssertion(() => Assert.Equal("fin-r", FaceIn(window).SetSymbol));
         Assert.Contains("(the card's own)", Settled(window).Find(".cc-symbol-now").TextContent);
@@ -403,28 +387,28 @@ public sealed class CreateCardWindowTests : BunitContext
     public void Saved_cards_can_be_opened_copied_and_deleted_after_asking()
     {
         var old = CustomCard.Create() with { Front = new CustomFace { Name = "Old card" } };
-        _cards.Saved[old.Id] = old;
+        Made.Saved[old.Id] = old;
         var window = Open();
         Do(window, () => Button(window, "Open from library"), e => e.Click());
         Do(window, () => window.Find("[aria-label='Start a copy of Old card']"), e => e.Click());
         ShowsPicture(window, "Old card");
         Do(window, () => Button(window, "Save to library"), e => e.Click());
-        Assert.Equal(2, _cards.Saved.Count); // the copy is separate
+        Assert.Equal(2, Made.Saved.Count); // the copy is separate
 
         Do(window, () => Button(window, "Open from library"), e => e.Click());
         Do(window, () => window.Find("[aria-label='Delete Old card']"), e => e.Click());
         Assert.Contains("keep their finished picture", Settled(window).Find(".cc-saved").TextContent);
         Do(window, () => Button(window, "Keep"), e => e.Click());
-        Assert.Equal(2, _cards.Saved.Count);
+        Assert.Equal(2, Made.Saved.Count);
         Do(window, () => Settled(window).Find("[aria-label='Delete Old card']"), e => e.Click());
         Do(window, () => Settled(window).Find(".cc-saved .danger"), e => e.Click());
-        Assert.Single(_cards.Saved);
+        Assert.Single(Made.Saved);
     }
 
     [Fact]
     public void A_full_disk_keeps_the_window_open_and_says_what_happened()
     {
-        _cards.DiskIsFull = true;
+        Made.DiskIsFull = true;
         var window = Open();
         Type(window, "Card name", "Granny");
         Do(window, () => Settled(window).Find(".cc-foot form"), e => e.Submit());
@@ -441,7 +425,7 @@ public sealed class CreateCardWindowTests : BunitContext
     {
         var window = Open();
         Type(window, "Card name", "Granny");
-        _renderer.Fails = (_, dpi) => dpi == ICustomCardRenderer.PrintDpi ? problem : null;
+        CreatorRenderer.Fails = (_, dpi) => dpi == ICustomCardRenderer.PrintDpi ? problem : null;
         Do(window, () => Settled(window).Find(".cc-foot form"), e => e.Submit());
 
         window.WaitForAssertion(() => Assert.Contains(problem.Message, Settled(window).Find(".cc-foot [role=status]").TextContent));
@@ -455,9 +439,9 @@ public sealed class CreateCardWindowTests : BunitContext
         foreach (var name in new[] { "Bad", "Good" })
         {
             var card = CustomCard.Create() with { Front = new CustomFace { Name = name } };
-            _cards.Saved[card.Id] = card;
+            Made.Saved[card.Id] = card;
         }
-        _renderer.Fails = (face, _) => face.Name == "Bad" ? problem : null;
+        CreatorRenderer.Fails = (face, _) => face.Name == "Bad" ? problem : null;
         var window = Open();
         Do(window, () => Button(window, "Open from library"), e => e.Click());
 
@@ -468,11 +452,11 @@ public sealed class CreateCardWindowTests : BunitContext
     [Theory, MemberData(nameof(FrameProblems))]
     public void A_preview_that_cannot_be_drawn_is_explained_and_comes_back(Exception problem)
     {
-        _renderer.Fails = (_, dpi) => dpi > 100 ? problem : null;
+        CreatorRenderer.Fails = (_, dpi) => dpi > 100 ? problem : null;
         var window = Render<CreateCardWindow>(p => p.Add(w => w.Workspace, Workspace));
         window.WaitForAssertion(() => Assert.Contains("The preview couldn't be drawn.", window.Markup));
 
-        _renderer.Fails = (_, _) => null;
+        CreatorRenderer.Fails = (_, _) => null;
         Do(window, () => Settled(window).Find("[aria-label=Red]"), e => e.Click());
         window.WaitForElement(".cc-picture");
     }
@@ -486,7 +470,7 @@ public sealed class CreateCardWindowTests : BunitContext
         window.WaitForAssertion(() => Assert.Equal(4, Settled(window).FindAll(".cc-style img").Count));
 
         var isLastDrawn = false;
-        _renderer.Fails = (face, dpi) =>
+        CreatorRenderer.Fails = (face, dpi) =>
         {
             isLastDrawn |= face.Style == "borderless" && face.Colour == CardColour.Red;
             return dpi < 100 && face.Style != "borderless" ? problem : null;

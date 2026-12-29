@@ -9,29 +9,18 @@ using Playtest.UI.Features;
 
 namespace Playtest.UI.Tests;
 
-public sealed class AutoArtTests : BunitContext
+public sealed class AutoArtTests : AppTests
 {
     private readonly FakeFinder _drive = new(ArtKind.Drive, FakeFinder.Option(ArtKind.Drive, "d"), FakeFinder.Option(ArtKind.Drive, "d2"));
     private readonly FakeFinder _web = new(ArtKind.Scryfall, FakeFinder.Option(ArtKind.Scryfall, "s"), FakeFinder.Option(ArtKind.Scryfall, "s2")) { Order = 0 };
 
-    private Workspace Workspace => Services.GetRequiredService<Workspace>();
     private AutoArt Auto => Services.GetRequiredService<AutoArt>();
-    private string?[] Keys => [.. Workspace.Project.Cards.Select(c => c.Art?.Key)];
 
     private void Use(params IArtFinder[] finders)
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        foreach (var script in new[] { "shortcuts", "art", "gallery" })
-            JSInterop.SetupModule($"./_content/Playtest.UI/{script}.js").Mode = JSRuntimeMode.Loose;
-        Services.AddSingleton<IProjectStore>(new FakeProjects());
-        Services.AddSingleton<ISettingsStore>(new FakeSettings());
-        Services.AddSingleton<ICardRenderer>(new FakeRenderer());
-        Services.AddSingleton<ICardDatabase>(new FakeCardDatabase());
-        Services.AddSingleton<IImageLibrary>(new FakeImages());
         foreach (var finder in finders) Services.AddSingleton(finder);
-        Services.AddScreenFakes();
-        Services.AddPlaytestUi();
     }
+
 
     [Fact]
     public void Cards_added_by_name_start_with_what_the_popup_counts_as_1()

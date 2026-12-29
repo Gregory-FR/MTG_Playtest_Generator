@@ -12,31 +12,16 @@ using Playtest.UI.Components;
 namespace Playtest.UI.Tests;
 
 /// <summary>Choosing the card back and exporting for MakePlayingCards.</summary>
-public sealed class MpcFeatureTests : BunitContext
+public sealed class MpcFeatureTests : AppTests
 {
-    private readonly FakeSettings _settings = new();
-    private readonly FakeImages _images = new();
     private readonly PretendExporter _exporter = new();
     private readonly PretendFolders _folders = new();
 
     public MpcFeatureTests()
     {
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        JSInterop.SetupModule("./_content/Playtest.UI/shortcuts.js").Mode = JSRuntimeMode.Loose;
-        Services.AddSingleton<IProjectStore>(new FakeProjects());
-        Services.AddSingleton<ISettingsStore>(_settings);
-        Services.AddSingleton<ICardRenderer>(new FakeRenderer());
-        Services.AddSingleton<IImageLibrary>(_images);
         Services.AddSingleton<IMpcExporter>(_exporter);
         Services.AddSingleton<IFolderPicker>(_folders);
-        Services.AddScreenFakes();
-        Services.AddPlaytestUi();
     }
-
-    private Workspace Workspace => Services.GetRequiredService<Workspace>();
-
-    private static IElement Button(IRenderedComponent<MainScreen> screen, string text) =>
-        screen.FindAll("button").Last(b => b.TextContent.Trim() == text);
 
     private IRenderedComponent<MainScreen> OpenExport(int cards)
     {
@@ -172,7 +157,7 @@ public sealed class MpcFeatureTests : BunitContext
 
         Button(screen, "Star").Click();
         Assert.Equal("Star", screen.Find(".back-choice[aria-pressed=true]").TextContent.Trim());
-        Assert.Equal(CardBacks.Star, _settings.Settings.DefaultBack);
+        Assert.Equal(CardBacks.Star, Settings.Settings.DefaultBack);
         Button(screen, "Done").Click();
         Assert.Equal(CardBacks.Star, Workspace.Project.Back);
 
@@ -197,7 +182,7 @@ public sealed class MpcFeatureTests : BunitContext
     [Fact]
     public void A_small_or_odd_shaped_back_gets_a_warning_but_is_allowed()
     {
-        _images.Size = (400, 400);
+        Images.Size = (400, 400);
         var screen = OpenBacks();
         Upload(screen, "square.png");
 
@@ -210,7 +195,7 @@ public sealed class MpcFeatureTests : BunitContext
     [Fact]
     public void A_refused_picture_is_explained_and_changes_nothing()
     {
-        _images.Reject = ImageRejection.NotAnImage;
+        Images.Reject = ImageRejection.NotAnImage;
         var screen = OpenBacks();
         Upload(screen, "virus.png");
 
