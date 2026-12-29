@@ -1,22 +1,23 @@
 using System.Collections.Concurrent;
 using Playtest.Core.Cards;
+using Playtest.Core.Images;
 using Playtest.Core.Projects;
 
 namespace Playtest.UI.Features;
 
 /// <summary>Gets small pictures of art for the screen, and remembers them while the app is open.</summary>
-public sealed class ArtPreviews(IEnumerable<IArtFinder> finders)
+public sealed class ArtPreviews(IEnumerable<IArtFinder> finders, IImageLibrary library)
 {
     private readonly ConcurrentDictionary<(ArtKind, string), ArtRef> _ready = new();
-    private readonly HashSet<string> _deleted = [];
 
-    /// <summary>The same art with whatever images are already here.</summary>
+    /// <summary>The same art with whatever images are here now.</summary>
     public ArtRef Known(ArtRef art)
     {
-        lock (_deleted) art = art.WithoutImages(_deleted);
-        return art.LibraryKey is null && _ready.TryGetValue((art.Kind, art.Key), out var ready)
-            ? art with { PreviewKey = art.PreviewKey ?? ready.PreviewKey, LibraryKey = ready.LibraryKey }
-            : art;
+        if (!art.CanBeFetchedAgain) return art;
+        var ready = _ready.GetValueOrDefault((art.Kind, art.Key));
+        return art with { LibraryKey = Here(art.LibraryKey) ?? Here(ready?.LibraryKey), PreviewKey = Here(art.PreviewKey) ?? Here(ready?.PreviewKey) };
+
+        string? Here(string? key) => key is not null && library.Contains(key) ? key : null;
     }
 
     /// <summary>All art whose small picture was fetched while the app was open.</summary>
@@ -25,7 +26,6 @@ public sealed class ArtPreviews(IEnumerable<IArtFinder> finders)
     /// <summary>These images are gone from the library, so they are fetched again if they are wanted again.</summary>
     public void Forget(IReadOnlySet<string> keys)
     {
-        lock (_deleted) _deleted.UnionWith(keys);
         foreach (var (art, ready) in _ready)
             if (ready.PreviewKey is { } key && keys.Contains(key)) _ready.TryRemove(art, out _);
     }
@@ -42,8 +42,6 @@ public sealed class ArtPreviews(IEnumerable<IArtFinder> finders)
         try
         {
             var ready = await finder.FetchPreviewAsync(art, cancel);
-            // The same picture has the same key each time, so it counts as here again.
-            lock (_deleted) _deleted.ExceptWith(new[] { ready.PreviewKey, ready.LibraryKey }.OfType<string>());
             _ready[(art.Kind, art.Key)] = ready;
             return (ready, null);
         }

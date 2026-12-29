@@ -28,7 +28,7 @@ public sealed class ArtCleanupTests : IDisposable
     public ArtCleanupTests()
     {
         _workspace = new Workspace(_projects, _settings);
-        _previews = new ArtPreviews([_web]);
+        _previews = new ArtPreviews([_web], _library);
         _cleanup = new ArtCleanup(_workspace, _projects, _library, _previews, _made, new Downloaded("a-full", "left-behind"), _clock);
     }
 
@@ -169,6 +169,17 @@ public sealed class ArtCleanupTests : IDisposable
 
     private async Task<string> LookAt(string key) =>
         (await _previews.GetAsync(new ArtRef(ArtKind.Scryfall, key, key), TestContext.Current.CancellationToken)).Art.PreviewKey!;
+
+    [Fact]
+    public async Task Art_downloaded_again_after_its_pictures_were_deleted_is_known_to_be_here()
+    {
+        await StartWith(Art("a"));
+        await Swap(Art("b"));
+        Assert.Equal((null, null), (_previews.Known(Art("a")).LibraryKey, _previews.Known(Art("a")).PreviewKey));
+
+        _library.Removed.Clear(); // the same pictures have the same keys when they are back
+        Assert.Equal(Art("a"), _previews.Known(Art("a")));
+    }
 
     [Fact]
     public async Task Pictures_only_looked_at_go_once_the_choosing_is_over()
