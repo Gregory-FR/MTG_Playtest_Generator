@@ -9,7 +9,7 @@
 @inject ArtPreviews Previews
 @implements IDisposable
 
-<Dialog Title="@(Start?.ReplaceCardId is null ? "Create a card" : "Make this card")" OnClose="AskToClose">
+<Dialog Title="@(Start.ReplaceCardId is null ? "Create a card" : "Make this card")" OnClose="AskToClose">
     <div class="cc" tabindex="-1" @ref="_window">
         <section class="cc-left" aria-label="The card">
             <div class="cc-stage">
@@ -78,7 +78,7 @@
                         @if (Face.ArtKey is not null)
                         {
                             <label class="cc-zoom grow">Zoom
-                                <input type="range" min="@Percent(ArtCrop.MinZoom)" max="@Percent(ArtCrop.MaxZoom)" step="2" value="@Percent((_drawn?.Art is { } placed ? Face.Crop.ByHand(placed.Area, placed.Picture) : Face.Crop).Zoom)" @oninput="ZoomArt" />
+                                <input type="range" min="@Percent(ArtCrop.MinZoom)" max="@Percent(ArtCrop.MaxZoom)" step="2" value="@Percent(Face.Crop.ByHand(_drawn?.Art).Zoom)" @oninput="ZoomArt" />
                             </label>
                             <button type="button" disabled="@Face.Crop.IsAutomatic" @onclick="() => Edit(Face with { Crop = ArtCrop.Automatic })">Fit for me</button>
                         }
@@ -145,11 +145,11 @@
                 <button type="button" aria-pressed="@Pressed(_isLibraryOpen)" @onclick="() => _isLibraryOpen = !_isLibraryOpen">Open from library</button>
                 <span class="grow @(_failed ? "warning" : "hint")" role="status">@_message</span>
                 <form @onsubmit="AskToAdd">
-                    @if (Start?.ReplaceCardId is null)
+                    @if (Start.ReplaceCardId is null)
                     {
                         <label>Copies <input type="number" class="short" min="1" max="@Project.MaxCopiesPerAdd" @bind="_copies" @bind:event="oninput" /></label>
                     }
-                    <button type="submit" class="primary">@(Start?.ReplaceCardId is null ? "Add to sheet" : "Use this card")</button>
+                    <button type="submit" class="primary">@(Start.ReplaceCardId is null ? "Add to sheet" : "Use this card")</button>
                 </form>
             }
         </footer>
@@ -171,7 +171,7 @@
     private CardEditor? _editor;
     private CardPreview _preview = null!;
 
-    private CustomCard _card = CustomCard.Create();
+    private CustomCard _card = null!;
     private CustomCard? _saved; // how the card was when it was last safe to close, or null if it never was
     private bool _isBack;
 
@@ -181,7 +181,8 @@
 
     // Art that so far has only a small copy, which is fine on screen but not in print.
     private string? _smallArtKey;
-    private bool _isPulling, _isFullArtHere;
+    private ArtRef? _artToPull; // null once its full-size copy is here
+    private bool _isPulling;
 
     private bool _isLibraryOpen, _isBusy;
     private string _realName = "";
@@ -194,7 +195,7 @@
     private bool _focusQuestion;
 
     [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
-    [Parameter] public CreateCardStart? Start { get; set; }
+    [Parameter] public CreateCardStart Start { get; set; } = new();
     [Parameter] public EventCallback OnClose { get; set; }
 
     private CustomFace Face => _isBack ? _card.Back! : _card.Front;
@@ -213,34 +214,26 @@
     protected override async Task OnInitializedAsync()
     {
         _preview = new CardPreview(Renderer, ShowPreview);
-        if (Start?.Card is { } whole)
-            (_card, _ownSymbol) = (whole, whole.Front.SetSymbol);
-        else if (Start is { } start)
-        {
-            if (start.Art is { LibraryKey: null, PreviewKey: { } small })
-                _smallArtKey = small;
-            _card = _card with
-            {
-                Front = _card.Front with
-                {
-                    Name = start.CardName ?? "",
-                    Nickname = start.Nickname,
-                    ArtKey = start.Art?.BestKey,
-                },
-            };
-            _realName = start.RealCardName ?? "";
-        }
-        if (Start?.Card is null)
-            _card = _card with { Front = InRealFrame(_card.Front, null) };
-        _saved = _card;
+        _saved = _card = Start.Card ?? NewCard();
+        _ownSymbol = Start.Card?.Front.SetSymbol ?? "";
+        _realName = Start.RealCardName ?? "";
+        if (Start.Art is { LibraryKey: null } art)
+            (_artToPull, _smallArtKey) = (art, art.PreviewKey);
         Redraw();
-        if (Start?.Art is { LibraryKey: null, PreviewKey: null } unseen)
+        if (_artToPull is { PreviewKey: null } unseen)
             _ = ShowPreviewOf(unseen);
         if (_realName.Length > 0)
         {
             await FillIn();
             _saved = _card; // nothing of the person's own is lost by closing now
         }
+    }
+
+    private CustomCard NewCard()
+    {
+        var card = CustomCard.Create();
+        var front = card.Front with { Name = Start.CardName ?? "", Nickname = Start.Nickname, ArtKey = Start.Art?.BestKey };
+        return card with { Front = InRealFrame(front, null) };
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -349,7 +342,7 @@
         string? found = null;
         try
         {
-            if (Start?.Art is { } art && _card.Front.Name == Start.RealCardName)
+            if (Start.Art is { } art && _card.Front.Name == Start.RealCardName)
                 found = await SetSymbols.OfArtAsync(art, _closing.Token);
         }
         catch (OutsideServiceException) { } // the usual one will do
@@ -443,21 +436,19 @@
     }
 
     /// <summary>True while this face shows the chosen art, but only a preview of it, or nothing if even that didn't arrive.</summary>
-    private bool NeedsFullArt => Start?.Art is { LibraryKey: null } && !_isFullArtHere && Face.ArtKey == _smallArtKey;
+    private bool NeedsFullArt => _artToPull is not null && Face.ArtKey == _smallArtKey;
 
-    private IArtFinder? SmallArtFinder => Start?.Art is { } art ? Finders.FirstOrDefault(f => f.Handles(art)) : null;
+    private IArtFinder? SmallArtFinder => _artToPull is { } art ? Finders.FirstOrDefault(f => f.Handles(art)) : null;
 
     /// <summary>For art chosen before its preview had arrived.</summary>
     private async Task ShowPreviewOf(ArtRef art)
     {
         try
         {
-            if ((await Previews.GetAsync(art, _closing.Token)).Art.PreviewKey is not { } small || _isFullArtHere || _card.Front.ArtKey is not null)
+            if ((await Previews.GetAsync(art, _closing.Token)).Art.PreviewKey is not { } small || _artToPull is null || _card.Front.ArtKey is not null)
                 return;
-            var wasUnsaved = HasUnsavedEdits;
             _smallArtKey = small;
-            _card = _card with { Front = _card.Front with { ArtKey = small } };
-            if (!wasUnsaved) _saved = _card;
+            ChangeQuietly(_card with { Front = _card.Front with { ArtKey = small } });
             Redraw();
             StateHasChanged();
         }
@@ -466,17 +457,15 @@
 
     private async Task PullArt()
     {
-        if (_isPulling || SmallArtFinder is not { } finder ) return;
+        if (_isPulling || _artToPull is not { } art || SmallArtFinder is not { } finder) return;
         _isPulling = true;
         (_artMessage, _artFailed) = ("Pulling the full-size art…", false);
         try
         {
-            var full = (await finder.PullFullSizeAsync(Start!.Art!, _closing.Token)).LibraryKey!;
-            var wasUnsaved = HasUnsavedEdits;
+            var full = (await finder.PullFullSizeAsync(art, _closing.Token)).LibraryKey!;
             // Other edits may have been made meanwhile, so only the picture is swapped, wherever it is still used.
-            _card = _card with { Front = Swap(_card.Front), Back = _card.Back is { ArtKey: not null } back ? Swap(back) : _card.Back };
-            if (!wasUnsaved) _saved = _card;
-            (_isFullArtHere, _artMessage) = (true, null);
+            ChangeQuietly(_card with { Front = Swap(_card.Front), Back = _card.Back is { ArtKey: not null } back ? Swap(back) : _card.Back });
+            (_artToPull, _artMessage) = (null, null);
             Redraw();
 
             CustomFace Swap(CustomFace face) => face.ArtKey == _smallArtKey ? face with { ArtKey = full } : face;
@@ -492,10 +481,17 @@
         }
     }
 
+    /// <summary>Changes the card by itself, which alone is no reason to ask about saving.</summary>
+    private void ChangeQuietly(CustomCard card)
+    {
+        if (!HasUnsavedEdits) _saved = card;
+        _card = card;
+    }
+
     private void ZoomArt(ChangeEventArgs e)
     {
         if (double.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var percent))
-            Edit(Face with { Crop = (_drawn?.Art is { } art ? Face.Crop.ByHand(art.Area, art.Picture) : Face.Crop) with { Zoom = percent / 100, IsAutomatic = false } });
+            Edit(Face with { Crop = Face.Crop.ByHand(_drawn?.Art) with { Zoom = percent / 100, IsAutomatic = false } });
     }
 
     // Library
@@ -587,7 +583,7 @@
             _closing.Token.ThrowIfCancellationRequested();
             await Workspace.EditAsync(p =>
             {
-                if (Start?.ReplaceCardId is not { } old || p.Cards.All(c => c.Id != old))
+                if (Start.ReplaceCardId is not { } old || p.Cards.All(c => c.Id != old))
                     return p.AddFinished(second is null ? [front] : [front, second], _copies);
                 var replaced = p.ReplaceWithFinished(old, front, Start.ReplaceAllCopies);
                 return second is null ? replaced : replaced.AddFinished([second], 1);

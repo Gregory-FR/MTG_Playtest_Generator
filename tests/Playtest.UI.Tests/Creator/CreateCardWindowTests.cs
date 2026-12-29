@@ -27,7 +27,7 @@ public sealed class CreateCardWindowTests : AppTests
 
     private IRenderedComponent<CreateCardWindow> Open(CreateCardStart? start = null)
     {
-        var window = Render<CreateCardWindow>(p => p.Add(w => w.Workspace, Workspace).Add(w => w.Start, start).Add(w => w.OnClose, () => _closed++));
+        var window = Render<CreateCardWindow>(p => p.Add(w => w.Workspace, Workspace).Add(w => w.Start, start ?? new()).Add(w => w.OnClose, () => _closed++));
         window.WaitForElement(".cc-picture");
         return window;
     }

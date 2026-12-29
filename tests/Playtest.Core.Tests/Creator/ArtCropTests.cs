@@ -36,16 +36,16 @@ public class ArtCropTests
     {
         var before = new ArtCrop(2).Place(1000, 1000, Area);
 
-        var moved = new ArtCrop(2).Drag(5, -4, Area, before).Place(1000, 1000, Area);
+        var moved = new ArtCrop(2).Drag(5, -4, new(Area, before)).Place(1000, 1000, Area);
         Assert.Equal((before.X + 5, before.Y - 4), (Math.Round(moved.X, 6), Math.Round(moved.Y, 6)));
 
-        var far = new ArtCrop(2).Drag(9999, -9999, Area, before);
+        var far = new ArtCrop(2).Drag(9999, -9999, new(Area, before));
         var stopped = far.Place(1000, 1000, Area);
         Assert.Equal(Area.X, stopped.X, 6);
         Assert.Equal(Area.Bottom, stopped.Bottom, 6);
 
         // Coming back responds at once, however far past the edge the pointer went.
-        Assert.Equal(Area.X - 1, far.Drag(-1, 0, Area, stopped).Place(1000, 1000, Area).X, 6);
+        Assert.Equal(Area.X - 1, far.Drag(-1, 0, new(Area, stopped)).Place(1000, 1000, Area).X, 6);
     }
 
     [Fact]
@@ -65,12 +65,13 @@ public class ArtCropTests
         var byHand = new ArtCrop(1.7, .4, .55);
         var placed = byHand.Place(900, 700, Area);
 
-        var taken = ArtCrop.Automatic.ByHand(Area, placed);
+        var taken = ArtCrop.Automatic.ByHand(new(Area, placed));
         Assert.False(taken.IsAutomatic);
         var again = taken.Place(900, 700, Area);
         Assert.Equal(placed.X, again.X, 6);
         Assert.Equal(placed.Y, again.Y, 6);
         Assert.Equal(placed.Width, again.Width, 6);
-        Assert.Same(byHand, byHand.ByHand(Area, placed));
+        Assert.Same(byHand, byHand.ByHand(new(Area, placed)));
+        Assert.Same(ArtCrop.Automatic, ArtCrop.Automatic.ByHand(null)); // nothing drawn yet to go by
     }
 }

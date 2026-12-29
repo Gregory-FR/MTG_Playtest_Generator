@@ -146,7 +146,7 @@
             Cleanup.IsMaking = value == Window.CreateCard;
         }
     }
-    private CreateCardStart? _createFrom;
+    private CreateCardStart _createFrom = new();
     private ArtChooser? _art;
     private AddCardsPanel? _add;
     private bool _showBacks;
@@ -211,7 +211,7 @@
 
     private void CreateCard()
     {
-        _createFrom = null;
+        _createFrom = new();
         Show(Window.CreateCard);
     }
 

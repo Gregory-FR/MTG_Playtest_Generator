@@ -21,10 +21,11 @@ public sealed record ArtCrop(double Zoom = 1, double X = .5, double Y = .5)
     public bool IsAutomatic { get; init; }
 
     /// <summary>The same place by hand, to carry on from. An automatic crop turns into this once it is changed.</summary>
-    public ArtCrop ByHand(RectMm area, RectMm placed) => !IsAutomatic ? this : new(
-        1 / Math.Max(area.Width / placed.Width, area.Height / placed.Height),
-        (area.CentreX - placed.X) / placed.Width,
-        (area.CentreY - placed.Y) / placed.Height);
+    /// <param name="art">Where it is now. Without that an automatic crop can only stay as it is.</param>
+    public ArtCrop ByHand(PlacedArt? art) => !IsAutomatic || art is not var (area, picture) ? this : new(
+        1 / Math.Max(area.Width / picture.Width, area.Height / picture.Height),
+        (area.CentreX - picture.X) / picture.Width,
+        (area.CentreY - picture.Y) / picture.Height);
 
     /// <summary>Where the whole picture goes, in the same units as the area. Most of it may fall outside.</summary>
     public RectMm Place(double pictureWidth, double pictureHeight, RectMm area)
@@ -38,11 +39,15 @@ public sealed record ArtCrop(double Zoom = 1, double X = .5, double Y = .5)
     }
 
     /// <summary>The crop after dragging the picture by this distance.</summary>
-    public ArtCrop Drag(double dx, double dy, RectMm area, RectMm placed) => this with
+    public ArtCrop Drag(double dx, double dy, PlacedArt art)
     {
-        X = Hold(Hold(X, area.Width / placed.Width) - dx / placed.Width, area.Width / placed.Width),
-        Y = Hold(Hold(Y, area.Height / placed.Height) - dy / placed.Height, area.Height / placed.Height),
-    };
+        var (across, down) = (art.Area.Width / art.Picture.Width, art.Area.Height / art.Picture.Height);
+        return this with
+        {
+            X = Hold(Hold(X, across) - dx / art.Picture.Width, across),
+            Y = Hold(Hold(Y, down) - dy / art.Picture.Height, down),
+        };
+    }
 
     public ArtCrop ZoomBy(double factor) => this with { Zoom = Limit(Zoom * factor, MinZoom, MaxZoom, 1) };
 

@@ -9,7 +9,7 @@ public sealed record CreateCardStart
     public string? CardName { get; init; }
     public string? Nickname { get; init; }
 
-    /// <summary>A whole card to go on with. The name, nickname and art below are then left out.</summary>
+    /// <summary>A whole card to go on with, instead of the names and art here.</summary>
     public CustomCard? Card { get; init; }
 
     /// <summary>A real card to look up and fill in straight away.</summary>

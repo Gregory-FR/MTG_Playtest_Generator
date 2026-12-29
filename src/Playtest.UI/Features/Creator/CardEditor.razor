@@ -239,7 +239,7 @@
     {
         if (e.Button != 0 || Drawn?.Art is not { } art || _script is null) return;
         _millimetresPerPixel = 0;
-        _drag = (e.ClientX, e.ClientY, Face.Crop.ByHand(art.Area, art.Picture), art);
+        _drag = (e.ClientX, e.ClientY, Face.Crop.ByHand(art), art);
         var width = await _script.InvokeAsync<double>("startDrag", _art, _card, e.PointerId);
         _millimetresPerPixel = width > 0 ? Width / width : 0;
     }
@@ -247,7 +247,7 @@
     private Task Move(PointerEventArgs e)
     {
         if (_drag is not { } d || _millimetresPerPixel == 0) return Task.CompletedTask;
-        var crop = d.Crop.Drag((e.ClientX - d.X) * _millimetresPerPixel, (e.ClientY - d.Y) * _millimetresPerPixel, d.Art.Area, d.Art.Picture);
+        var crop = d.Crop.Drag((e.ClientX - d.X) * _millimetresPerPixel, (e.ClientY - d.Y) * _millimetresPerPixel, d.Art);
         return FaceChanged.InvokeAsync(Face with { Crop = crop });
     }
 
@@ -255,7 +255,7 @@
 
     private Task Wheel(WheelEventArgs e) => e.DeltaY == 0 ? Task.CompletedTask : Zoom(e.DeltaY < 0 ? 1.08 : 1 / 1.08);
 
-    private Task Zoom(double factor) => FaceChanged.InvokeAsync(Face with { Crop = (Drawn?.Art is { } art ? Face.Crop.ByHand(art.Area, art.Picture) : Face.Crop).ZoomBy(factor) });
+    private Task Zoom(double factor) => FaceChanged.InvokeAsync(Face with { Crop = Face.Crop.ByHand(Drawn?.Art).ZoomBy(factor) });
 
     private Task ArtKey(KeyboardEventArgs e)
     {
@@ -272,7 +272,7 @@
         };
 
         Task Nudge(double x, double y) => Drawn?.Art is { } art
-            ? FaceChanged.InvokeAsync(Face with { Crop = Face.Crop.ByHand(art.Area, art.Picture).Drag(x, y, art.Area, art.Picture) })
+            ? FaceChanged.InvokeAsync(Face with { Crop = Face.Crop.ByHand(art).Drag(x, y, art) })
             : Task.CompletedTask;
     }
 
