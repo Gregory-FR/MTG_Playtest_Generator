@@ -3,7 +3,4 @@
     <PackageReference Include="bunit" />
     <ProjectReference Include="../../src/Playtest.UI/Playtest.UI.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <None Include="../../src/Playtest.UI/wwwroot/app.css;../../src/Playtest.UI/wwwroot/flip.css" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
 </Project>

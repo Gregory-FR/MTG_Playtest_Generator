@@ -1,5 +1,4 @@
 /* The card creator. Sizes on the card use cqw, a share of its width, so they grow with it. */
-.dialog:has(> .cc) { width: min(74rem, calc(100vw - 2rem)); height: calc(100vh - 2rem); display: flex; flex-direction: column; overflow: hidden; }
 .cc { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 29rem; gap: 1rem 1.4rem; }
 .cc:focus { outline: none; }
 .cc h3, .cc legend { margin: 0; padding: 0; font-size: .95rem; font-weight: 600; }
@@ -88,7 +87,6 @@
 .cc-saved-actions button { min-height: 1.9rem; padding: .1rem .7rem; }
 
 @media (max-width: 60rem) {
-    .dialog:has(> .cc) { overflow: auto; }
     .cc { flex: none; display: flex; flex-direction: column; }
     .cc-stage { flex: none; height: 34rem; }
     .cc-side { overflow: visible; }

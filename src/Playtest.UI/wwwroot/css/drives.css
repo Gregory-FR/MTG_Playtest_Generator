@@ -1,5 +1,4 @@
 /* Drives window */
-.dialog.wide:has(.drives) { width: min(54rem, calc(100vw - 2rem)); }
 .drives { display: flex; flex-direction: column; gap: 1rem; }
 .drives .row { align-items: flex-end; }
 .drives table { width: 100%; border-collapse: collapse; font-size: .87rem; table-layout: fixed; }

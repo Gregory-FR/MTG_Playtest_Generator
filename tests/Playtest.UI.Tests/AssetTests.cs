@@ -9,7 +9,7 @@ namespace Playtest.UI.Tests;
 public sealed partial class AssetTests
 {
     private static readonly Uri Root = new("http://app/");
-    private static readonly string Repository = FindRepository();
+    internal static readonly string Repository = FindRepository();
     private static readonly Dictionary<string, string> Files = new[] { "src", "tools" }.Select(f => Path.Combine(Repository, f)).Where(Directory.Exists)
         .SelectMany(f => Directory.EnumerateFiles(f, "*", SearchOption.AllDirectories)).Select(f => Path.GetRelativePath(Repository, f).Replace('\\', '/'))
         .Where(f => !OutputFolder().IsMatch(f) && Path.GetExtension(f) is ".razor" or ".cs" or ".html" or ".js" or ".css" or ".csproj")
