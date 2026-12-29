@@ -151,8 +151,8 @@ public sealed class MpcFeatureTests : BunitContext
         screen.InvokeAsync(() => Workspace.EditAsync(p => p.AddCards("Forest")));
         Button(screen, "Show backs").Click();
         screen.Find(".back-side").Click();
-        Assert.Equal(4, screen.FindAll(".back-choice").Count);
-        Assert.Contains("isn't supplied", screen.Find(".dialog").TextContent);
+        Assert.Equal(["Magic back", "Plain back", "Facets", "Waves", "Star"], screen.FindAll(".back-choice").Select(b => b.TextContent.Trim()));
+        Assert.Contains("often refuses", screen.Find(".dialog").TextContent);
 
         Button(screen, "Star").Click();
         Assert.Equal("Star", screen.Find(".back-choice[aria-pressed=true]").TextContent.Trim());
@@ -161,7 +161,7 @@ public sealed class MpcFeatureTests : BunitContext
         Assert.Equal(CardBacks.Star, Workspace.Project.Back);
 
         screen.InvokeAsync(() => screen.Instance.OnShortcut("undo"));
-        Assert.Equal(ArtRef.PlainBack, Workspace.Project.Back);
+        Assert.Equal(CardBacks.Magic, Workspace.Project.Back);
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public sealed class MpcFeatureTests : BunitContext
         Button(screen, "Star").Click();
         Upload(screen, "same picture again.png");
         screen.WaitForAssertion(() => Assert.Equal("Family crest", Workspace.Project.Back.Label));
-        Assert.Equal(5, screen.FindAll(".back-choice").Count);
+        Assert.Equal(6, screen.FindAll(".back-choice").Count);
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public sealed class MpcFeatureTests : BunitContext
         Upload(screen, "virus.png");
 
         screen.WaitForAssertion(() => Assert.Contains("isn't a PNG", screen.Find(".dialog [role=status]").TextContent));
-        Assert.Equal(ArtRef.PlainBack, Workspace.Project.Back);
+        Assert.Equal(CardBacks.Magic, Workspace.Project.Back);
     }
 
     private sealed class PretendLibrary : IImageLibrary

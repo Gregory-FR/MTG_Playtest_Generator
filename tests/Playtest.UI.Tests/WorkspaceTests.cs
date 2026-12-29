@@ -30,7 +30,7 @@ public class WorkspaceTests
     [Fact]
     public async Task Work_left_by_a_crash_comes_back_and_still_needs_saving()
     {
-        var lost = Project.Create("Lost").AddCards("Forest", 3);
+        var lost = Project.Create("Lost").AddCards("Forest", 3) with { Back = CardBacks.Star };
         _projects.Recovery = lost;
         var workspace = await Start();
         Assert.Equal(lost, workspace.Project);
@@ -96,6 +96,24 @@ public class WorkspaceTests
 
         Assert.Equal((PaperSize.A4, CardBacks.Star), (workspace.Project.Paper, workspace.Project.Back));
         Assert.Equal(0, _settings.Saves);
+    }
+
+    [Fact]
+    public async Task The_Magic_back_replaces_the_old_automatic_one_but_never_a_chosen_one()
+    {
+        _settings.Settings = new() { DefaultBack = ArtRef.PlainBack }; // as saved by an older version
+        var old = Project.Create("Old");
+        _projects.Saved[old.Id] = old;
+        var workspace = await Start();
+        Assert.Equal(CardBacks.Magic, workspace.Project.Back);
+        await workspace.OpenAsync(old.Id);
+        Assert.Equal(CardBacks.Magic, workspace.Project.Back);
+
+        await workspace.SetBackAsync(ArtRef.PlainBack);
+        await workspace.NewAsync();
+        Assert.Equal(ArtRef.PlainBack, workspace.Project.Back);
+        await workspace.OpenAsync(old.Id);
+        Assert.Equal(ArtRef.PlainBack, workspace.Project.Back);
     }
 
     [Fact]

@@ -32,7 +32,8 @@ internal sealed class FakeFinder(ArtKind kind, params ArtOption[] options) : IAr
     public Task<ArtRef> FetchPreviewAsync(ArtRef art, CancellationToken cancel = default)
     {
         Previews.Add(art.Key);
-        return Task.FromResult(art with { PreviewKey = Hash(art.Key) });
+        // The card back has one size, which is good enough for both.
+        return Task.FromResult(art with { PreviewKey = Hash(art.Key), LibraryKey = art.IsSameArt(CardBacks.Magic) ? Hash(art.Key) : art.LibraryKey });
     }
 
     public async Task<ArtRef> PullFullSizeAsync(ArtRef art, CancellationToken cancel = default)

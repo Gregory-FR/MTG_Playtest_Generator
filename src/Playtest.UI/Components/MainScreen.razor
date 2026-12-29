@@ -10,7 +10,7 @@
             <Menu Label="Project" ButtonClass="project-name">
                 <Button><strong>@Workspace.Project.Name</strong><Icon Name="down" /></Button>
                 <ChildContent>
-                    <button type="button" role="menuitem" @onclick="() => LeaveProject(Workspace.NewAsync)">New</button>
+                    <button type="button" role="menuitem" @onclick="() => LeaveProject(() => ThenFindArt(Workspace.NewAsync))">New</button>
                     <button type="button" role="menuitem" data-keys="Ctrl O" @onclick="() => Show(Window.Open)">Open…</button>
                     <button type="button" role="menuitem" @onclick="() => Show(Window.SaveAs)">Save as…</button>
                     <button type="button" role="menuitem" @onclick="() => Show(Window.Rename)">Rename…</button>
@@ -47,6 +47,8 @@
     }
     <AutoArtBanner />
     <FullSizeBanner />
+
+    <FlipBack Art="Workspace.Project.Back" Cutter="_layout.Profile" />
 
     <main>
         <AddCardsPanel @ref="_add" OnAdd="cards => ThenFindArt(() => Workspace.EditAsync(p => cards.Aggregate(p, (q, c) => q.AddCards(c.Name, c.Copies))))" />
@@ -168,7 +170,7 @@
         if (!Workspace.IsReady)
         {
             await ThenFindArt(Workspace.StartAsync); // work from last time may have cards still waiting for art
-            Cleanup.Start();
+            _ = Cleanup.StartAsync();
         }
     }
 

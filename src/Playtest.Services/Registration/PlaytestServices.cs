@@ -22,7 +22,7 @@ public static partial class PlaytestServices
         services.AddKeyedSingleton("Scryfall", (_, _) => new FetchedImages(Path.Combine(dataFolder, "Cards", "fetched.txt")));
         services.AddKeyedSingleton("Drives", (_, _) => new FetchedImages(Path.Combine(dataFolder, "Drives", "fetched.txt")));
         services.AddSingleton<IDownloadedImages>(s => new DownloadedImages(
-            [s.GetRequiredKeyedService<FetchedImages>("Scryfall"), s.GetRequiredKeyedService<FetchedImages>("Drives")]));
+            [s.GetRequiredKeyedService<FetchedImages>("Scryfall"), s.GetRequiredKeyedService<FetchedImages>("Drives")], Path.Combine(dataFolder, "Library")));
         services.AddSingleton<ICardRenderer, CardRenderer>();
 
         AddSheets(services, dataFolder);

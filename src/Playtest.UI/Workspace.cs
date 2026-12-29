@@ -42,7 +42,7 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
         {
             // Unsaved work simply comes back, still unsaved. New is there for anyone who doesn't want it.
             if (await projects.LoadRecoveryAsync() is { } unsaved)
-                Begin(ProjectHistory.OfUnsavedWork(unsaved), saved: (await projects.ListAsync()).Any(p => p.Id == unsaved.Id));
+                Begin(ProjectHistory.OfUnsavedWork(Settings.WithNewBack(unsaved)), saved: (await projects.ListAsync()).Any(p => p.Id == unsaved.Id));
         }
         catch (SavedFileException)
         {
@@ -107,7 +107,7 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
         Project? project = null;
         if (!await TryAsync(async () => project = await projects.LoadAsync(id), "The project couldn't be opened."))
             return false;
-        Begin(new ProjectHistory(project!, isSaved: true), saved: true);
+        Begin(new ProjectHistory(Settings.WithNewBack(project!), isSaved: true), saved: true);
         await TryAsync(() => projects.DiscardRecoveryAsync(), "The unsaved copy couldn't be removed.");
         Notify();
         return true;
@@ -156,7 +156,9 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
         var uploaded = Settings.UploadedBacks;
         if (back.Kind == ArtKind.Upload && uploaded.All(b => b.LibraryKey != back.LibraryKey))
             uploaded = [back, .. uploaded.Take(maxRemembered - 1)];
-        Settings = Settings with { DefaultBack = back, UploadedBacks = uploaded };
+        // Without its picture if that can be fetched again, as it may be deleted before the next project is made.
+        var next = back.CanBeFetchedAgain ? back with { LibraryKey = null, PreviewKey = null } : back;
+        Settings = Settings with { DefaultBack = next, IsBackChosen = true, UploadedBacks = uploaded };
         if (!_settingsAreDamaged) // never overwrite a file that might still be rescued
             await TryAsync(() => settingsStore.SaveAsync(Settings), "Your settings couldn't be saved.");
         Notify();

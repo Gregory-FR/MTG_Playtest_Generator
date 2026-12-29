@@ -66,6 +66,10 @@
                     This makes a new folder with <strong>@(Count == 1 ? "1 front" : $"{Count} fronts")</strong>, one shared back
                     (@Workspace.Project.Back.Label) and a checklist. You then upload them on the MakePlayingCards website yourself.
                 </p>
+                @if (Workspace.Project.Back.IsSameArt(CardBacks.Magic))
+                {
+                    <p class="warning">@MpcOrder.BackNote</p>
+                }
                 @if (Orders > 1)
                 {
                     <div>

@@ -1,4 +1,6 @@
 // Opens the art popup when the pointer rests on a card, and keeps it inside the window.
+import * as flip from "./flip.js";
+
 const pauseToOpen = 350, pauseToClose = 250, gap = 14, edge = 8;
 
 let app = null, popup = null, resized = null;
@@ -24,6 +26,7 @@ export function start(owner) {
     document.addEventListener("dragleave", drag);
     document.addEventListener("drop", drop);
     window.addEventListener("resize", keepInside);
+    flip.start();
 }
 
 export function stop() {
@@ -38,6 +41,7 @@ export function stop() {
     document.removeEventListener("drop", drop);
     window.removeEventListener("resize", keepInside);
     clearTimeout(openTimer);
+    flip.stop();
     forget();
     app = null;
 }
@@ -133,6 +137,7 @@ function down(e) {
     const card = cardAt(e.target)?.dataset.card;
     if (card && e.button === 2) return; // the menu comes next
     if (card && !e.target.closest(".remove")) {
+        flip.spin(cardAt(e.target));
         if (card !== openCard) tell("OpenPopup", card, e.clientX, e.clientY, false);
     } else if (popup) {
         tell("ClosePopup");
@@ -194,6 +199,7 @@ function key(e) {
     if (e.key === "Enter" && e.target instanceof Element && e.target.matches("[data-card]")) {
         e.preventDefault();
         const box = e.target.getBoundingClientRect();
+        flip.spin(e.target);
         tell("OpenPopup", e.target.dataset.card, box.right - gap, box.top + box.height / 3, true);
     }
 }

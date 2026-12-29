@@ -2,6 +2,7 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using Playtest.Core.Images
 @inject IImageLibrary Library
+@inject ArtPreviews Previews
 @implements IDisposable
 
 <Dialog Title="Card back" Wide OnClose="OnClose">
@@ -10,7 +11,7 @@
         <div class="backs" role="group" aria-label="Card backs">
             @foreach (var back in Choices)
             {
-                <button type="button" class="back-choice" aria-pressed="@(back == Current ? "true" : "false")" @key="back" @onclick="() => Choose(back)">
+                <button type="button" class="back-choice" aria-pressed="@(back.IsSameArt(Current) ? "true" : "false")" @key="(back.Kind, back.Key)" @onclick="() => Choose(back)">
                     <span class="back-picture" aria-hidden="true"><CardPicture Art="back" Name="@back.Label" Card="Card" /></span>
                     <span class="back-label">@back.Label</span>
                 </button>
@@ -57,13 +58,35 @@
 
     // A project can use a back that isn't in the list, such as one uploaded long ago.
     private IEnumerable<ArtRef> Choices =>
-        CardBacks.BuiltIn.Concat(Workspace.Settings.UploadedBacks.Where(b => Library.Contains(b.LibraryKey ?? ""))).Append(Current).Distinct();
+        CardBacks.BuiltIn.Prepend(_magic).Concat(Workspace.Settings.UploadedBacks.Where(b => Library.Contains(b.LibraryKey ?? ""))).Append(Current).DistinctBy(b => (b.Kind, b.Key));
 
-    protected override void OnInitialized() => _warnings = WarningsFor(Current);
+    private ArtRef _magic = CardBacks.Magic;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _warnings = WarningsFor(Current);
+        try
+        {
+            (_magic, _problem) = await Previews.GetAsync(CardBacks.Magic, _closed.Token);
+        }
+        catch (OperationCanceledException) { } // the window was closed
+    }
 
     private async Task Choose(ArtRef back)
     {
         _problem = null;
+        if (back.CanBeFetchedAgain)
+        {
+            try
+            {
+                (back, _problem) = await Previews.GetAsync(back, _closed.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return; // the window was closed
+            }
+            if (_problem is not null) return;
+        }
         await Workspace.SetBackAsync(back);
         _warnings = WarningsFor(back);
     }
@@ -111,7 +134,7 @@
 
     private string[] WarningsFor(ArtRef back)
     {
-        if (back.Kind == ArtKind.BuiltIn)
+        if (back.Kind == ArtKind.BuiltIn || back.CanBeFetchedAgain)
             return [];
         if (back.LibraryKey is not { } key || !Library.Contains(key))
             return ["This picture can't be found on this computer. Choose another back or add the picture again."];

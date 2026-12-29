@@ -62,9 +62,9 @@ public sealed partial class ArtCleanup : IDisposable
     }
 
     /// <summary>Also looks at what was left behind the last time the app was open. Call it once the work from then is back.</summary>
-    public void Start()
+    public async Task StartAsync()
     {
-        if (_downloaded?.TakeFromBefore() is not { Count: > 0 } before) return;
+        if (_downloaded is null || await Task.Run(_downloaded.TakeFromBefore) is not { Count: > 0 } before) return;
         _replaced.UnionWith(before.Where(_library.Contains));
         _ = CleanSoonAsync();
     }

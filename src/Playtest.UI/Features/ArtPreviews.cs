@@ -15,7 +15,7 @@ public sealed class ArtPreviews(IEnumerable<IArtFinder> finders)
     {
         lock (_deleted) art = art.WithoutImages(_deleted);
         return art.LibraryKey is null && _ready.TryGetValue((art.Kind, art.Key), out var ready)
-            ? art with { PreviewKey = art.PreviewKey ?? ready.PreviewKey }
+            ? art with { PreviewKey = art.PreviewKey ?? ready.PreviewKey, LibraryKey = ready.LibraryKey }
             : art;
     }
 

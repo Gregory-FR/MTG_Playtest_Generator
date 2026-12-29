@@ -199,8 +199,9 @@ public class SharedWorkTests
         var wasStopped = false;
         async Task<int> Fetch(CancellationToken stop)
         {
+            var end = finish.Task.WaitAsync(stop); // before saying so, or the test could be over before the waiting starts
             started.TrySetResult();
-            try { await finish.Task.WaitAsync(stop); return 1; }
+            try { await end; return 1; }
             catch (OperationCanceledException) { wasStopped = true; throw; }
         }
         using CancellationTokenSource first = new(), second = new();

@@ -21,12 +21,20 @@ public sealed record AppSettings
     public bool IsDark { get; init; }
 
     // What a new project starts with.
-    public ArtRef DefaultBack { get; init; } = ArtRef.PlainBack;
+    public ArtRef DefaultBack { get; init; } = CardBacks.Magic;
+
+    /// <summary>False if the person never chose a back, so whatever they have came from the app.</summary>
+    public bool IsBackChosen { get; init; }
+
     public PaperSize DefaultPaper { get; init; } = PaperSize.Letter;
     public CutterProfile DefaultCutter { get; init; } = CutterProfile.Default;
 
     public Project NewProject() =>
-        Project.Create() with { Back = DefaultBack, Paper = DefaultPaper, Cutter = DefaultCutter };
+        WithNewBack(Project.Create() with { Back = DefaultBack, Paper = DefaultPaper, Cutter = DefaultCutter });
+
+    /// <summary>The plain back was what everything used to start with. It makes way for the Magic one unless it may have been chosen.</summary>
+    public Project WithNewBack(Project project) =>
+        !IsBackChosen && ArtRef.PlainBack.IsSameArt(project.Back) ? project with { Back = CardBacks.Magic } : project;
 }
 
 public interface ISettingsStore

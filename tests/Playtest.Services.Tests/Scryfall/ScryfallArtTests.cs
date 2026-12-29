@@ -173,6 +173,16 @@ public sealed class ScryfallArtTests : IDisposable
     }
 
     [Fact]
+    public async Task The_Magic_back_has_one_size_so_one_download_makes_it_ready_to_print()
+    {
+        var images = new FakeWeb(_ => new HttpResponseMessage { Content = new ByteArrayContent(TestImages.Make(SKEncodedImageFormat.Png, 63, 88)) });
+        var back = await Finder(images: images).FetchPreviewAsync(CardBacks.Magic, Cancel);
+        Assert.True(back.IsReadyToPrint);
+        Assert.Equal(back.LibraryKey, back.PreviewKey);
+        Assert.Equal("https://cards.scryfall.io/back.png", Assert.Single(images.Requests).AbsoluteUri);
+    }
+
+    [Fact]
     public async Task Art_looked_at_before_isnt_downloaded_again_after_a_restart()
     {
         var images = new FakeWeb(_ => new HttpResponseMessage { Content = new ByteArrayContent(TestImages.Make(SKEncodedImageFormat.Webp, 30)) });

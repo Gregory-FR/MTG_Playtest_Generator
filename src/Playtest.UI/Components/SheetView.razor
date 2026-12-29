@@ -2,7 +2,7 @@
 @inject CardPictures Pictures
 @implements IDisposable
 <figure class="sheet @Edge">
-    <svg viewBox="0 0 @S(Layout.Paper.WidthMm) @S(Layout.Paper.HeightMm)" style="width: @S(Layout.Paper.WidthMm * Zoom)mm"
+    <svg data-bleed="@S(Layout.Profile.BleedMm)" data-corner="@S(Layout.Profile.Card.CornerRadiusMm)" viewBox="0 0 @S(Layout.Paper.WidthMm) @S(Layout.Paper.HeightMm)" style="width: @S(Layout.Paper.WidthMm * Zoom)mm"
          role="group" aria-label="Sheet @Number">
         <rect class="paper" width="100%" height="100%" />
         @foreach (var slot in Layout.Slots)
@@ -10,7 +10,8 @@
             var card = Cards.ElementAtOrDefault(slot.Index);
             if (card is not null && Back is not null)
             {
-                <g class="card back-side" @key="card.Id" tabindex="0" role="button" aria-label="Card back. Press Enter to change it."
+                // Its own key, because with the front's key Blazor turns one into the other and loses the class and the rest.
+                <g class="card back-side" @key="(card.Id, Back.Key)" tabindex="0" role="button" aria-label="Card back. Press Enter to change it."
                    @onclick="OnBack" @onkeydown="e => OnBackKey(e)">
                     <rect class="bleed" x="@S(slot.Bleed.X)" y="@S(slot.Bleed.Y)" width="@S(slot.Bleed.Width)" height="@S(slot.Bleed.Height)" />
                     @if (Pictures.For(Back, "Card back", Layout.Profile.Card, Layout.Profile.BleedMm) is { } back)

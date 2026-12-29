@@ -51,6 +51,16 @@ public sealed class AutoArtTests : BunitContext
     }
 
     [Fact]
+    public void The_card_backs_picture_arrives_by_itself()
+    {
+        Use(_web);
+        var screen = Render<MainScreen>();
+        screen.WaitForAssertion(() => Assert.NotNull(Workspace.Project.Back.PreviewKey));
+        screen.WaitForAssertion(() => Assert.NotNull(screen.Find("#card-back")));
+        Assert.False(Workspace.HasUnsavedChanges);
+    }
+
+    [Fact]
     public async Task Chosen_art_is_kept_and_every_blank_copy_is_filled()
     {
         Use(_web);

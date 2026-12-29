@@ -74,7 +74,8 @@ public sealed class ScryfallArt(ScryfallApi api, ScryfallPictures pictures, IIma
     {
         var addresses = ReadKey(art.Key)
             ?? throw new OutsideServiceException("This art's address isn't one the app can use. Choose the art again.");
-        return with(art, await pictures.GetAsync(pick(addresses), cancel));
+        var key = await pictures.GetAsync(pick(addresses), cancel);
+        return addresses.Preview == addresses.Full ? art with { PreviewKey = key, LibraryKey = key } : with(art, key); // some have only one size
     }
 
     private static ArtOption? ReadPrinting(JsonElement card, string askedFor)

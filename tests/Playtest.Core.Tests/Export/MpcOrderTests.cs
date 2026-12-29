@@ -35,7 +35,7 @@ public class MpcOrderTests
             Assert.Contains("\"Same image\"", text);
             Assert.Contains("- 4 x Forest: no art chosen", text);
             Assert.Contains("S30", text);
-            Assert.Contains("isn't supplied", text);
+            Assert.Contains("often refuses", text);
         }
         finally
         {

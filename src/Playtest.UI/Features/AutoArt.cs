@@ -47,7 +47,7 @@ public sealed class AutoArt(Workspace workspace, IEnumerable<IArtFinder> finders
     /// Fetches pictures for art that has none, such as when it couldn't be reached the last time the project
     /// was open, or when undo brings back art whose picture was deleted.
     /// </summary>
-    public Task ShowMissingAsync() => Task.WhenAll(workspace.Project.Cards.Select(c => c.Art).OfType<ArtRef>()
+    public Task ShowMissingAsync() => Task.WhenAll(workspace.Project.Cards.Select(c => c.Art).Append(workspace.Project.Back).OfType<ArtRef>()
         .Where(a => !ArtPreviews.HasPicture(a) && _finders.Any(f => f.Handles(a))).DistinctBy(a => (a.Kind, a.Key)).Select(ShowAsync).ToArray());
 
     private async Task FillAsync()

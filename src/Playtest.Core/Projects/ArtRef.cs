@@ -24,6 +24,6 @@ public sealed record ArtRef(ArtKind Kind, string Key, string Label, string? Libr
         return full || small ? this with { LibraryKey = full ? null : LibraryKey, PreviewKey = small ? null : PreviewKey } : this;
     }
 
-    /// <summary>Our own plain card back. The official one is never supplied.</summary>
+    /// <summary>Our own plain card back.</summary>
     public static ArtRef PlainBack { get; } = new(ArtKind.BuiltIn, "plain-back", "Plain back");
 }

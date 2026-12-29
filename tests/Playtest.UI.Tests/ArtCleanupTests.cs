@@ -174,7 +174,7 @@ public sealed class ArtCleanupTests : IDisposable
     public async Task What_was_left_behind_last_time_goes_unless_it_is_used()
     {
         await StartWith(Art("a"));
-        _cleanup.Start();
+        await _cleanup.StartAsync();
         await _cleanup.CleanAsync();
         Assert.Equal(["left-behind"], _library.Removed);
     }

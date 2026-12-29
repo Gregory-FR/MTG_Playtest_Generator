@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Playtest.Core.Cards;
 using Playtest.Core.Creator;
 using Playtest.Core.Images;
+using Playtest.Core.Layout;
 using Playtest.Core.Projects;
 
 namespace Playtest.Services.Scryfall;
@@ -14,6 +15,11 @@ namespace Playtest.Services.Scryfall;
 public sealed partial class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDatabase cards, ICustomCardRenderer renderer, IImageLibrary library, ScryfallSets sets) : IArtFinder, ICardRemaker
 {
     private const double PreviewDpi = 220;
+
+    /// <summary>The size of a drawn preview in pixels, which nothing else in the library has.</summary>
+    internal static (int Width, int Height) PreviewSize { get; } = (
+        ArtGeometry.Pixels(CardFormat.Standard.WidthMm + 2 * ArtGeometry.MpcBleedMm, PreviewDpi),
+        ArtGeometry.Pixels(CardFormat.Standard.HeightMm + 2 * ArtGeometry.MpcBleedMm, PreviewDpi));
 
     /// <summary>What a frame's key holds.</summary>
     /// <param name="Art">Scryfall's address for the art, or a picture of the person's own in the library.</param>

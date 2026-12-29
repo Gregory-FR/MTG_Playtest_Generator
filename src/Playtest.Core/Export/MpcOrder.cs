@@ -35,7 +35,7 @@ public static class MpcOrder
     public const string WordingNote = "The buttons on the website may be worded a little differently.";
 
     public const string BackNote =
-        "The official Magic card back isn't supplied. MakePlayingCards often refuses orders with a back that looks like it.";
+        "MakePlayingCards often refuses orders with the real Magic card back. If yours is refused, choose another back and export again.";
 
     public static string Checklist(
         string projectName, int cards, int dpi, IReadOnlyList<MpcProblem> problems, int part = 1, int parts = 1)
