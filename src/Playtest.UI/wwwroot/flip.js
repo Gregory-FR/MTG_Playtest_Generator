@@ -22,15 +22,15 @@ export function spin(card) {
     if (image) flip(image, image.getAttribute("href"), image.getAttribute("href"), 0);
 }
 
-const place = image => `${image.getAttribute("x")} ${image.getAttribute("y")}`;
+const placeOf = (sheet, image) => `${sheet.getAttribute("aria-label")} ${image.getAttribute("x")} ${image.getAttribute("y")}`;
 const isBack = image => image.closest(".back-side") !== null;
 
 function changed(changes) {
     if (calm.matches) return;
-    const before = new Map(), after = new Map(); // by sheet, then by place
+    const before = new Map(), after = new Map(); // by place
     const note = (to, sheet, image, what) => {
-        if (!to.has(sheet)) to.set(sheet, new Map());
-        if (!to.get(sheet).has(place(image))) to.get(sheet).set(place(image), what);
+        const place = placeOf(sheet, image);
+        if (!to.has(place)) to.set(place, what);
     };
     const imagesIn = node => !(node instanceof Element) ? [] : node.matches("image") ? [node] : node.querySelectorAll("image");
     for (const change of changes) {
@@ -50,13 +50,11 @@ function changed(changes) {
         }
     }
     let order = 0;
-    for (const [sheet, images] of after) {
-        for (const [where, image] of images) {
-            const old = before.get(sheet)?.get(where), href = image.getAttribute("href");
-            if (!image.isConnected || old?.href === href) continue;
-            if (isBack(image) && !old) continue; // the back itself just arrived
-            if (flip(image, old?.href ?? null, href, order * 25, old ? old.back !== isBack(image) : true)) order++;
-        }
+    for (const [place, image] of after) {
+        const old = before.get(place), href = image.getAttribute("href");
+        if (!image.isConnected || old?.href === href) continue;
+        if (isBack(image) && !old) continue; // the back itself just arrived
+        if (flip(image, old?.href ?? null, href, order * 25, old ? old.back !== isBack(image) : true)) order++;
     }
 }
 
@@ -73,7 +71,7 @@ function flip(image, from, to, delay, isHalf = false) {
     // Only the part up to the cut line turns, with its round corners.
     const box = image.getBoundingClientRect(), room = scroller.getBoundingClientRect();
     if (box.bottom < room.top || box.top > room.bottom || box.right < room.left || box.left > room.right) return false;
-    const key = `${[...scroller.querySelectorAll("svg")].indexOf(sheet)} ${place(image)}`;
+    const key = placeOf(sheet, image);
     turning.get(key)?.();
     if (turning.size >= most) return false;
     const mm = box.width / Number(image.getAttribute("width"));

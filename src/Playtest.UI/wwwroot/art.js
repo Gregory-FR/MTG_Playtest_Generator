@@ -3,7 +3,7 @@ import * as flip from "./flip.js";
 
 const pauseToOpen = 350, pauseToClose = 250, gap = 14, edge = 8;
 
-let app = null, popup = null, resized = null;
+let app = null, listening = null, popup = null, resized = null;
 let openCard = null, pendingCard = null, openTimer = 0, closeTimer = 0;
 let pointer = { x: 0, y: 0 };
 let usedByFocus = false;
@@ -16,30 +16,23 @@ const cardElement = id => document.querySelector(`[data-card="${CSS.escape(id)}"
 export function start(owner) {
     stop();
     app = owner;
-    document.addEventListener("pointerover", over);
-    document.addEventListener("pointermove", move, { passive: true });
-    document.addEventListener("pointerdown", down);
-    document.addEventListener("pointerleave", away);
-    document.addEventListener("keydown", key);
-    document.addEventListener("contextmenu", menu);
-    document.addEventListener("dragover", drag);
-    document.addEventListener("dragleave", drag);
-    document.addEventListener("drop", drop);
-    window.addEventListener("resize", keepInside);
+    listening = new AbortController();
+    const { signal } = listening;
+    document.addEventListener("pointerover", over, { signal });
+    document.addEventListener("pointermove", move, { signal, passive: true });
+    document.addEventListener("pointerdown", down, { signal });
+    document.addEventListener("pointerleave", away, { signal });
+    document.addEventListener("keydown", key, { signal });
+    document.addEventListener("contextmenu", menu, { signal });
+    document.addEventListener("dragover", drag, { signal });
+    document.addEventListener("dragleave", drag, { signal });
+    document.addEventListener("drop", drop, { signal });
+    window.addEventListener("resize", keepInside, { signal });
     flip.start();
 }
 
 export function stop() {
-    document.removeEventListener("pointerover", over);
-    document.removeEventListener("pointermove", move);
-    document.removeEventListener("pointerdown", down);
-    document.removeEventListener("pointerleave", away);
-    document.removeEventListener("keydown", key);
-    document.removeEventListener("contextmenu", menu);
-    document.removeEventListener("dragover", drag);
-    document.removeEventListener("dragleave", drag);
-    document.removeEventListener("drop", drop);
-    window.removeEventListener("resize", keepInside);
+    listening?.abort();
     clearTimeout(openTimer);
     flip.stop();
     forget();

@@ -1,7 +1,7 @@
 // Keyboard shortcuts for the whole window. Typing in a box keeps the box's own undo.
 const withCtrl = { a: "add", k: "add", i: "import", s: "save", o: "open", p: "print", y: "redo", z: "undo" };
 const alone = { b: "backs", c: "create", "?": "help" };
-let handler = null;
+let listening = null;
 
 // Typing in these boxes replaces what is suggested there.
 const select = e => e.target instanceof HTMLInputElement && e.target.matches("[data-select]") && e.target.select();
@@ -39,7 +39,9 @@ async function paste(app) {
 
 export function start(app) {
     stop();
-    handler = e => {
+    listening = new AbortController();
+    const { signal } = listening;
+    document.addEventListener("keydown", e => {
         if (e.altKey) return;
         const key = e.key.toLowerCase();
         const ctrl = e.ctrlKey || e.metaKey;
@@ -69,13 +71,10 @@ export function start(app) {
             return;
         }
         if (!e.repeat) app.invokeMethodAsync("OnShortcut", action);
-    };
-    document.addEventListener("keydown", handler);
-    document.addEventListener("focusin", select);
+    }, { signal });
+    document.addEventListener("focusin", select, { signal });
 }
 
 export function stop() {
-    if (handler) document.removeEventListener("keydown", handler);
-    document.removeEventListener("focusin", select);
-    handler = null;
+    listening?.abort();
 }
