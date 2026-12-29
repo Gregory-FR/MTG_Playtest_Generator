@@ -143,6 +143,27 @@ public sealed class MainScreenTests : BunitContext
         Assert.Empty(screen.FindAll(".dialog"));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Saving_before_a_new_project_never_loses_what_was_done_meanwhile(bool asksAgain)
+    {
+        var screen = Render<MainScreen>();
+        Add(screen, "Forest", 1);
+        Open(screen, "Project", "New");
+        Button(screen, "Save").Click();
+        screen.Find(".dialog input").Input("Kept");
+        var slow = _projects.Hold = new TaskCompletionSource();
+        screen.Find(".dialog form").Submit();
+
+        await screen.InvokeAsync(() => { _ = Workspace.EditAsync(p => p.AddCards("Island")); });
+        if (asksAgain) Open(screen, "Project", "New");
+        await screen.InvokeAsync(slow.SetResult);
+
+        screen.WaitForAssertion(() => Assert.Contains("Save your changes?", screen.Find(".dialog").TextContent));
+        Assert.Equal("Island", Workspace.Project.Cards[^1].Name);
+    }
+
     [Fact]
     public void Cancelling_keeps_the_open_project()
     {

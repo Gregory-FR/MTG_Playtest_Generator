@@ -267,9 +267,12 @@
     private async Task SaveAs(string name)
     {
         var leave = _leave;
-        Close();
-        if (await Workspace.SaveAsAsync(name) && leave is not null)
-            await leave();
+        _window = Window.None;
+        var isSaved = await Workspace.SaveAsAsync(name);
+        if (!ReferenceEquals(_leave, leave)) return; // the person asked for another project meanwhile
+        _leave = null;
+        if (isSaved && leave is not null)
+            await LeaveProject(leave); // asks again if something changed meanwhile
     }
 
     private async Task Rename(string name)

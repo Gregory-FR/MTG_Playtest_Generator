@@ -87,11 +87,18 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
     public async Task<bool> SaveAsAsync(string name)
     {
         // A project that was never saved has no original to protect, so it is just named.
-        var next = HasBeenSaved ? Project.CopyAs(name) : Project.Rename(name);
+        var (history, project) = (_history, Project);
+        var next = HasBeenSaved ? project.CopyAs(name) : project.Rename(name);
         if (!await TryAsync(() => projects.SaveAsync(next), "The project couldn't be saved."))
             return false;
+        if (!ReferenceEquals(history, _history))
+            return true; // another project was opened meanwhile
+
         Begin(new ProjectHistory(next, isSaved: true), saved: true);
-        Notify();
+        if (ReferenceEquals(history.Current, project))
+            Notify();
+        else
+            await EditAsync(_ => history.Current with { Id = next.Id, Name = next.Name }); // edits made meanwhile still need saving
         return true;
     }
 

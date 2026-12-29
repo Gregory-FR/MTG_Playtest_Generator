@@ -61,6 +61,40 @@ public class WorkspaceTests
     }
 
     [Fact]
+    public async Task An_edit_made_while_saving_under_a_new_name_is_kept_and_still_needs_saving()
+    {
+        var workspace = await Start();
+        await workspace.EditAsync(p => p.AddCards("Forest"));
+        var slow = _projects.Hold = new TaskCompletionSource();
+        var saving = workspace.SaveAsAsync("Deck");
+        var editing = workspace.EditAsync(p => p.AddCards("Island"));
+        slow.SetResult();
+        Assert.True(await saving);
+        await editing;
+
+        Assert.Equal(("Deck", 2), (workspace.Project.Name, workspace.Project.Cards.Count));
+        Assert.Single(_projects.Saved[workspace.Project.Id].Cards);
+        Assert.True(workspace.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task A_project_begun_while_another_is_saved_under_a_new_name_stays_open()
+    {
+        var workspace = await Start();
+        await workspace.EditAsync(p => p.AddCards("Forest"));
+        var slow = _projects.Hold = new TaskCompletionSource();
+        var saving = workspace.SaveAsAsync("Deck");
+        var beginning = workspace.NewAsync();
+        slow.SetResult();
+        Assert.True(await saving);
+        await beginning;
+
+        Assert.Equal("Deck", Assert.Single(_projects.Saved.Values).Name);
+        Assert.Empty(workspace.Project.Cards);
+        Assert.False(workspace.HasBeenSaved);
+    }
+
+    [Fact]
     public async Task A_duplicate_is_a_separate_project_with_the_same_cards()
     {
         var workspace = await Start();
