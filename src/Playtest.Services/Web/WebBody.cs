@@ -1,6 +1,6 @@
 using Playtest.Core.Cards;
 
-namespace Playtest.Services.Scryfall;
+namespace Playtest.Services.Web;
 
 internal static class WebBody
 {

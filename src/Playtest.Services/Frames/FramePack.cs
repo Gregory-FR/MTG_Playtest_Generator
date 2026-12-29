@@ -1,11 +1,9 @@
-using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using System.Net;
 using System.Security.Cryptography;
 using Playtest.Core.Cards;
 using Playtest.Core.Images;
 using Playtest.Rendering.Creator.Real;
-using Playtest.Services.Scryfall;
 using Playtest.Services.Storage;
 using Playtest.Services.Web;
 
@@ -30,8 +28,7 @@ public sealed class FramePack : IFramePack
     private readonly IImageSanitizer _sanitizer;
     private readonly string _folder;
     private readonly FrozenDictionary<string, Entry> _files;
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new();
-    private readonly SemaphoreSlim _downloads = new(AtOnce);
+    private readonly SharedWork<string, string> _downloads = new(AtOnce);
 
     /// <param name="web">May contact only <see cref="Host"/>.</param>
     public FramePack(AllowedHttp web, IImageSanitizer sanitizer, string dataFolder) : this(web, sanitizer, dataFolder, ReadList())
@@ -62,28 +59,15 @@ public sealed class FramePack : IFramePack
     {
         var path = PathFor(name);
         if (File.Exists(path)) return;
-        var gate = _gates.GetOrAdd(name, _ => new SemaphoreSlim(1));
-        await gate.WaitAsync(cancel);
-        try
+        await _downloads.RunAsync(path, async stop =>
         {
-            if (File.Exists(path)) return;
-            await _downloads.WaitAsync(cancel);
-            try
-            {
-                var file = await DownloadAsync(name, cancel);
-                if (IsPicture(name))
-                    file = (await _sanitizer.SanitizeAsync(new MemoryStream(file), cancel)).Png;
-                await WholeFile.WriteAsync(path, file, cancel);
-            }
-            finally
-            {
-                _downloads.Release();
-            }
-        }
-        finally
-        {
-            gate.Release();
-        }
+            if (File.Exists(path)) return path; // someone else just finished it
+            var file = await DownloadAsync(name, stop);
+            if (IsPicture(name))
+                file = (await _sanitizer.SanitizeAsync(new MemoryStream(file), stop)).Png;
+            await WholeFile.WriteAsync(path, file, stop);
+            return path;
+        }, cancel);
     }
 
     private async Task<byte[]> DownloadAsync(string name, CancellationToken cancel)

@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Net.Http.Json;
 using Playtest.Core.Cards;
-using Playtest.Core.Projects;
 using Playtest.Services.Storage;
 
 namespace Playtest.Services.Scryfall;

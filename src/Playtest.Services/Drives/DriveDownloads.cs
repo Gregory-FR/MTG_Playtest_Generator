@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Playtest.Core.Cards;
 using Playtest.Core.Drives;
 using Playtest.Core.Images;
+using Playtest.Services.Images;
 using Playtest.Services.Web;
 
 namespace Playtest.Services.Drives;

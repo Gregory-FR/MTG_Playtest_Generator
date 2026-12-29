@@ -4,6 +4,7 @@ using Playtest.Core.Drives;
 using Playtest.Core.Images;
 using Playtest.Core.Settings;
 using Playtest.Services.Drives;
+using Playtest.Services.Images;
 using Playtest.Services.Web;
 
 namespace Playtest.Services.Registration;

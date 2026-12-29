@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace Playtest.Services.Drives;
+namespace Playtest.Services.Images;
 
 /// <summary>
 /// Remembers which library image each file from the internet became, so nothing is fetched again after a restart.
