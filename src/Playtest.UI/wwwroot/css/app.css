@@ -79,12 +79,6 @@ main { flex: 1; min-height: 0; display: flex; position: relative; }
 
 
 .sheets { flex: 1; min-width: 0; overflow: auto; padding: 1.7rem 1.5rem 5rem; }
-.sheet { width: fit-content; margin: 0 auto 1.8rem; }
-.sheet svg { display: block; border-radius: 3px; box-shadow: var(--float); }
-/* The paper's edge tells whether the project is saved. */
-.sheet.unsaved svg { outline: 4px solid var(--unsaved); }
-.sheet.saved svg { outline: 4px solid var(--saved); }
-.sheet figcaption { text-align: center; color: var(--quiet); font-size: .87rem; margin-top: .7rem; }
 .save-state, .zoom { position: absolute; z-index: 2; bottom: 1rem; display: flex; align-items: center; gap: .3rem; padding: .3rem; background: var(--bar); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--float); }
 .save-state { left: calc(50% + 11rem); transform: translateX(-50%); min-height: 3.1rem; }
 .save-state span { padding: 0 .7rem; font-weight: 600; white-space: nowrap; }
@@ -104,19 +98,6 @@ main { flex: 1; min-height: 0; display: flex; position: relative; }
     .key-bar { display: none; }
 }
 
-/* Inside a sheet, sizes are millimetres on the page. */
-.paper { fill: #fff; }
-.bleed { fill: #d6d1e1; }
-.face { fill: #efecf5; stroke: #bfb8cf; stroke-width: .3; }
-.empty { fill: #f3f1f6; }
-.name { fill: #2d2a37; font-size: 4.6px; font-weight: 600; text-anchor: middle; dominant-baseline: middle; }
-.note { fill: #666074; font-size: 3px; text-anchor: middle; }
-.die { fill: none; stroke: var(--die); stroke-width: .5; }
-.cut { fill: none; stroke: #000; stroke-width: .25; }
-.remove { cursor: pointer; opacity: 0; }
-.card:hover .remove, .remove:focus-visible { opacity: 1; }
-.remove circle { fill: #0f1113; stroke: #eceef0; stroke-width: .3; }
-.remove path { stroke: #eceef0; stroke-width: .7; }
 
 label.tick { display: flex; flex-direction: row; align-items: center; gap: .5rem; font-weight: 400; }
 label.tick input { min-height: 0; width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--accent); }

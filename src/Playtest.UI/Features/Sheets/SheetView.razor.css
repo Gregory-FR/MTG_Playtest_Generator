@@ -1,0 +1,24 @@
+.sheet { width: fit-content; margin: 0 auto 1.8rem; }
+.sheet svg { display: block; border-radius: 3px; box-shadow: var(--float); }
+/* The paper's edge tells whether the project is saved. */
+.sheet.unsaved svg { outline: 4px solid var(--unsaved); }
+.sheet.saved svg { outline: 4px solid var(--saved); }
+.sheet figcaption { text-align: center; color: var(--quiet); font-size: .87rem; margin-top: .7rem; }
+/* Inside a sheet, sizes are millimetres on the page. */
+.paper { fill: #fff; }
+.bleed { fill: #d6d1e1; }
+.face { fill: #efecf5; stroke: #bfb8cf; stroke-width: .3; }
+.empty { fill: #f3f1f6; }
+::deep .name { fill: #2d2a37; font-size: 4.6px; font-weight: 600; text-anchor: middle; dominant-baseline: middle; }
+::deep .note { fill: #666074; font-size: 3px; text-anchor: middle; }
+.die { fill: none; stroke: var(--die); stroke-width: .5; }
+.cut { fill: none; stroke: #000; stroke-width: .25; }
+.remove { cursor: pointer; opacity: 0; }
+.card:hover .remove, .remove:focus-visible { opacity: 1; }
+.remove circle { fill: #0f1113; stroke: #eceef0; stroke-width: .3; }
+.remove path { stroke: #eceef0; stroke-width: .7; }
+
+.card { cursor: pointer; }
+.card:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
+.sheet .card.drop { opacity: .6; }
+.sheet .card.drop .bleed { stroke: var(--accent); stroke-width: 2; }

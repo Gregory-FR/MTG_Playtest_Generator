@@ -1,7 +1,5 @@
 
 /* Art popup */
-.card { cursor: pointer; }
-.card:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
 .art-frame { display: grid; place-items: center; flex: none; width: 100%; aspect-ratio: 63 / 88; border-radius: 5% / 3.6%; overflow: hidden; background: #0f1113; }
 .art-waiting { padding: 1rem; text-align: center; color: var(--quiet); white-space: normal; font-weight: 400; }
 .art-badge { justify-self: end; align-self: center; font-size: .75rem; padding: .1rem .5rem; border: 1px solid var(--warning); border-radius: 99px; color: var(--warning); white-space: nowrap; }
