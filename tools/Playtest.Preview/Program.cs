@@ -11,7 +11,8 @@ builder.WebHost.UseStaticWebAssets();
 builder.WebHost.ConfigureKestrel(k => k.ListenLocalhost(builder.Configuration.GetValue("port", 5199)));
 
 var data = builder.Configuration["data"] ?? Path.Combine(builder.Environment.ContentRootPath, "../../data");
-builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddRazorComponents().AddInteractiveServerComponents()
+    .AddHubOptions(o => o.MaximumReceiveMessageSize = 1024 * 1024); // a long decklist arrives in one piece
 builder.Services.AddPlaytest(data);
 builder.Services.AddPlaytestUi();
 builder.Services.AddSingleton<Playtest.Core.Storage.IFolderPicker>(new PreviewFolderPicker(data));

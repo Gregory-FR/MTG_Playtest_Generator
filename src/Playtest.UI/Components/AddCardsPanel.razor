@@ -66,7 +66,7 @@
 
     <form @onsubmit="AddList">
         <label for="add-list">Or paste a list</label>
-        <textarea id="add-list" @bind="_list" @bind:event="oninput" rows="9" spellcheck="false" placeholder="@Example"></textarea>
+        <textarea id="add-list" maxlength="100000" @bind="_list" @bind:event="oninput" rows="9" spellcheck="false" placeholder="@Example"></textarea>
         @if (Has(DeckSection.Sideboard))
         {
             <label class="tick"><input type="checkbox" @bind="_sideboard" /> Include the sideboard</label>
@@ -75,7 +75,7 @@
         {
             <label class="tick"><input type="checkbox" @bind="_maybeboard" /> Include the maybeboard</label>
         }
-        <button type="submit">Add the list</button>
+        <button type="submit" id="add-list-now">Add the list</button>
         @if (_listMessage is not null)
         {
             <p class="hint" role="status">@_listMessage</p>
@@ -125,6 +125,20 @@
     {
         _closed.Cancel();
         _closed.Dispose();
+    }
+
+    /// <summary>Says how pasting with Ctrl+I went. The text itself has already arrived in the box.</summary>
+    public void OnImport(string result)
+    {
+        _listMessage = result switch
+        {
+            "import-refused" => "The browser didn't let the app read what you copied. Press Ctrl+V to paste it here.",
+            "import-empty" => "There is no text to paste. Copy a list first.",
+            "import-too-long" => "What you copied is far too long to be a list of cards.",
+            _ when Decklist.Parse(_list).Cards.Sum(c => (long)c.Copies) is > 0 and var copies => $"Press Enter to add {copies} {(copies == 1 ? "card" : "cards")}.",
+            _ => "No cards were found in what you copied.",
+        };
+        StateHasChanged();
     }
 
     private bool Has(DeckSection section) => _list.Length > 0 && Decklist.Parse(_list).Cards.Any(c => c.Section == section);

@@ -40,6 +40,8 @@ public partial class MainWindow : Window
         browser.Settings.IsGeneralAutofillEnabled = false;
         browser.NewWindowRequested += (_, e) => e.Handled = true;
         browser.DownloadStarting += (_, e) => e.Cancel = true;
-        browser.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+        // Only Ctrl+I asks for anything: the text that was copied.
+        browser.PermissionRequested += (_, e) => e.State = e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead && e.IsUserInitiated
+            ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
     }
 }

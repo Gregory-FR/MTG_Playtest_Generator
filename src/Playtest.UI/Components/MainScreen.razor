@@ -48,7 +48,7 @@
     <FullSizeBanner />
 
     <main>
-        <AddCardsPanel OnAdd="cards => ThenFindArt(() => Workspace.EditAsync(p => cards.Aggregate(p, (q, c) => q.AddCards(c.Name, c.Copies))))" />
+        <AddCardsPanel @ref="_add" OnAdd="cards => ThenFindArt(() => Workspace.EditAsync(p => cards.Aggregate(p, (q, c) => q.AddCards(c.Name, c.Copies))))" />
         <div class="sheets">
             @for (var i = 0; i < SheetTotal; i++)
             {
@@ -137,6 +137,7 @@
     private Window _window;
     private CreateCardStart? _createFrom;
     private ArtChooser? _art;
+    private AddCardsPanel? _add;
     private bool _showBacks;
     private int _zoom = 100;
     private SheetLayout _layout = SheetLayout.Create(PaperSize.Letter, CutterProfile.Default);
@@ -180,6 +181,7 @@
             "create" => Do(CreateCard),
             "backs" => Do(() => _showBacks = !_showBacks),
             "help" => Do(() => Show(Window.Shortcuts)),
+            "imported" or "import-refused" or "import-empty" or "import-too-long" => Do(() => _add?.OnImport(action)),
             "undo" => Workspace.UndoAsync(),
             "redo" => Workspace.RedoAsync(),
             _ => Task.CompletedTask,

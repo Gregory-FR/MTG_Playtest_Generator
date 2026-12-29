@@ -279,6 +279,22 @@ public sealed class MainScreenTests : BunitContext
         Assert.Equal(title, screen.Find(".dialog h2").TextContent);
     }
 
+    [Theory]
+    [InlineData("imported", "4 Forest\n1 Opt", "Press Enter to add 5 cards")]
+    [InlineData("imported", "4", "No cards were found")]
+    [InlineData("import-empty", "", "Copy a list first")]
+    [InlineData("import-refused", "", "Press Ctrl+V")]
+    [InlineData("import-too-long", "", "far too long")]
+    public async Task Pasting_a_list_by_shortcut_says_how_it_went_and_adds_nothing_yet(string result, string list, string expected)
+    {
+        var screen = Render<MainScreen>();
+        screen.Find("#add-list").Input(list);
+        await screen.InvokeAsync(() => screen.Instance.OnShortcut(result));
+
+        Assert.Contains(expected, screen.FindAll(".add-panel [role=status]")[^1].TextContent);
+        Assert.Empty(screen.FindAll(".card"));
+    }
+
     [Fact]
     public void Escape_closes_a_menu()
     {
