@@ -11,13 +11,16 @@ public sealed class ArtCleanupTests : IDisposable
     {
         public List<string> Removed { get; } = [];
         public bool IsBusy { get; set; }
+        public SemaphoreSlim Deletions { get; } = new(0);
         public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default) => throw new NotSupportedException();
         public bool Contains(string key) => !Removed.Contains(key);
         public Stream OpenRead(string key) => throw new NotSupportedException();
         public bool Remove(string key)
         {
-            if (!IsBusy) Removed.Add(key);
-            return !IsBusy;
+            if (IsBusy) return false;
+            Removed.Add(key);
+            Deletions.Release();
+            return true;
         }
     }
 
@@ -33,6 +36,7 @@ public sealed class ArtCleanupTests : IDisposable
     private readonly Library _library = new();
     private readonly Creator.FakeCards _made = new();
     private readonly FakeFinder _web = new(ArtKind.Scryfall);
+    private readonly StillClock _clock = new();
     private readonly Workspace _workspace;
     private readonly ArtPreviews _previews;
     private readonly ArtCleanup _cleanup;
@@ -41,7 +45,7 @@ public sealed class ArtCleanupTests : IDisposable
     {
         _workspace = new Workspace(_projects, _settings);
         _previews = new ArtPreviews([_web]);
-        _cleanup = new ArtCleanup(_workspace, _projects, _library, _previews, [_made], [new Downloaded("a-full", "left-behind")]);
+        _cleanup = new ArtCleanup(_workspace, _projects, _library, _previews, [_made], [new Downloaded("a-full", "left-behind")], _clock);
     }
 
     public void Dispose() => _cleanup.Dispose();
@@ -97,24 +101,67 @@ public sealed class ArtCleanupTests : IDisposable
         Assert.Equal(2, _library.Removed.Count);
     }
 
-    [Fact]
-    public async Task Nothing_is_deleted_while_a_saved_project_cannot_be_read()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Nothing_is_deleted_while_a_saved_file_cannot_be_read(bool isRecovery)
     {
         await StartWith(Art("a"));
-        _projects.RecoveryIsDamaged = true;
+        var damaged = Project.Create("Damaged");
+        if (isRecovery) _projects.RecoveryIsDamaged = true;
+        else (_projects.Saved[damaged.Id], _) = (damaged, _projects.Damaged.Add(damaged.Id));
         await Swap(Art("b"));
         Assert.Empty(_library.Removed);
     }
 
-    [Fact]
-    public async Task A_card_made_here_or_a_card_back_keeps_a_picture_it_uses()
+    [Theory]
+    [InlineData("a card")]
+    [InlineData("a card's own back")]
+    [InlineData("the project's back")]
+    [InlineData("undo")]
+    [InlineData("redo")]
+    [InlineData("a saved project")]
+    [InlineData("unsaved work")]
+    [InlineData("a card made here")]
+    [InlineData("the second face of a card made here")]
+    [InlineData("the back for new projects")]
+    [InlineData("a back uploaded earlier")]
+    public async Task A_picture_is_kept_when_the_only_thing_that_uses_it_is(string place)
     {
+        var mine = new ArtRef(ArtKind.Upload, "a", "Mine", "a-full");
+        var project = Project.Create().AddCards("Mossy Hollow");
+        var withIt = project.SetArt(project.Cards[0].Id, mine);
         var made = CustomCard.Create();
-        await _made.SaveAsync(made with { Front = made.Front with { ArtKey = "a-full" } }, TestContext.Current.CancellationToken);
-        await _workspace.SetBackAsync(new ArtRef(ArtKind.Upload, "x", "Mine", "a-small"));
-        await StartWith(Art("a"));
-        await Swap(Art("b"));
-        Assert.Empty(_library.Removed);
+        var face = made.Front with { ArtKey = "a-full" };
+        await _workspace.EditAsync(p => p.AddCards("Mossy Hollow"));
+        switch (place)
+        {
+            case "a card": await _workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, mine)); break;
+            case "a card's own back": await _workspace.EditAsync(p => p with { Cards = [p.Cards[0] with { Back = mine }] }); break;
+            case "the project's back": await _workspace.EditAsync(p => p with { Back = mine }); break;
+            case "undo":
+                await _workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, mine));
+                await _workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, null));
+                break;
+            case "redo":
+                await _workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, mine));
+                await _workspace.UndoAsync();
+                break;
+            case "a saved project": _projects.Saved[withIt.Id] = withIt; break;
+            case "a card made here": _made.Saved[made.Id] = made with { Front = face }; break;
+            case "the second face of a card made here": _made.Saved[made.Id] = made with { Back = face }; break;
+            case "the back for new projects" or "a back uploaded earlier":
+                _settings.Settings = place == "a back uploaded earlier" ? new() { UploadedBacks = [mine] } : new() { DefaultBack = mine };
+                _projects.Recovery = project; // so the project itself has another back
+                await _workspace.StartAsync();
+                break;
+        }
+        // The open project is backed up as well, which would hide that nothing else protects it.
+        _projects.Recovery = place == "unsaved work" ? withIt : null;
+
+        await _cleanup.StartAsync();
+        await _cleanup.CleanAsync();
+        Assert.Equal(["left-behind"], _library.Removed);
     }
 
     [Theory]
@@ -168,6 +215,57 @@ public sealed class ArtCleanupTests : IDisposable
         _cleanup.IsMaking = false;
         await _cleanup.CleanAsync();
         Assert.Single(_library.Removed);
+    }
+
+    [Fact]
+    public async Task Nothing_is_deleted_if_making_a_card_begins_while_the_saved_files_are_read()
+    {
+        await StartWith(Art("a"));
+        await _workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, Art("b")));
+        var slow = _projects.Hold = new TaskCompletionSource();
+        var cleaning = _cleanup.CleanAsync();
+        _cleanup.IsMaking = true;
+        slow.SetResult();
+        await cleaning;
+        Assert.Empty(_library.Removed);
+    }
+
+    private Task NextDeletion() => _library.Deletions.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task Cleaning_starts_by_itself_a_moment_after_the_last_change()
+    {
+        await StartWith(Art("a"));
+        await _workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, Art("b")));
+        _clock.Advance(TimeSpan.FromSeconds(4));
+        await _workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, Art("c"))); // the wait begins afresh
+        _clock.Advance(TimeSpan.FromSeconds(4));
+        Assert.Empty(_library.Removed);
+        Assert.Equal(1, _clock.Waiting);
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        for (var i = 0; i < 4; i++) await NextDeletion();
+        Assert.Equal(["a-full", "a-small", "b-full", "b-small"], _library.Removed.Order());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Cleaning_starts_by_itself_once_the_choosing_or_making_is_over(bool isMaking)
+    {
+        Set(true);
+        var seen = await LookAt("x");
+        Assert.Equal(0, _clock.Waiting);
+        Set(false);
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        await NextDeletion();
+        Assert.Equal([seen], _library.Removed);
+
+        void Set(bool on)
+        {
+            if (isMaking) _cleanup.IsMaking = on;
+            else _cleanup.IsChoosing = on;
+        }
     }
 
     [Fact]
