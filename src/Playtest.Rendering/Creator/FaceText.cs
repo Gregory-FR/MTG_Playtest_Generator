@@ -102,6 +102,14 @@ internal sealed class FaceText
         var codes = ManaText.Cost(_face.ManaCost);
         var width = codes.Sum(c => ManaSymbols.Width(c) * CostSize + CostGap);
         width = Math.Min(width, bar.Width * .6);
+        if (_layout.CostSpots is { } spots)
+        {
+            AddLine(CardPart.Title, "name", _layout.Letters.Title, _face.Title, bar, _layout.Letters.TitleSize, _layout.CentreTitle, _layout.TitleInk);
+            _regions.Add(new(CardPart.Title, bar));
+            _regions.Add(new(CardPart.ManaCost, new RectMm(spots[0].X - CostSize / 2, spots[0].Y - CostSize / 2, CostSize, spots[^1].Y - spots[0].Y + CostSize)));
+            WarnAboutUnknown(codes, CardPart.ManaCost);
+            return width;
+        }
         AddLine(CardPart.Title, "name", _layout.Letters.Title, _face.Title, bar with { Width = bar.Width - (width > 0 ? width + 1 : 0) }, _layout.Letters.TitleSize, _layout.CentreTitle, _layout.TitleInk);
 
         // The cost always has somewhere to click, even when there isn't one, but not on top of the name.
@@ -131,7 +139,13 @@ internal sealed class FaceText
     private void PrepareStats()
     {
         _regions.Add(new(CardPart.Stats, _layout.Stats));
-        if (_face.Stats.Length > 0)
+        if (_layout.HasStackedStats && _face.Stats.Split('/') is [var power, var toughness])
+        {
+            var half = _layout.Stats with { Height = _layout.Stats.Height / 2 };
+            AddLine(CardPart.Stats, "bottom corner", _layout.Letters.Stats, power, half, _layout.Letters.StatsSize, true, _layout.StatsBox?.Ink, smallest: 1.2);
+            AddLine(CardPart.Stats, "bottom corner", _layout.Letters.Stats, toughness, half with { Y = half.Bottom }, _layout.Letters.StatsSize, true, _layout.StatsBox?.Ink, smallest: 1.2);
+        }
+        else if (_face.Stats.Length > 0)
             AddLine(CardPart.Stats, "bottom corner", _layout.Letters.Stats, _face.Stats, _layout.Stats, _layout.Letters.StatsSize, true, _layout.StatsBox?.Ink);
     }
 
@@ -151,6 +165,8 @@ internal sealed class FaceText
     private void AddLine(CardPart part, string what, TextRole role, string text, RectMm box, double size, bool isCentred, SKColor? ink = null, double smallest = 2)
     {
         if (text.Length == 0) return;
+        if (_layout.Letters.HasCapitals && part != CardPart.RealName)
+            text = text.ToUpperInvariant();
         var line = FitLine(role, text, 0, 0, box.Width - 2 * Inset, size, smallest, ink);
         var width = Pen.Measure(role, line.Text, line.Size) * line.Squeeze;
         _lines.Add(line with
@@ -214,6 +230,18 @@ internal sealed class FaceText
     {
         var codes = ManaText.Cost(_face.ManaCost);
         if (codes.Count == 0) return;
+        if (_layout.CostSpots is { } spots)
+        {
+            // A longer cost than there are places for keeps to the last few, closer together.
+            for (var i = 0; i < codes.Count; i++)
+            {
+                var spot = spots[Math.Min(i, spots.Count - 1)];
+                var down = Math.Max(0, i - spots.Count + 1) * CostSize;
+                DrawShadow(spot.X, spot.Y + down, CostSize / 2);
+                ManaSymbols.Draw(canvas, codes[i], spot.X - CostSize / 2, spot.Y + down, CostSize, _layout.Letters.Symbols);
+            }
+            return;
+        }
         var natural = codes.Sum(c => ManaSymbols.Width(c) * CostSize + CostGap);
         var scale = _costWidth / natural; // a very long cost is drawn smaller
         var x = _layout.Title.Right - _layout.Letters.CostInset - _costWidth;
@@ -221,12 +249,17 @@ internal sealed class FaceText
         {
             if (_layout.Letters.HasCostShadow)
             {
-                using var shadow = Pen.Fill(SKColors.Black);
                 var radius = CostSize * scale / 2;
-                canvas.DrawCircle((float)(x + radius - .1), (float)(_layout.Title.CentreY + .22), (float)radius, shadow);
+                DrawShadow(x + radius, _layout.Title.CentreY, radius);
             }
             ManaSymbols.Draw(canvas, code, x, _layout.Title.CentreY, CostSize * scale, _layout.Letters.Symbols);
             x += (ManaSymbols.Width(code) * CostSize + CostGap) * scale;
+        }
+
+        void DrawShadow(double centreX, double centreY, double radius)
+        {
+            using var shadow = Pen.Fill(SKColors.Black);
+            canvas.DrawCircle((float)(centreX - .1), (float)(centreY + .22), (float)radius, shadow);
         }
     }
 

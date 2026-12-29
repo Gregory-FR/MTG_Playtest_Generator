@@ -40,6 +40,9 @@ internal sealed record Lettering
 
     public double SymbolSize { get; init; } = .92;
 
+    /// <summary>The name and type line are printed in capitals.</summary>
+    public bool HasCapitals { get; init; }
+
     /// <summary>Straight quote marks are printed as curly ones.</summary>
     public bool HasCurlyQuotes { get; init; }
 

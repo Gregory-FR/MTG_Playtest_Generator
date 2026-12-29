@@ -14,6 +14,9 @@ public interface IFrameStyle
 
     FrameLayout Layout(CustomFace face, FramePalette colours);
 
+    /// <summary>True when the frame was printed for cards like this one, in these colours.</summary>
+    bool Suits(CustomFace face) => true;
+
     /// <summary>The files from the frame pack that this face needs before it can be drawn.</summary>
     IReadOnlyList<string> Parts(CustomFace face) => [];
 
@@ -38,6 +41,9 @@ public sealed record FrameLayout
     public required RectMm SmallPrint { get; init; }
     public required RectMm Art { get; init; }
 
+    /// <summary>Art carries on down to here, in millimetres, behind boxes that are see-through.</summary>
+    public double? ArtRunsTo { get; init; }
+
     /// <summary>How much of each corner of the art is cut off.</summary>
     public double ArtCorner { get; init; }
 
@@ -53,8 +59,14 @@ public sealed record FrameLayout
     /// <summary>The box in the bottom corner. Left out, it follows the ink.</summary>
     public (SKColor Fill, SKColor Edge, SKColor Ink)? StatsBox { get; init; }
     public bool CentreTitle { get; init; }
+
+    /// <summary>Toughness goes under power, not beside it.</summary>
+    public bool HasStackedStats { get; init; }
     public BadgeKind Badges { get; init; }
     public double MaxTextSize { get; init; } = 3.1;
+
+    /// <summary>Where the middle of each cost symbol goes, first to last, for a frame that doesn't have them in the title bar.</summary>
+    internal IReadOnlyList<(double X, double Y)>? CostSpots { get; init; }
 
     /// <summary>Fonts, sizes and symbols.</summary>
     internal Lettering Letters { get; init; } = Lettering.Own;

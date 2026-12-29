@@ -60,20 +60,24 @@
                 <fieldset class="cc-group">
                     <legend>Frame</legend>
                     <div class="cc-styles">
-                        @foreach (var style in Styles)
+                        @foreach (var style in In(StyleGroup.Main))
                         {
-                            <label class="cc-style @(style.Id == Face.Style ? "on" : "")">
-                                <input type="radio" name="cc-style" checked="@(style.Id == Face.Style)" @onchange="() => Edit(Face with { Style = style.Id })" />
-                                <span class="cc-thumb">
-                                    @if (_stylePictures.GetValueOrDefault(style.Id) is { } picture)
-                                    {
-                                        <img src="@picture" alt="" />
-                                    }
-                                </span>
-                                @NameOf(style)
-                            </label>
+                            @StyleChoice(style)
                         }
                     </div>
+                    @foreach (var (group, name) in MoreStyles)
+                    {
+                        if (In(group).ToArray() is not { Length: > 0 } styles) continue;
+                        <details class="cc-more" open="@_openGroups.Contains(group)">
+                            <summary @onclick="() => ToggleGroup(group)" @onclick:preventDefault="true">@name (@styles.Length)</summary>
+                            <div class="cc-styles">
+                                @foreach (var style in styles)
+                                {
+                                    @StyleChoice(style)
+                                }
+                            </div>
+                        </details>
+                    }
                     <div class="cc-colours" role="group" aria-label="Frame colour">
                         <button type="button" class="auto @(Face.Colour is null ? "on" : "")" aria-pressed="@Pressed(Face.Colour is null)"
                                 @onclick="() => Edit(Face with { Colour = null })">Match mana cost</button>
@@ -200,11 +204,52 @@
     private DrawnCard? _drawn;
     private string? _picture;
     private bool _previewFailed;
-    private (CardColour, string, string?)? _stylesDrawnFor;
+
+    /// <summary>What each style's small picture shows: this colour, these letters and this art.</summary>
+    private readonly Dictionary<string, (CardColour, string, string?)> _stylesDrawnFor = [];
     private bool _isDrawingStyles;
+
+    // Most of the time goes on downloads, so a few go on together.
+    private const int StylesAtOnce = 3;
 
     /// <summary>Real frames first. One that's no longer offered stays for a card that uses it.</summary>
     private IEnumerable<FrameStyleInfo> Styles => Renderer.Styles.Where(s => !s.IsRetired || s.Id == Face.Style).OrderByDescending(s => s.IsReal);
+
+    private enum StyleGroup { Main, Showcase, Kinds, Plain }
+
+    private static readonly (StyleGroup, string)[] MoreStyles =
+        [(StyleGroup.Showcase, "Showcase frames"), (StyleGroup.Kinds, "Frames for planeswalkers, sagas and tokens"), (StyleGroup.Plain, "Plain frames")];
+
+    // Small pictures are only made for groups that are open, as each real frame has to be downloaded.
+    private readonly HashSet<StyleGroup> _openGroups = [StyleGroup.Main];
+
+    private IEnumerable<FrameStyleInfo> In(StyleGroup group) => Styles.Where(s => GroupOf(s) == group);
+
+    private StyleGroup GroupOf(FrameStyleInfo style) => style switch
+    {
+        { IsReal: false } => StyleGroup.Plain,
+        { OnlyFor: { } kind } => kind == FrameStyleIds.For(Face.TypeLine) ? StyleGroup.Main : StyleGroup.Kinds,
+        { IsShowcase: true } => StyleGroup.Showcase,
+        _ => StyleGroup.Main,
+    };
+
+    private void ToggleGroup(StyleGroup group)
+    {
+        if (!_openGroups.Remove(group))
+            _openGroups.Add(group);
+        _ = DrawStylesAsync();
+    }
+
+    private RenderFragment StyleChoice(FrameStyleInfo style) => @<label class="cc-style @(style.Id == Face.Style ? "on" : "")" @key="style.Id">
+        <input type="radio" name="cc-style" checked="@(style.Id == Face.Style)" @onchange="() => Edit(Face with { Style = style.Id })" />
+        <span class="cc-thumb">
+            @if (_stylePictures.GetValueOrDefault(style.Id) is { } picture)
+            {
+                <img src="@picture" alt="" />
+            }
+        </span>
+        @NameOf(style)
+    </label>;
 
     // Art that so far has only a small copy, which is fine on screen but not in print.
     private string? _smallArtKey;
@@ -256,6 +301,8 @@
             };
             _realName = start.RealCardName ?? "";
         }
+        if (Styles.FirstOrDefault(f => f.Id == Face.Style) is { } style)
+            _openGroups.Add(GroupOf(style));
         _saved = _card;
         Redraw();
         if (Start?.Art is { LibraryKey: null, PreviewKey: null } unseen)
@@ -321,21 +368,7 @@
         _isDrawingStyles = true;
         try
         {
-            while (_stylesDrawnFor != Look())
-            {
-                var look = Look();
-                _stylesDrawnFor = look;
-                foreach (var style in Styles.ToArray())
-                {
-                    try
-                    {
-                        var drawn = await Renderer.DrawAsync(Sample(style.OnlyFor ?? style.Id) with { Style = style.Id, Colour = look.Colour, ManaCost = look.Letters, ArtKey = look.ArtKey }, 60, _closing.Token);
-                        _stylePictures[style.Id] = ImageAddress(drawn.Png);
-                    }
-                    catch (Core.Cards.OutsideServiceException) { } // a real frame that can't be downloaded now; the rest still can be drawn
-                    StateHasChanged();
-                }
-            }
+            await Task.WhenAll(Enumerable.Range(0, StylesAtOnce).Select(_ => DrawSomeAsync()));
         }
         catch (Exception e) when (e is OperationCanceledException or IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -344,6 +377,24 @@
         finally
         {
             _isDrawingStyles = false;
+        }
+
+        async Task DrawSomeAsync()
+        {
+            // The next one is worked out each time, so a change of colour or a group just opened is seen to at once.
+            while (Styles.FirstOrDefault(s => _openGroups.Contains(GroupOf(s)) && (!_stylesDrawnFor.TryGetValue(s.Id, out var had) || had != Look())) is { } style)
+            {
+                var look = Look();
+                _stylesDrawnFor[style.Id] = look;
+                try
+                {
+                    var drawn = await Renderer.DrawAsync(Sample(style.OnlyFor ?? style.Id) with { Style = style.Id, Colour = look.Colour, ManaCost = look.Letters, ArtKey = look.ArtKey }, 60, _closing.Token);
+                    if (_stylesDrawnFor[style.Id] == look) // or else a newer picture of it is on its way
+                        _stylePictures[style.Id] = ImageAddress(drawn.Png);
+                }
+                catch (Core.Cards.OutsideServiceException) { } // a real frame that can't be downloaded now; the rest still can be drawn
+                StateHasChanged();
+            }
         }
 
         (CardColour Colour, string Letters, string? ArtKey) Look() => (CardColours.For(Face), ManaText.ColoursIn(Face.ManaCost), Face.ArtKey);

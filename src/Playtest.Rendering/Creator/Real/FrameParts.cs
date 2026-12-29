@@ -17,6 +17,8 @@ public sealed class FrameParts(IFramePack pack)
         ["fonts/matrix-b.ttf"] = TextRole.Matrix,
         ["fonts/goudy-medieval.ttf"] = TextRole.Medieval,
         ["fonts/gotham-medium.ttf"] = TextRole.Gotham,
+        ["fonts/SpecialElite-Regular.ttf"] = TextRole.Typewriter,
+        ["fonts/Gill Sans Medium.otf"] = TextRole.GillSans,
     };
 
     private readonly Dictionary<string, SKImage> _open = [];

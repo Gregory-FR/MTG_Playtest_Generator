@@ -18,6 +18,8 @@ public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles
 
     public IReadOnlyList<FrameStyleInfo> Styles { get; } = [.. styles.All.Select(s => s.Info)];
 
+    public bool Suits(CustomFace face, string style) => styles.Find(style).Suits(face);
+
     public int? ArtDpi(CustomFace face, int width, int height)
     {
         var area = styles.Find(face.Style).Layout(face, FramePalette.For(face)).Art;
@@ -82,6 +84,15 @@ public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles
         var isShrinking = picture.Width * canvas.TotalMatrix.ScaleX < art.Image.Width;
         canvas.DrawImage(art.Image, picture.ToSkia(), isShrinking ? Shrinking : Enlarging);
         canvas.Restore();
+        if (layout.ArtRunsTo is { } bottom && bottom > layout.Art.Bottom)
+        {
+            // What is left of the picture first, then the same again upside down, which nobody can tell behind text.
+            var toCard = SKMatrix.CreateScale((float)(picture.Width / art.Image.Width), (float)(picture.Height / art.Image.Height))
+                .PostConcat(SKMatrix.CreateTranslation((float)picture.X, (float)picture.Y));
+            using var more = art.Image.ToShader(SKShaderTileMode.Mirror, SKShaderTileMode.Mirror, isShrinking ? Shrinking : Enlarging, toCard);
+            using var paint = new SKPaint { Shader = more };
+            canvas.DrawRect(new RectMm(layout.Art.X, layout.Art.Bottom - .1, layout.Art.Width, bottom - layout.Art.Bottom + .1).ToSkia(), paint);
+        }
         return new PlacedArt(layout.Art, picture);
     }
 

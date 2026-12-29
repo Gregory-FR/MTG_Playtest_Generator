@@ -7,6 +7,9 @@ public sealed record FrameStyleInfo(string Id, string Name)
     /// <summary>Made from pictures of real frames, not drawn by the app.</summary>
     public bool IsReal { get; init; }
 
+    /// <summary>A special frame from a single set.</summary>
+    public bool IsShowcase { get; init; }
+
     /// <summary>No longer offered, but cards saved with it are still drawn.</summary>
     public bool IsRetired { get; init; }
 
@@ -42,6 +45,9 @@ public interface ICustomCardRenderer
 
     /// <summary>Every frame style, in the order to offer them.</summary>
     IReadOnlyList<FrameStyleInfo> Styles { get; }
+
+    /// <summary>False for a real frame that was never printed for a card like this, such as one without its colour.</summary>
+    bool Suits(CustomFace face, string style) => true;
 
     /// <summary>How sharp a picture of this size, in pixels, prints in the face's frame. Null if that isn't known.</summary>
     int? ArtDpi(CustomFace face, int width, int height) => null;

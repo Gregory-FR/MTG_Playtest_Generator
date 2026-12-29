@@ -63,6 +63,37 @@ public sealed class RealFrameTests
     }
 
     [Fact]
+    public async Task A_split_frame_can_keep_gold_behind_the_name()
+    {
+        using var card = SKBitmap.Decode((await Renderer().DrawAsync(Face("{U}{R}") with { Name = "", Style = "real-ravnica" }, 60, Cancel)).Png);
+        SKColor At(double x, double y) => card.GetPixel((int)((x + 3.175) / 69.35 * card.Width), (int)((y + 3.175) / 94.35 * card.Height));
+        Assert.Equal((new SKColor(0, 0, 255), new SKColor(255, 0, 0), new SKColor(255, 215, 0)), (At(1, 40), At(62, 40), At(30, 7)));
+    }
+
+    [Theory]
+    [InlineData("real-core21", "{R}", "Creature", true)]
+    [InlineData("real-core21", "{R}{G}{W}", "Creature", false)]
+    [InlineData("real-core21", "{3}", "Artifact", false)]
+    [InlineData("real-glass", "", "Land", false)]
+    [InlineData("real-modern", "", "Land — Island Swamp", true)]
+    [InlineData("real-skyscraper", "", "Land", true)]
+    [InlineData("real-skyscraper", "{R}", "Creature", false)]
+    public void A_frame_suits_only_the_cards_it_was_printed_for(string style, string cost, string type, bool suits)
+    {
+        string[] have = ["m15/m21/m15M21FrameR", "dmu/stainedGlass/r", "m15/new/l", "snc/skyscraper/c", "snc/skyscraper/r"];
+        var renderer = Renderer(new FakeFramePack(have.Select(h => $"img/frames/{h}.png").ToHashSet()));
+        Assert.Equal(suits, renderer.Suits(Face(cost, type, ""), style));
+    }
+
+    [Fact]
+    public void Showcase_frames_have_their_own_names_and_are_told_apart()
+    {
+        Assert.Equal(RealFrames.Plans.Count, RealFrames.Plans.Select(p => p.Id).Distinct().Count());
+        Assert.Equal(RealFrames.Plans.Count, RealFrames.Plans.Select(p => p.Name).Distinct().Count());
+        Assert.InRange(RealFrames.Plans.Count(p => p.IsShowcase), 30, 60);
+    }
+
+    [Fact]
     public async Task Only_the_files_a_card_needs_are_fetched()
     {
         await Renderer().DrawAsync(Face("{R}", "Legendary Creature — Elf"), 60, Cancel);

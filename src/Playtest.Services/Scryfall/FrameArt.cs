@@ -50,7 +50,7 @@ public sealed class FrameArt(ScryfallApi api, AllowedHttp images, ICardDatabase 
         // Planeswalkers, sagas and tokens have frames of their own. A land uses the same ones as everything else.
         var kind = FrameStyleIds.For(face.TypeLine) is var id and not FrameStyleIds.Land and not FrameStyleIds.Standard ? id : null;
         return [.. renderer.Styles
-            .Where(s => s.IsReal && s.OnlyFor == kind)
+            .Where(s => s.IsReal && s.OnlyFor == kind && renderer.Suits(face, s.Id))
             .Select(s => new ArtOption(
                 new ArtRef(ArtKind.Frame, new Plan(s.Id, art, artist, cardName).Key, $"{s.Name} frame"), $"{s.Name} frame",
                 artist.Length == 0 ? "Real frame" : $"Art by {artist}")

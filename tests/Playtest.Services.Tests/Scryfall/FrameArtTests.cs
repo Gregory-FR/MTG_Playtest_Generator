@@ -60,11 +60,23 @@ public sealed class FrameArtTests : IDisposable
         var options = await Finder(Api(), "Land").FindAsync("Mossy Hollow", Cancel);
 
         Assert.Equal(["Modern", "Extended art", "Borderless", "Full art", "Universes Beyond", "Starfield (Nyx)", "Snow", "Neon Dynasty", "2003", "1997", "1993"],
-            options.Select(o => o.Style.Replace(" frame", "")));
+            options.Take(11).Select(o => o.Style.Replace(" frame", "")));
+        Assert.Equal(_renderer.Styles.Where(s => s is { IsReal: true, OnlyFor: null }).Select(s => $"{s.Name} frame"), options.Select(o => o.Style));
         Assert.Single(_images.Requests); // one picture, however many frames
-        foreach (var (type, frame) in new[] { ("Enchantment — Saga", "Saga frame"), ("Legendary Planeswalker — Jace", "Planeswalker frame"), ("Token Creature — Elf", "Token frame") })
-            Assert.Equal(frame, Assert.Single(await Finder(Api(), type).FindAsync("Mossy Hollow", Cancel)).Style);
+        foreach (var (type, frame, count) in new[] { ("Enchantment — Saga", "Saga frame", 4), ("Legendary Planeswalker — Jace", "Planeswalker frame", 4), ("Token Creature — Elf", "Token frame", 3) }) // the full-art token has no room for text
+        {
+            var suited = await Finder(Api(), type).FindAsync("Mossy Hollow", Cancel);
+            Assert.Equal((frame, count), (suited[0].Style, suited.Count));
+        }
         Assert.All(options, o => Assert.True(o is { NeedsFrame: false, Dpi: > 50, Art.Kind: ArtKind.Frame }));
+    }
+
+    [Fact]
+    public async Task A_frame_never_printed_for_such_a_card_is_left_out()
+    {
+        var creature = (await Finder(Api()).FindAsync("Mossy Hollow", Cancel)).Select(o => o.Style).ToArray();
+        Assert.DoesNotContain("New Capenna skyscraper frame", creature); // only ever on lands
+        Assert.Contains("Kaldheim frame", creature);
     }
 
     [Fact]

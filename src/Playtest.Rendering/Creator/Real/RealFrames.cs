@@ -8,7 +8,7 @@ namespace Playtest.Rendering.Creator.Real;
 /// The real frames the app offers. Every position was measured from the pictures themselves and
 /// from scans of printed cards.
 /// </summary>
-public static class RealFrames
+public static partial class RealFrames
 {
     private const string Folder = "img/frames/", M15 = Folder + "m15/", New = M15 + "new/";
     private const string Plus = Folder + "planeswalker/planeswalkerPlus.png", Minus = Folder + "planeswalker/planeswalkerMinus.png",
@@ -49,7 +49,7 @@ public static class RealFrames
     {
         Pinline = New + "pinline.png", Rules = New + "rules.png", Outer = New + "frame.png",
         Corner = c => $"{M15}regular/m15PT{c.ToUpperInvariant()}.png", CornerArea = new(47.86, 78.22, 11.82, 6.44),
-        Crown = c => $"{M15}crowns/new/{c}.png", HasFlavorLine = true,
+        Crown = c => $"{M15}crowns/new/{c}.png", HasBlackBehindCrown = true, HasFlavorLine = true,
     };
 
     private static readonly FrameLayout OnGround = Standard with
@@ -67,7 +67,7 @@ public static class RealFrames
         Letters = Old,
     };
 
-    internal static readonly IReadOnlyList<RealPlan> Plans =
+    private static readonly IReadOnlyList<RealPlan> Usual =
     [
         M15Style("real-modern", "Modern", ""),
         M15Style("real-extended", "Extended art", "extended/") with
@@ -77,7 +77,7 @@ public static class RealFrames
         },
         new("real-borderless", "Borderless", c => $"{M15}borderless/m15GenericShowcaseFrame{c.ToUpperInvariant()}.png", Standard with
         {
-            Art = new(-Bleed, -Bleed, 63 + 2 * Bleed, 88 + 2 * Bleed), BoxInk = White, StatsBox = (White, White, White),
+            Art = BehindTitle, ArtRunsTo = 83, BoxInk = White, StatsBox = (White, White, White),
         })
         {
             Corner = c => $"{M15}borderless/pt/{c}.png", CornerArea = new(48.2, 78.3, 11.5, 5.87), HasFlavorLine = true,
@@ -174,13 +174,16 @@ public static class RealFrames
         },
     ];
 
+    internal static IReadOnlyList<RealPlan> Plans { get; } = [.. Usual, .. Showcases().Select(p => p with { IsShowcase = p.OnlyFor is null })];
+
     /// <summary>Every real frame, in the order to offer them.</summary>
     public static IReadOnlyList<IFrameStyle> All(FrameParts parts) => [.. Plans.Select(p => new RealFrame(p, parts))];
 
     /// <summary>Pale bands across the box, every other one darker.</summary>
     private static void LoyaltyBand(RowDrawing r)
     {
-        const double left = 7, right = 59, top = 54.5, bottom = 81;
+        const double left = 7, right = 59, bottom = 81;
+        var top = r.Layout.Text.Y - .5;
         var from = r.Index == 0 ? top : r.Area.Y - r.Layout.Letters.RowGap / 2;
         var to = r.IsLast ? bottom : r.Area.Bottom + r.Layout.Letters.RowGap / 2;
         using var band = Pen.Fill(r.Index % 2 == 0 ? new SKColor(0xF2, 0xF1, 0xF4) : new SKColor(0xD6, 0xD7, 0xDB));

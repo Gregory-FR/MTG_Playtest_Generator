@@ -8,7 +8,7 @@ public enum TextRole
     Title, Rules, RulesItalic, SmallPrint, Symbol,
 
     // Used only by frames from the frame pack, which brings these fonts with it.
-    Beleren, BelerenCaps, Plantin, PlantinItalic, Matrix, Medieval, Gotham,
+    Beleren, BelerenCaps, Plantin, PlantinItalic, Matrix, Medieval, Gotham, Typewriter, GillSans,
 }
 
 /// <summary>

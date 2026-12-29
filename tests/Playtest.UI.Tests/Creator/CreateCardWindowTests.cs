@@ -368,11 +368,22 @@ public sealed class CreateCardWindowTests : BunitContext
     }
 
     [Fact]
+    public void More_frames_are_only_drawn_once_their_group_is_opened()
+    {
+        var window = Open();
+        window.WaitForAssertion(() => Assert.Equal(3, Settled(window).FindAll(".cc-style img").Count));
+        Assert.Equal(["Showcase frames (1)", "Plain frames (2)"], Settled(window).FindAll(".cc-more summary").Select(s => s.TextContent));
+
+        Do(window, () => Settled(window).Find(".cc-more summary"), e => e.Click());
+        window.WaitForAssertion(() => Assert.Equal(4, Settled(window).FindAll(".cc-style img").Count));
+    }
+
+    [Fact]
     public void Frame_and_colour_are_chosen_from_pictures()
     {
         var window = Open();
         window.WaitForAssertion(() => Assert.Equal(3, Settled(window).FindAll(".cc-style img").Count));
-        Do(window, () => Settled(window).FindAll(".cc-style input")[2], e => e.Change("on"));
+        Do(window, () => Settled(window).FindAll(".cc-style input")[3], e => e.Change("on"));
         Do(window, () => Settled(window).Find("[aria-label=Red]"), e => e.Click());
 
         var face = Settled(window).FindComponent<CardEditor>().Instance.Face;

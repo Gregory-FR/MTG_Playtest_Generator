@@ -69,6 +69,10 @@ from one fixed version of the public Investigamer/cardconjurer collection:
 3. Pictures then go through the same steps as any other image. Symbols are read by a small reader
    that accepts plain shapes only. Fonts are used as they are.
 
+There are about 60 frames: the usual ones, showcase frames from single sets, and some for planeswalkers,
+sagas and tokens only. A frame is offered for a card only if it was printed in that card's colours.
+`RealFrames.cs` and `RealFrames.Showcase.cs` say which pictures each is made of and where the text goes.
+
 They are kept in the `frames` folder of the app's data. The artwork belongs to Wizards of the Coast,
 and is for private playtest cards only.
 

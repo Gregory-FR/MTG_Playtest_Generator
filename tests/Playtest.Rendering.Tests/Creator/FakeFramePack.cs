@@ -27,7 +27,7 @@ internal sealed class FakeFramePack(IReadOnlySet<string>? names = null) : IFrame
             throw new InvalidOperationException($"{name} was used without being fetched first.");
         if (name.EndsWith(".svg", StringComparison.Ordinal))
             return Encoding.UTF8.GetBytes("""<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><circle cx="300" cy="300" r="300" fill="#ff00ff"/></svg>""");
-        if (name.EndsWith(".ttf", StringComparison.Ordinal))
+        if (name.StartsWith("fonts/", StringComparison.Ordinal))
         {
             using var font = SKTypeface.Default.OpenStream(out _);
             var bytes = new byte[font.Length];
