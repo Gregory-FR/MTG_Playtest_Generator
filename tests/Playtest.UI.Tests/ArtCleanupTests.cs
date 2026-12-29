@@ -21,6 +21,11 @@ public sealed class ArtCleanupTests : IDisposable
         }
     }
 
+    private sealed class Downloaded(params string[] keys) : IDownloadedImages
+    {
+        public IReadOnlyCollection<string> TakeFromBefore() => keys;
+    }
+
     private static readonly string OwnPicture = new('c', 64);
 
     private readonly FakeProjects _projects = new();
@@ -36,7 +41,7 @@ public sealed class ArtCleanupTests : IDisposable
     {
         _workspace = new Workspace(_projects, _settings);
         _previews = new ArtPreviews([_web]);
-        _cleanup = new ArtCleanup(_workspace, _projects, _library, _previews, [_made]);
+        _cleanup = new ArtCleanup(_workspace, _projects, _library, _previews, [_made], [new Downloaded("a-full", "left-behind")]);
     }
 
     public void Dispose() => _cleanup.Dispose();
@@ -129,6 +134,49 @@ public sealed class ArtCleanupTests : IDisposable
         await Swap(new ArtRef(ArtKind.Frame, $"style|own:{OwnPicture}||Mossy Hollow|", "Frame", null, "drawn"));
         await Swap(Art("b"));
         Assert.Equal(["drawn"], _library.Removed); // it can be drawn again, but only from the picture
+    }
+
+    private async Task<string> LookAt(string key) =>
+        (await _previews.GetAsync(new ArtRef(ArtKind.Scryfall, key, key), TestContext.Current.CancellationToken)).Art.PreviewKey!;
+
+    [Fact]
+    public async Task Pictures_only_looked_at_go_once_the_choosing_is_over()
+    {
+        await StartWith(Art("a"));
+        _cleanup.IsChoosing = true;
+        var seen = await LookAt("x");
+        await LookAt("y");
+        await _workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, new ArtRef(ArtKind.Scryfall, "y", "y"))); // its picture isn't noted yet
+        await _cleanup.CleanAsync();
+        Assert.DoesNotContain(seen, _library.Removed);
+
+        _library.Removed.Clear();
+        _cleanup.IsChoosing = false;
+        await _cleanup.CleanAsync();
+        Assert.Equal([seen], _library.Removed);
+        await LookAt("x");
+        Assert.Equal(["x", "y", "x"], _web.Previews); // fetched again when it is wanted again
+    }
+
+    [Fact]
+    public async Task Nothing_is_deleted_while_a_card_is_being_made()
+    {
+        await LookAt("x");
+        _cleanup.IsMaking = true;
+        await _cleanup.CleanAsync();
+        Assert.Empty(_library.Removed);
+        _cleanup.IsMaking = false;
+        await _cleanup.CleanAsync();
+        Assert.Single(_library.Removed);
+    }
+
+    [Fact]
+    public async Task What_was_left_behind_last_time_goes_unless_it_is_used()
+    {
+        await StartWith(Art("a"));
+        _cleanup.Start();
+        await _cleanup.CleanAsync();
+        Assert.Equal(["left-behind"], _library.Removed);
     }
 
     [Fact]

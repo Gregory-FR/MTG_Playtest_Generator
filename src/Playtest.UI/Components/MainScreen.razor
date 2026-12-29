@@ -135,7 +135,15 @@
 
     private enum Window { None, Open, SaveAs, Rename, PrintSetup, CardBack, UnsavedChanges, CreateCard, Drives, MpcExport, PrintPdf, Shortcuts }
 
-    private Window _window;
+    private Window _window
+    {
+        get;
+        set
+        {
+            field = value;
+            Cleanup.IsMaking = value == Window.CreateCard;
+        }
+    }
     private CreateCardStart? _createFrom;
     private ArtChooser? _art;
     private AddCardsPanel? _add;
@@ -158,7 +166,10 @@
     {
         Workspace.Changed += OnWorkspaceChanged;
         if (!Workspace.IsReady)
+        {
             await ThenFindArt(Workspace.StartAsync); // work from last time may have cards still waiting for art
+            Cleanup.Start();
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

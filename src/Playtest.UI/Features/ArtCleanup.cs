@@ -6,7 +6,7 @@ using Playtest.Core.Projects;
 namespace Playtest.UI.Features;
 
 /// <summary>
-/// Deletes a card's old picture from this PC once the card has other art. Only pictures the app can fetch again
+/// Deletes pictures from this PC that a card no longer has, or that were only looked at. Only pictures the app can fetch again
 /// are ever deleted, and only when no card, saved project, card made here or card back uses them.
 /// </summary>
 public sealed partial class ArtCleanup : IDisposable
@@ -19,25 +19,60 @@ public sealed partial class ArtCleanup : IDisposable
     private readonly IImageLibrary _library;
     private readonly ArtPreviews _previews;
     private readonly ICustomCardStore? _made;
+    private readonly IDownloadedImages? _downloaded;
     private readonly TimeProvider _time;
 
-    // Images that cards no longer have. Those still used elsewhere stay here until they aren't.
+    // Images that may not be needed any more. Those still used elsewhere stay here until they aren't.
     private readonly HashSet<string> _replaced = [];
     private Project _before;
     private bool _wasUnsaved;
     private CancellationTokenSource? _waiting;
 
-    public ArtCleanup(Workspace workspace, IProjectStore projects, IImageLibrary library, ArtPreviews previews, IEnumerable<ICustomCardStore> made, TimeProvider? time = null)
+    public ArtCleanup(Workspace workspace, IProjectStore projects, IImageLibrary library, ArtPreviews previews, IEnumerable<ICustomCardStore> made,
+        IEnumerable<IDownloadedImages> downloaded, TimeProvider? time = null)
     {
         (_workspace, _projects, _library, _previews, _made, _time) = (workspace, projects, library, previews, made.FirstOrDefault(), time ?? TimeProvider.System);
+        _downloaded = downloaded.FirstOrDefault();
         (_before, _wasUnsaved) = (workspace.Project, workspace.HasUnsavedChanges);
         workspace.Changed += OnChanged;
+    }
+
+    /// <summary>True while art is being chosen. What is looked at stays until that is over.</summary>
+    public bool IsChoosing
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (!value) _ = CleanSoonAsync();
+        }
+    }
+
+    /// <summary>True while a card is being made. It may use any picture and isn't saved yet, so nothing is deleted.</summary>
+    public bool IsMaking
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (!value) _ = CleanSoonAsync();
+        }
+    }
+
+    /// <summary>Also looks at what was left behind the last time the app was open. Call it once the work from then is back.</summary>
+    public void Start()
+    {
+        if (_downloaded?.TakeFromBefore() is not { Count: > 0 } before) return;
+        _replaced.UnionWith(before.Where(_library.Contains));
+        _ = CleanSoonAsync();
     }
 
     /// <summary>Deletes what is no longer used, without the usual wait.</summary>
     public async Task CleanAsync()
     {
-        if (_replaced.Count == 0) return;
+        if (IsMaking || (_replaced.Count == 0 && !OnlyLookedAt().Any())) return;
         HashSet<string> saved;
         try
         {
@@ -49,6 +84,8 @@ public sealed partial class ArtCleanup : IDisposable
         }
 
         // Nothing below waits for anything, so the open project can't change meanwhile.
+        if (IsMaking) return;
+        _replaced.UnionWith(OnlyLookedAt());
         saved.UnionWith(_workspace.Settings.UploadedBacks.Append(_workspace.Settings.DefaultBack).SelectMany(ImagesOf));
         saved.UnionWith(ImagesIn(_workspace.Project));
         // Undo can fetch most art again, but not a picture of the person's own.
@@ -65,6 +102,14 @@ public sealed partial class ArtCleanup : IDisposable
     {
         _workspace.Changed -= OnChanged;
         _waiting?.Cancel();
+    }
+
+    private IEnumerable<string> OnlyLookedAt()
+    {
+        if (IsChoosing) return [];
+        // By art and not by picture, as a card's own picture may have arrived without being noted on the card yet.
+        var chosen = ArtIn(_workspace.Project).Select(a => (a.Kind, a.Key)).ToHashSet();
+        return _previews.Fetched.Where(a => a.CanBeFetchedAgain && !chosen.Contains((a.Kind, a.Key))).Select(a => a.PreviewKey).OfType<string>();
     }
 
     private void OnChanged()

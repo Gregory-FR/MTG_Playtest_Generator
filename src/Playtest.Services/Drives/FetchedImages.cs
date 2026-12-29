@@ -16,6 +16,8 @@ public sealed partial class FetchedImages(string path)
     private readonly ConcurrentDictionary<(string FileId, bool FullSize), Image> _images = Read(path);
     private readonly Lock _writing = new();
 
+    public IEnumerable<string> LibraryKeys => _images.Values.Select(i => i.LibraryKey);
+
     public Image? Find(string fileId, bool fullSize) => _images.GetValueOrDefault((fileId, fullSize));
 
     public void Add(string fileId, bool fullSize, Image image)

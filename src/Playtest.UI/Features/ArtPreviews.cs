@@ -19,6 +19,9 @@ public sealed class ArtPreviews(IEnumerable<IArtFinder> finders)
             : art;
     }
 
+    /// <summary>All art whose small picture was fetched while the app was open.</summary>
+    public IEnumerable<ArtRef> Fetched => _ready.Values;
+
     /// <summary>These images are gone from the library, so they are fetched again if they are wanted again.</summary>
     public void Forget(IReadOnlySet<string> keys)
     {

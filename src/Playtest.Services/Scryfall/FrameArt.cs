@@ -118,7 +118,10 @@ public sealed partial class FrameArt(ScryfallApi api, ScryfallPictures pictures,
     {
         if (Plan.Read(art.Key) is not { } plan || await FaceAsync(plan.CardName, cancel) is not { } face)
             throw new OutsideServiceException("This frame can't be drawn any more. Choose the art again.");
-        var drawn = await renderer.DrawAsync(face with { Style = plan.Style, Artist = plan.Artist, SetSymbol = plan.SetSymbol, ArtKey = await FetchArtAsync(plan.Art, cancel), Crop = CropFor(plan.Style, plan.Art) }, dpi, cancel);
+        face = face with { Style = plan.Style, Artist = plan.Artist, SetSymbol = plan.SetSymbol, ArtKey = await FetchArtAsync(plan.Art, cancel), Crop = CropFor(plan.Style, plan.Art) };
+        var drawn = await renderer.DrawAsync(face, dpi, cancel);
+        if (!library.Contains(face.ArtKey)) // tidied away just before it was needed, so the card may have been drawn without it
+            drawn = await renderer.DrawAsync(face with { ArtKey = await FetchArtAsync(plan.Art, cancel) }, dpi, cancel);
         return await library.AddAsync(new MemoryStream(drawn.Png), cancel);
     }
 

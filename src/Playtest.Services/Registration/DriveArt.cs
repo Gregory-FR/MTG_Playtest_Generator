@@ -23,6 +23,6 @@ public static partial class PlaytestServices
                 new AllowedHttp(DriveDownloads.PreviewHosts),
                 new AllowedHttp(DriveDownloads.FileHosts),
                 s.GetRequiredService<IImageLibrary>(),
-                new FetchedImages(Path.Combine(folder, "fetched.txt")))));
+                s.GetRequiredKeyedService<FetchedImages>("Drives"))));
     }
 }

@@ -3,6 +3,7 @@
 @using Playtest.Core.Images
 @inject IEnumerable<IArtFinder> Finders
 @inject ArtPreviews Previews
+@inject ArtCleanup Cleanup
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
@@ -145,6 +146,7 @@ else if (_search is not null && Card is { } card)
     private async Task<ArtSearch> SearchAsync(CardEntry card)
     {
         _search?.Dispose();
+        Cleanup.IsChoosing = true;
         var search = _search = new ArtSearch(Finders, card.Name, card.Art, () => InvokeAsync(StateHasChanged));
         StateHasChanged();
         await search.RunAsync();
@@ -238,6 +240,7 @@ else if (_search is not null && Card is { } card)
     {
         _search?.Dispose();
         (_search, _isGalleryOpen, _place, _menu) = (null, false, null, null);
+        Cleanup.IsChoosing = false;
     }
 
     private void OnWorkspaceChanged() => InvokeAsync(() =>

@@ -3,6 +3,7 @@ using Playtest.Core.Images;
 using Playtest.Core.Projects;
 using Playtest.Core.Settings;
 using Playtest.Rendering;
+using Playtest.Services.Drives;
 using Playtest.Services.Images;
 using Playtest.Services.Storage;
 
@@ -18,6 +19,10 @@ public static partial class PlaytestServices
         services.AddSingleton<IImageSanitizer>(new WorkerImageSanitizer());
         services.AddSingleton<IImageLibrary>(s =>
             new FileImageLibrary(Path.Combine(dataFolder, "Library"), s.GetRequiredService<IImageSanitizer>()));
+        services.AddKeyedSingleton("Scryfall", (_, _) => new FetchedImages(Path.Combine(dataFolder, "Cards", "fetched.txt")));
+        services.AddKeyedSingleton("Drives", (_, _) => new FetchedImages(Path.Combine(dataFolder, "Drives", "fetched.txt")));
+        services.AddSingleton<IDownloadedImages>(s => new DownloadedImages(
+            [s.GetRequiredKeyedService<FetchedImages>("Scryfall"), s.GetRequiredKeyedService<FetchedImages>("Drives")]));
         services.AddSingleton<ICardRenderer, CardRenderer>();
 
         AddSheets(services, dataFolder);
