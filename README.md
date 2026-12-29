@@ -26,6 +26,8 @@ Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 dotnet test
 ```
 
+On Windows, double-click `Start.cmd` to get the latest version and use it in your browser.
+
 Run the Windows app:
 
 ```
