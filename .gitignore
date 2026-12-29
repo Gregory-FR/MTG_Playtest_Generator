@@ -7,3 +7,4 @@ TestResults/
 artifacts/
 # Local app data and pulled art never belong in the repository
 /data/
+/download/

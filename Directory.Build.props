@@ -7,7 +7,13 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <!-- Exact package contents are recorded in packages.lock.json, and known vulnerabilities fail the build. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers> <!-- so the lists cover the download too -->
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>
+  </PropertyGroup>
+  <!-- The download: brings .NET along. Set for every project, or the image worker is published twice in two forms. -->
+  <PropertyGroup Condition="'$(Packaged)' == 'true'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
   </PropertyGroup>
 </Project>

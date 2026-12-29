@@ -1,0 +1,16 @@
+MTG Playtest Generator
+
+To start
+  1. Extract the whole zip first: right-click it and choose "Extract All".
+  2. Open the new folder and double-click "Start MTG Playtest Generator".
+  3. If Windows warns you about the file: it isn't signed, because signing costs money.
+     Choose "More info" and then "Run anyway", or "Run".
+
+The app opens in your browser. Keep the black window open while you use it, and close it to stop.
+It needs Windows 10 or 11 (64-bit) and an internet connection for card names and art. Nothing is installed.
+
+Your projects
+  They are kept in %LOCALAPPDATA%\MTG Playtest Generator, not in this folder, so a newer version finds them.
+  To update, extract the new zip and delete the old folder.
+
+For private playtest cards only, never for sale.

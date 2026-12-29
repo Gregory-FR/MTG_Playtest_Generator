@@ -3,14 +3,33 @@ using Playtest.Preview;
 using Playtest.Services.Registration;
 using Playtest.UI;
 
-// Shows the app's screens in a browser on this computer, for development only.
-// It has no sign-in, so it must never listen on anything but localhost.
+// Shows the app in a browser on this computer. It has no sign-in, so it must never listen on anything but localhost.
 
-var builder = WebApplication.CreateBuilder(args);
+var source = Path.GetFullPath("../..");
+var isDownload = !File.Exists(Path.Combine(source, "PlaytestGenerator.slnx"));
+
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = isDownload ? AppContext.BaseDirectory : Directory.GetCurrentDirectory(),
+});
+var port = builder.Configuration.GetValue("port", 5199);
+var address = $"http://localhost:{port}";
+if (isDownload)
+{
+    if (await Browser.HasAppAsync(address))
+    {
+        Browser.Open(address);
+        return;
+    }
+    builder.Logging.SetMinimumLevel(LogLevel.Warning);
+}
 builder.WebHost.UseStaticWebAssets();
-builder.WebHost.ConfigureKestrel(k => k.ListenLocalhost(builder.Configuration.GetValue("port", 5199)));
+builder.WebHost.ConfigureKestrel(k => k.ListenLocalhost(port));
 
-var data = builder.Configuration["data"] ?? Path.Combine(builder.Environment.ContentRootPath, "../../data");
+var data = builder.Configuration["data"] ?? (isDownload
+    ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTG Playtest Generator")
+    : Path.Combine(source, "data"));
 builder.Services.AddRazorComponents().AddInteractiveServerComponents()
     .AddHubOptions(o => o.MaximumReceiveMessageSize = 1024 * 1024); // a long decklist arrives in one piece
 builder.Services.AddPlaytest(data);
@@ -28,4 +47,13 @@ app.Use((context, next) =>
 app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapRazorComponents<Page>().AddInteractiveServerRenderMode();
+if (isDownload)
+{
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        Console.WriteLine($"MTG Playtest Generator is open in your browser at {address}");
+        Console.WriteLine("Keep this window open while you use it. Close it to stop the app.");
+        Browser.Open(address);
+    });
+}
 app.Run();
