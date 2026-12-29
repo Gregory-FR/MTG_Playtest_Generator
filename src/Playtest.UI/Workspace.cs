@@ -142,19 +142,10 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
     public async Task SetPrintSetupAsync(Core.Layout.PaperSize paper, Core.Layout.CutterProfile cutter)
     {
         await EditAsync(p => p.Paper == paper && p.Cutter == cutter ? p : p with { Paper = paper, Cutter = cutter });
-        Settings = Settings with { DefaultPaper = paper, DefaultCutter = cutter };
-        if (!_settingsAreDamaged) // never overwrite a file that might still be rescued
-            await TryAsync(() => settingsStore.SaveAsync(Settings), "Your settings couldn't be saved.");
-        Notify();
+        await KeepSettingsAsync(Settings with { DefaultPaper = paper, DefaultCutter = cutter });
     }
 
-    public async Task SetDarkAsync(bool isDark)
-    {
-        Settings = Settings with { IsDark = isDark };
-        if (!_settingsAreDamaged) // never overwrite a file that might still be rescued
-            await TryAsync(() => settingsStore.SaveAsync(Settings), "Your settings couldn't be saved.");
-        Notify();
-    }
+    public Task SetDarkAsync(bool isDark) => KeepSettingsAsync(Settings with { IsDark = isDark });
 
     /// <summary>Changes the card back here, and for new projects from now on.</summary>
     public async Task SetBackAsync(ArtRef back)
@@ -166,7 +157,12 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
             uploaded = [back, .. uploaded.Take(maxRemembered - 1)];
         // Without its picture if that can be fetched again, as it may be deleted before the next project is made.
         var next = back.CanBeFetchedAgain ? back with { LibraryKey = null, PreviewKey = null } : back;
-        Settings = Settings with { DefaultBack = next, IsBackChosen = true, UploadedBacks = uploaded };
+        await KeepSettingsAsync(Settings with { DefaultBack = next, IsBackChosen = true, UploadedBacks = uploaded });
+    }
+
+    private async Task KeepSettingsAsync(AppSettings settings)
+    {
+        Settings = settings;
         if (!_settingsAreDamaged) // never overwrite a file that might still be rescued
             await TryAsync(() => settingsStore.SaveAsync(Settings), "Your settings couldn't be saved.");
         Notify();
