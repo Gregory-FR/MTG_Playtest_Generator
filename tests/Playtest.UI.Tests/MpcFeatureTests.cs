@@ -89,6 +89,23 @@ public sealed class MpcFeatureTests : BunitContext
     }
 
     [Fact]
+    public void Each_problem_is_a_row_with_its_count_and_reason()
+    {
+        _exporter.Problems =
+        [
+            new MpcProblem("Forest", 4, MpcProblemKind.NoArt), new MpcProblem("Island", 1, MpcProblemKind.PreviewOnly),
+            new MpcProblem("Card back", 1, MpcProblemKind.PictureMissing),
+        ];
+        Assert.Equal(
+            [
+                "4 × Forest: no art chosen, so only its name will be printed",
+                "1 × Island: only a small preview picture, so it may print blurry",
+                "1 × Card back: its picture can't be found on this computer, so only its name will be printed",
+            ],
+            OpenExport(4).FindAll(".problems li").Select(row => row.TextContent));
+    }
+
+    [Fact]
     public void Too_many_cards_for_one_order_must_be_split()
     {
         var screen = OpenExport(613);

@@ -175,6 +175,32 @@ public sealed class MpcExporterTests : IDisposable
         Assert.Contains("- 3 x Forest", await File.ReadAllTextAsync(Path.Combine(folder.Path, "Checklist.txt"), Cancel));
     }
 
+    [Fact]
+    public async Task The_checklist_says_what_is_wrong_with_each_card()
+    {
+        _library.Keys.Add("small");
+        var project = Project.Create("Deck").AddCards("Forest", 2).AddCards("Island").AddCards("Swamp").AddCards("swamp").AddCards("Swamp").AddCards("Plains").AddCards("Star");
+        ArtRef?[] art =
+        [
+            null, null,
+            new(ArtKind.Drive, "x", "x", PreviewKey: "small"),
+            new(ArtKind.Drive, "y", "y"), new(ArtKind.Drive, "y", "y", PreviewKey: "deleted"), new(ArtKind.Drive, "y", "y", "deleted", "small"),
+            Art("good"), CardBacks.Star,
+        ];
+        project = project with { Cards = [.. project.Cards.Zip(art, (c, a) => c with { Art = a })], Back = new ArtRef(ArtKind.Upload, "z", "z", PreviewKey: "small") };
+
+        var folder = Assert.Single(await Export(project));
+
+        Assert.Equal(
+            [
+                "- 2 x Forest: no art chosen, so only its name will be printed",
+                "- 1 x Island: only a small preview picture, so it may print blurry",
+                "- 3 x Swamp: its picture can't be found on this computer, so only its name will be printed",
+                "- 1 x Card back: only a small preview picture, so it may print blurry",
+            ],
+            (await File.ReadAllLinesAsync(Path.Combine(folder.Path, "Checklist.txt"), Cancel)).Where(l => l.StartsWith("- ", StringComparison.Ordinal)));
+    }
+
     private sealed class ProgressTo(Action<MpcProgress> onReport) : IProgress<MpcProgress>
     {
         public void Report(MpcProgress value) => onReport(value);

@@ -65,6 +65,25 @@ public sealed class PrintWindowTests : BunitContext
     }
 
     [Fact]
+    public async Task Each_problem_is_a_row_and_backs_are_checked_only_when_they_are_printed()
+    {
+        ArtRef preview = new(ArtKind.Drive, "a", "A", PreviewKey: "small"), notFetched = new(ArtKind.Drive, "b", "B"), lost = new(ArtKind.Drive, "c", "C", "gone");
+        await _workspace.EditAsync(p => p.AddCards("Forest", 2).AddCards("Island").AddCards("island").AddCards("Swamp").AddCards("Plains"));
+        ArtRef?[] art = [null, null, preview, notFetched, lost, CardBacks.Star];
+        await _workspace.EditAsync(p => p with { Cards = [.. p.Cards.Zip(art, (c, a) => c with { Art = a })], Back = lost });
+        await _workspace.EditAsync(p => p with { Cards = p.Cards.SetItem(5, p.Cards[5] with { Back = preview }) });
+
+        string[] fronts = ["2 × Forest: no art chosen", "2 × Island: full-size art hasn't been downloaded", "Swamp: its art file is missing"];
+        var window = Render<PrintWindow>(p => p.Add(w => w.Workspace, _workspace));
+        Assert.Equal(fronts, Rows());
+
+        window.Find("input[type=checkbox]").Change(true);
+        Assert.Equal([.. fronts, "Card back: its art file is missing", "Back of Plains: full-size art hasn't been downloaded"], Rows());
+
+        IEnumerable<string> Rows() => window.FindAll(".notice li").Select(row => row.TextContent);
+    }
+
+    [Fact]
     public async Task An_empty_project_is_explained()
     {
         var window = await Open(card: null);
