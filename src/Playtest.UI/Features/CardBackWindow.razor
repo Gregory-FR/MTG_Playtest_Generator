@@ -141,9 +141,7 @@
         try
         {
             using var stream = Library.OpenRead(key);
-            var start = new byte[64];
-            var length = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
-            if (ImageHeader.TryRead(start.AsSpan(0, length)) is not { } image)
+            if (ImageHeader.TryReadPng(stream) is not { } image)
                 return [];
             var fit = PrintFit.Of(image.Width, image.Height, Card);
             var warnings = new List<string>();

@@ -50,9 +50,7 @@ else
         {
             if ((Art.LibraryKey ?? Art.PreviewKey) is not { } key || !Library.Contains(key)) return card;
             using var stream = Library.OpenRead(key);
-            var start = new byte[64];
-            var read = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
-            return ImageHeader.TryRead(start.AsSpan(0, read)) is { } image
+            return ImageHeader.TryReadPng(stream) is { } image
                 ? new CardFormat("Art", card.WidthMm, Math.Round(card.WidthMm * Math.Clamp((double)image.Height / image.Width, .2, 5), 1), 0)
                 : card;
         }

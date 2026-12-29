@@ -16,6 +16,13 @@ public readonly record struct ImageHeader(ImageKind Kind, int Width, int Height)
     public static ImageHeader? TryRead(ReadOnlySpan<byte> file) =>
         ReadPng(file) ?? ReadJpeg(file) ?? ReadWebP(file);
 
+    /// <summary>For the library's own pictures, which are all PNG and give their size in the first few bytes.</summary>
+    public static ImageHeader? TryReadPng(Stream file)
+    {
+        Span<byte> start = stackalloc byte[64];
+        return ReadPng(start[..file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)]);
+    }
+
     private static ImageHeader? ReadPng(ReadOnlySpan<byte> f)
     {
         if (f.Length < 33 || !f.StartsWith(PngSignature) || !f[12..16].SequenceEqual("IHDR"u8))

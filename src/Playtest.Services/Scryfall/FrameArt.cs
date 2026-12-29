@@ -31,7 +31,7 @@ public sealed class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDa
         if (await FaceAsync(cardName, cancel) is not { } face) return [];
         if (await ArtOfAsync(cardName, current, cancel) is not { } art) return [];
 
-        var (width, height) = await SizeAsync(await FetchArtAsync(art, cancel), cancel);
+        var (width, height) = SizeOf(await FetchArtAsync(art, cancel));
         return [.. renderer.RealStylesFor(face)
             .Select(s => new ArtOption(
                 RefFor(s, art, cardName), $"{s.Name} frame",
@@ -133,11 +133,9 @@ public sealed class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDa
         return library.Contains(picture) ? picture : throw new OutsideServiceException("The picture on this card isn't on this PC. Choose it again.");
     }
 
-    private async Task<(int Width, int Height)> SizeAsync(string key, CancellationToken cancel)
+    private (int Width, int Height) SizeOf(string key)
     {
-        await using var stream = library.OpenRead(key);
-        var start = new byte[64];
-        var read = await stream.ReadAtLeastAsync(start, start.Length, throwOnEndOfStream: false, cancel);
-        return ImageHeader.TryRead(start.AsSpan(0, read)) is { } image ? (image.Width, image.Height) : throw new ImageRejectedException(ImageRejection.NotAnImage);
+        using var stream = library.OpenRead(key);
+        return ImageHeader.TryReadPng(stream) is { } image ? (image.Width, image.Height) : throw new ImageRejectedException(ImageRejection.NotAnImage);
     }
 }

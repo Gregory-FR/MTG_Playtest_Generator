@@ -96,9 +96,7 @@ public sealed partial class DriveDownloads(AllowedHttp previews, AllowedHttp fil
     private FetchedImages.Image Measure(string key)
     {
         using var stream = library.OpenRead(key);
-        var start = new byte[64];
-        var read = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
-        return ImageHeader.TryRead(start.AsSpan(0, read)) is { } header
+        return ImageHeader.TryReadPng(stream) is { } header
             ? new FetchedImages.Image(key, header.Width, header.Height)
             : throw new ImageRejectedException(ImageRejection.Damaged);
     }

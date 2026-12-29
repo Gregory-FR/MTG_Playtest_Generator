@@ -18,12 +18,10 @@ public sealed class DownloadedImages(IEnumerable<FetchedImages> lists, string li
         try
         {
             if (!Directory.Exists(libraryFolder)) return found;
-            var start = new byte[64];
             foreach (var file in new DirectoryInfo(libraryFolder).EnumerateFiles("*.png").Where(f => f.LastWriteTimeUtc < _opened))
             {
                 using var stream = file.OpenRead();
-                var read = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
-                if (ImageHeader.TryRead(start.AsSpan(0, read)) is { } image && (image.Width, image.Height) == FrameArt.PreviewSize)
+                if (ImageHeader.TryReadPng(stream) is { } image && (image.Width, image.Height) == FrameArt.PreviewSize)
                     found.Add(Path.GetFileNameWithoutExtension(file.Name));
             }
         }
