@@ -1,7 +1,7 @@
-// Turns cards over on the sheet. It only ever draws on top, so the sheet itself is never touched or held up.
+// Only draws on top, so the sheet itself is never held up.
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const most = 24; // at once, so a big change stays smooth
-const turning = new Map(); // the place on a sheet to how to stop what is turning there
+const turning = new Map(); // from the place on a sheet to what stops the turn there
 let watcher = null;
 
 export function start() {
@@ -16,7 +16,6 @@ export function stop() {
     for (const end of [...turning.values()]) end();
 }
 
-/** All the way round and back to the same picture, for a card that was just chosen. */
 export function spin(card) {
     const image = card?.querySelector("image");
     if (image) flip(image, image.getAttribute("href"), image.getAttribute("href"), 0);
@@ -27,7 +26,7 @@ const isBack = image => image.closest(".back-side") !== null;
 
 function changed(changes) {
     if (calm.matches) return;
-    const before = new Map(), after = new Map(); // by place
+    const before = new Map(), after = new Map();
     const note = (to, sheet, image, what) => {
         const place = placeOf(sheet, image);
         if (!to.has(place)) to.set(place, what);
@@ -58,17 +57,15 @@ function changed(changes) {
     }
 }
 
-/**
- * @param from What the card showed, or null if it had no picture, which then turns up from its back.
- * @param isHalf Turns over once, from one picture to the other. Otherwise the card's back is seen on the way round.
- */
+// from: null if the card had no picture, which then turns up from its back.
+// isHalf: turns over once. Otherwise the back is seen on the way round.
 function flip(image, from, to, delay, isHalf = false) {
     const sheet = image.closest("svg"), scroller = image.closest(".sheets");
     const back = document.getElementById("card-back")?.src;
     if (calm.matches || !sheet || !scroller || !back || (from === null && isBack(image))) return false;
     from ??= back;
 
-    // Only the part up to the cut line turns, with its round corners.
+    // Only the part inside the cut line turns.
     const box = image.getBoundingClientRect(), room = scroller.getBoundingClientRect();
     if (box.bottom < room.top || box.top > room.bottom || box.right < room.left || box.left > room.right) return false;
     const key = placeOf(sheet, image);

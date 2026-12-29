@@ -172,14 +172,14 @@
     private CardPreview _preview = null!;
 
     private CustomCard _card = null!;
-    private CustomCard? _saved; // how the card was when it was last safe to close, or null if it never was
+    private CustomCard? _saved; // the card when it was last safe to close, or null if it never was
     private bool _isBack;
 
     private DrawnCard? _drawn;
     private string? _picture;
     private bool _previewFailed;
 
-    // Art that so far has only a small copy, which is fine on screen but not in print.
+    // Art with only a small copy so far, which is fine on screen but not in print.
     private string? _smallArtKey;
     private ArtRef? _artToPull; // null once its full-size copy is here
     private bool _isPulling;
@@ -242,7 +242,7 @@
         _focusQuestion = false;
         try
         {
-            // Back to the window once answered, or keys such as Escape would go nowhere.
+            // Or keys such as Escape would go nowhere.
             await (_question is null ? _window : _questionBox).FocusAsync();
         }
         catch (JSException) { } // it changed again meanwhile
@@ -263,7 +263,7 @@
 
     private async Task StartTyping(CardPart part)
     {
-        // The card has to hear about the latest edit first, which happens once this handler lets go.
+        // The card only hears about the latest edit once this handler lets go.
         StateHasChanged();
         await Task.Yield();
         _editor?.Edit(part);
@@ -296,8 +296,6 @@
         action();
         return Task.CompletedTask;
     }
-
-    // Faces
 
     private void AddSecondFace()
     {
@@ -335,7 +333,7 @@
         Redraw();
     }
 
-    /// <summary>The symbol of the printing the art is from, or else of the usual one.</summary>
+    // The symbol of the printing the art is from, or else the usual one.
     private async Task FindOwnSymbol(string usual)
     {
         ChooseSymbol(_ownSymbol = usual);
@@ -353,15 +351,13 @@
         _ownSymbol = found;
     }
 
-    /// <summary>The face in the frame it had, if that is a real one its kind of card can have, or else in the usual real frame.</summary>
+    // The frame it had, if its kind of card can have it, or else the usual real one.
     private CustomFace InRealFrame(CustomFace face, string? had)
     {
         if (Renderer.Styles.Any(s => s.Id == had && !s.IsReal)) return face; // a plain frame was chosen
         var fitting = Renderer.RealStylesFor(face).ToArray();
         return (fitting.FirstOrDefault(s => s.Id == had) ?? fitting.FirstOrDefault()) is { } style ? face with { Style = style.Id } : face;
     }
-
-    // Real cards
 
     private async Task LookUp()
     {
@@ -404,8 +400,6 @@
         }
     }
 
-    // Art
-
     private async Task AddArt(InputFileChangeEventArgs e)
     {
         var isBack = _isBack;
@@ -416,7 +410,7 @@
             var key = await Library.AddAsync(file, _closing.Token);
             _artMessage = null;
 
-            // The card may have been flipped while the picture was being checked.
+            // The card may have been flipped meanwhile.
             if (isBack == _isBack)
                 Edit(Face with { ArtKey = key, Crop = ArtCrop.Automatic });
             else if (isBack)
@@ -435,12 +429,12 @@
         }
     }
 
-    /// <summary>True while this face shows the chosen art, but only a preview of it, or nothing if even that didn't arrive.</summary>
+    // Also true if not even the preview arrived.
     private bool NeedsFullArt => _artToPull is not null && Face.ArtKey == _smallArtKey;
 
     private IArtFinder? SmallArtFinder => _artToPull is { } art ? Finders.FirstOrDefault(f => f.Handles(art)) : null;
 
-    /// <summary>For art chosen before its preview had arrived.</summary>
+    // For art chosen before its preview had arrived.
     private async Task ShowPreviewOf(ArtRef art)
     {
         try
@@ -463,7 +457,7 @@
         try
         {
             var full = (await finder.PullFullSizeAsync(art, _closing.Token)).LibraryKey!;
-            // Other edits may have been made meanwhile, so only the picture is swapped, wherever it is still used.
+            // Only the picture is swapped, as other edits may have been made meanwhile.
             ChangeQuietly(_card with { Front = Swap(_card.Front), Back = _card.Back is { ArtKey: not null } back ? Swap(back) : _card.Back });
             (_artToPull, _artMessage) = (null, null);
             Redraw();
@@ -481,7 +475,7 @@
         }
     }
 
-    /// <summary>Changes the card by itself, which alone is no reason to ask about saving.</summary>
+    // No reason by itself to ask about saving.
     private void ChangeQuietly(CustomCard card)
     {
         if (!HasUnsavedEdits) _saved = card;
@@ -493,8 +487,6 @@
         if (double.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var percent))
             Edit(Face with { Crop = Face.Crop.ByHand(_drawn?.Art) with { Zoom = percent / 100, IsAutomatic = false } });
     }
-
-    // Library
 
     private async Task SaveToLibrary()
     {
@@ -534,8 +526,6 @@
             Flip(false);
         });
     }
-
-    // Finishing
 
     private async Task AskToAdd()
     {
@@ -589,7 +579,7 @@
                 return second is null ? replaced : replaced.AddFinished([second], 1);
             });
 
-            // Kept in the library as well, or the text could never be changed again.
+            // Kept in the library too, or its text could never be changed again.
             if (await TrySave())
                 await OnClose.InvokeAsync();
             else

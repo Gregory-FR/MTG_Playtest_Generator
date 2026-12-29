@@ -1,12 +1,11 @@
-// Keyboard shortcuts for the whole window. Typing in a box keeps the box's own undo.
 const withCtrl = { a: "add", k: "add", i: "import", s: "save", o: "open", p: "print", y: "redo", z: "undo" };
 const alone = { b: "backs", c: "create", "?": "help" };
 let listening = null;
 
-// Typing in these boxes replaces what is suggested there.
+// Typing then replaces what is suggested there.
 const select = e => e.target instanceof HTMLInputElement && e.target.matches("[data-select]") && e.target.select();
 
-// Puts what was copied in the list box. Nothing is added until Enter is pressed.
+// Nothing is added until Enter is pressed.
 async function paste(app) {
     const box = document.getElementById("add-list");
     if (!box) return;
@@ -20,10 +19,10 @@ async function paste(app) {
     }
     const problem = !text.trim() ? "import-empty" : text.length > box.maxLength ? "import-too-long" : null;
     if (!problem) {
-        // Typed in rather than set, so Ctrl+Z in the box brings back what was there.
+        // Typed in, so Ctrl+Z in the box brings back what was there.
         box.focus();
         box.select();
-        // The browser announces every line on its own, each time with the whole text. Once at the end is enough.
+        // The browser announces every line with the whole text. Once at the end is enough.
         const hush = e => e.stopImmediatePropagation();
         window.addEventListener("input", hush, true);
         try {
@@ -52,14 +51,14 @@ export function start(app) {
             if (!e.repeat) form.requestSubmit();
             return;
         }
-        // These move through the names, so they shouldn't move the cursor in the box too.
+        // Or the cursor in the box would move too.
         if ((key === "arrowdown" || key === "arrowup") && e.target instanceof Element && e.target.id === "add-card") e.preventDefault();
         let action = (ctrl ? withCtrl : alone)[key];
         if (ctrl && e.shiftKey) action = key === "z" ? "redo" : null;
         if (!action) return;
         const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
-        if (typing && (!ctrl || key === "a" || action === "undo" || action === "redo")) return;
-        e.preventDefault(); // or the browser would open its own print, save or open window
+        if (typing && (!ctrl || key === "a" || action === "undo" || action === "redo")) return; // the box has its own undo
+        e.preventDefault(); // or the browser would open its own window
         if (action === "add") { // done here, so no letter typed straight after it is lost
             const box = document.querySelector(".dialog") ? null : document.getElementById("add-card");
             box?.focus();

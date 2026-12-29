@@ -56,7 +56,7 @@
     [Parameter] public EventCallback OnCheck { get; set; }
     [Parameter] public EventCallback OnRemove { get; set; }
 
-    /// <summary>Puts the focus back on the button just used, or its partner at either end of the list.</summary>
+    /// <summary>On the button just used, or its partner at either end of the list.</summary>
     public ValueTask FocusMoveAsync(int by) => (by < 0 ? !IsFirst : IsLast) ? _up.FocusAsync() : _down.FocusAsync();
 
     private Task ChangeKind(ChangeEventArgs e) =>

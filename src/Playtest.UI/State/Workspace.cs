@@ -4,7 +4,6 @@ using Playtest.Core.Settings;
 
 namespace Playtest.UI.State;
 
-/// <summary>What the screens share: the open project, the app settings and the saving rules.</summary>
 public sealed class Workspace(IProjectStore projects, ISettingsStore settingsStore)
 {
     private ProjectHistory _history = new(Project.Create());
@@ -18,10 +17,8 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
     public bool CanUndo => _history.CanUndo;
     public bool HasUnsavedChanges => _history.HasUnsavedChanges;
 
-    /// <summary>False until this project has been saved for the first time.</summary>
     public bool HasBeenSaved { get; private set; }
 
-    /// <summary>Something went wrong that the person should know about.</summary>
     public string? Problem { get; private set; }
 
     public async Task StartAsync()
@@ -39,7 +36,7 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
         Begin(new ProjectHistory(Settings.NewProject()), saved: false);
         try
         {
-            // Unsaved work simply comes back, still unsaved. New is there for anyone who doesn't want it.
+            // Unsaved work simply comes back, still unsaved.
             if (await projects.LoadRecoveryAsync() is { } unsaved)
                 Begin(ProjectHistory.OfUnsavedWork(Settings.WithNewBack(unsaved)), saved: (await projects.ListAsync()).Any(p => p.Id == unsaved.Id));
         }
@@ -83,10 +80,10 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
         return true;
     }
 
-    /// <summary>Saves under a new name. The original stays as it was last saved.</summary>
+    /// <summary>The original stays as it was last saved.</summary>
     public async Task<bool> SaveAsAsync(string name)
     {
-        // A project that was never saved has no original to protect, so it is just named.
+        // Never saved, so there is no original to protect and it is just named.
         var (history, project) = (_history, Project);
         var next = HasBeenSaved ? project.CopyAs(name) : project.Rename(name);
         if (!await TryAsync(() => projects.SaveAsync(next), "The project couldn't be saved."))
@@ -137,7 +134,7 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
         Notify();
     }
 
-    /// <summary>Changes paper and cutter settings here, and for new projects from now on.</summary>
+    /// <summary>Also for new projects from now on.</summary>
     public async Task SetPrintSetupAsync(Core.Layout.PaperSize paper, Core.Layout.CutterProfile cutter)
     {
         await EditAsync(p => p.Paper == paper && p.Cutter == cutter ? p : p with { Paper = paper, Cutter = cutter });
@@ -146,7 +143,7 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
 
     public Task SetDarkAsync(bool isDark) => KeepSettingsAsync(Settings with { IsDark = isDark });
 
-    /// <summary>Changes the card back here, and for new projects from now on.</summary>
+    /// <summary>Also for new projects from now on.</summary>
     public async Task SetBackAsync(ArtRef back)
     {
         const int maxRemembered = 12;
@@ -154,7 +151,7 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
         var uploaded = Settings.UploadedBacks;
         if (back.Kind == ArtKind.Upload && uploaded.All(b => b.LibraryKey != back.LibraryKey))
             uploaded = [back, .. uploaded.Take(maxRemembered - 1)];
-        // Without its picture if that can be fetched again, as it may be deleted before the next project is made.
+        // Without a picture that can be fetched again, as it may be deleted before the next project is made.
         var next = back.CanBeFetchedAgain ? back with { LibraryKey = null, PreviewKey = null } : back;
         await KeepSettingsAsync(Settings with { DefaultBack = next, IsBackChosen = true, UploadedBacks = uploaded });
     }
@@ -162,12 +159,12 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
     private async Task KeepSettingsAsync(AppSettings settings)
     {
         Settings = settings;
-        if (!_settingsAreDamaged) // never overwrite a file that might still be rescued
+        if (!_settingsAreDamaged) // a damaged file might still be rescued
             await TryAsync(() => settingsStore.SaveAsync(Settings), "Your settings couldn't be saved.");
         Notify();
     }
 
-    /// <summary>Changes the app-wide list of Drives. Returns false, and changes nothing, if it can't be saved.</summary>
+    /// <summary>False, with nothing changed, if it can't be saved.</summary>
     public async Task<bool> ChangeSourcesAsync(Func<ImmutableList<ArtSource>, ImmutableList<ArtSource>> change)
     {
         if (_settingsAreDamaged)
@@ -185,16 +182,16 @@ public sealed class Workspace(IProjectStore projects, ISettingsStore settingsSto
         return true;
     }
 
-    /// <summary>Notes where a fetched image is kept. It isn't a choice the person made, so it adds no undo step.</summary>
+    /// <summary>Adds no undo step, as the person didn't choose it.</summary>
     public Task KeepFetchedAsync(ArtRef fetched) => AmendAsync(p => p.KeepFetched(fetched));
 
-    /// <summary>Gives cards without art a first picture. Undo then removes a new card in one step, not its art first.</summary>
+    /// <summary>Undo then removes a new card in one step, not its art first.</summary>
     public Task FillArtAsync(string name, ArtRef art) => AmendAsync(p => p.FillArt(name, art));
 
     /// <summary>Everything undo and redo can bring back.</summary>
     public IEnumerable<Project> OtherSteps => _history.OtherSteps;
 
-    /// <summary>Notes that images were deleted, so that undo fetches them again.</summary>
+    /// <summary>So that undo fetches them again.</summary>
     public Task ForgetImagesAsync(IReadOnlySet<string> keys) => AmendAsync(p => p.ForgetImages(keys));
 
     private Task AmendAsync(Func<Project, Project> note)

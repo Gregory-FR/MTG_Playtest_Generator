@@ -1,4 +1,4 @@
-/* Cards turning over, drawn by FlipBack.razor.js above the sheets but below the popup. */
+/* Made by FlipBack.razor.js, above the sheets but below the popup. */
 .flip-stage { position: fixed; z-index: 1; overflow: hidden; pointer-events: none; }
 .flip-spot { position: absolute; perspective: 60rem; }
 .flip-card { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }

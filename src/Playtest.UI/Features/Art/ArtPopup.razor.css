@@ -6,7 +6,7 @@
 }
 .art-popup:focus { outline: none; }
 .art-popup p { margin: 0; font-size: .87rem; }
-/* Room is kept for every line, so the buttons stay under the pointer while the art changes. */
+/* Room for every line, so the buttons stay under the pointer while the art changes. */
 .art-words { display: grid; grid-template: auto auto / 1fr auto; column-gap: .5rem; min-height: 2.7rem; }
 .art-words strong, .art-words .hint { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .art-words .art-badge { grid-area: 1 / 2 / 3 / 3; }

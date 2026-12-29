@@ -112,7 +112,7 @@
     private void Check() => _warnings =
         [.. PrintCheck.Cards(Project, Library), .. _backs ? PrintCheck.Backs(Project, Library) : []];
 
-    // A stray click outside the window must not throw away a long export. The Cancel button can.
+    // A stray click outside the window must not throw away a long export. Cancel can.
     private Task TryClose() => _working is null ? OnClose.InvokeAsync() : Task.CompletedTask;
 
     private async Task SaveSheets()
@@ -129,7 +129,7 @@
                 Fail($"Backs can be moved by up to {CutterProfile.MaxBackOffsetMm} mm.");
                 return;
             }
-            // Remembered with the cutter settings, because it depends on the printer.
+            // Kept with the cutter settings, as it depends on the printer.
             var cutter = Project.Cutter with { BackOffsetXMm = _offsetX, BackOffsetYMm = _offsetY };
             if (cutter != Project.Cutter) await Workspace.SetPrintSetupAsync(Project.Paper, cutter);
         }

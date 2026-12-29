@@ -3,7 +3,6 @@
 @inject ICustomCardRenderer Renderer
 @inject ISetSymbols Symbols
 
-@* The set symbol at the end of the type line. It is the card's own until another is chosen. *@
 <div class="cc-group">
     <h3>Set symbol</h3>
     <div class="cc-symbol-now">
@@ -68,7 +67,7 @@
     [Parameter, EditorRequired] public string Symbol { get; set; } = "";
     [Parameter] public EventCallback<string> SymbolChanged { get; set; }
 
-    /// <summary>What the real card has. Empty when the card isn't a real one.</summary>
+    /// <summary>The real card's. Empty if it isn't a real one.</summary>
     [Parameter] public string Own { get; set; } = "";
 
     /// <summary>False when the card's frame doesn't print it.</summary>
@@ -133,7 +132,6 @@
             : found.Length > Most ? $"The first {Most} of {found.Length}. Type part of a set's name to find it." : null;
     }
 
-    /// <summary>Only the symbols on screen are downloaded, each once.</summary>
     private async Task DrawAsync()
     {
         if (_isDrawing) return;

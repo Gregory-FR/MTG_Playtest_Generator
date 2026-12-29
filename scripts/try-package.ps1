@@ -1,5 +1,4 @@
-# Extracts the zip somewhere new and uses it like a person would: starts it, opens the page in Edge
-# and waits for the card back, which takes the internet, the image worker and the disk to arrive.
+# Uses the zip like a person would. For a card back to arrive, the internet, the image worker and the disk must all work.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $place = Join-Path ([IO.Path]::GetTempPath()) "playtest try $([guid]::NewGuid().ToString('N'))"
@@ -23,7 +22,7 @@ try {
     for ($i = 0; $i -lt $files.Count; $i++) {
         $file = $files[$i]
         try { $answer = Invoke-WebRequest "$address/$file" -UseBasicParsing -TimeoutSec 10 } catch { throw "The page needs $file, which can't be fetched: $($_.Exception.Message)" }
-        # The components' own styles are in a stylesheet that another one imports.
+        # The components' own styles are imported by another stylesheet.
         if ($file -like '*.css') { $files += @([regex]::Matches([string]$answer.Content, "@import '([^']+)'") | ForEach-Object { $_.Groups[1].Value }) }
     }
     if (-not ($files -like '*.bundle.scp.css')) { throw "The components' own styles are missing." }

@@ -1,5 +1,4 @@
-@* One choice of art, once its picture has arrived. Finished cards are drawn as they will print;
-   art without a frame is shown whole, in its own shape. *@
+@* Art without a frame is shown whole, in its own shape. *@
 @using Playtest.Core.Images
 @inject CardPictures Pictures
 @inject IImageLibrary Library
@@ -35,7 +34,7 @@ else
 
     private string? Find() => ArtPreviews.HasPicture(Art) ? Pictures.For(Art, Name, _shape, 0) : null;
 
-    // Every picture that finishes is announced to everyone, so only redraw for this one.
+    // Every finished picture is announced to everyone.
     private void OnPicturesChanged() => InvokeAsync(() =>
     {
         if (_picture is not null || Find() is not { } picture) return;

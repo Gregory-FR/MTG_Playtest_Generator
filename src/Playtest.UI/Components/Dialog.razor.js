@@ -1,4 +1,4 @@
-// A button can take itself away or switch itself off when pressed. The focus would then leave the window, and Escape would go nowhere.
+// A pressed button that goes away or is switched off drops the focus, and Escape would then go nowhere.
 export function keepFocus(dialog) {
     if (!dialog) return; // closed already
     const isLost = () => document.activeElement === document.body || document.activeElement?.matches(":disabled");

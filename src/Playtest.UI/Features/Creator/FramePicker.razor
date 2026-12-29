@@ -3,7 +3,6 @@
 @implements IDisposable
 @inject ICustomCardRenderer Renderer
 
-@* Every frame style, with a small picture in this card's colour and art. *@
 <div class="cc-styles">
     @foreach (var style in In(StyleGroup.Main))
     {
@@ -27,18 +26,18 @@
 @code {
     private readonly Dictionary<string, string> _pictures = [];
 
-    /// <summary>What each style's small picture shows: this colour, these letters and this art.</summary>
+    // The colour, letters and art each small picture shows.
     private readonly Dictionary<string, (CardColour, string, string?)> _drawnFor = [];
     private readonly CancellationTokenSource _closing = new();
     private bool _isDrawing;
 
-    // Most of the time goes on downloads, so a few go on together.
+    // Most of the time goes on downloads.
     private const int AtOnce = 3;
 
     [Parameter, EditorRequired] public CustomFace Face { get; set; } = null!;
     [Parameter] public EventCallback<CustomFace> FaceChanged { get; set; }
 
-    /// <summary>Real frames first. One that's no longer offered stays for a card that uses it.</summary>
+    // A frame no longer offered stays for a card that uses it.
     private IEnumerable<FrameStyleInfo> Styles => Renderer.Styles.Where(s => !s.IsRetired || s.Id == Face.Style).OrderByDescending(s => s.IsReal);
 
     private enum StyleGroup { Main, Showcase, Kinds, Plain }
@@ -46,7 +45,7 @@
     private static readonly (StyleGroup, string)[] MoreStyles =
         [(StyleGroup.Showcase, "Showcase frames"), (StyleGroup.Kinds, "Frames for planeswalkers, sagas and tokens"), (StyleGroup.Plain, "Plain frames")];
 
-    // Small pictures are only made for groups that are open, as each real frame has to be downloaded.
+    // Only open groups are drawn, as each real frame has to be downloaded.
     private readonly HashSet<StyleGroup> _openGroups = [StyleGroup.Main];
 
     private IEnumerable<FrameStyleInfo> In(StyleGroup group) => Styles.Where(s => GroupOf(s) == group);
@@ -85,7 +84,6 @@
         @NameOf(style)
     </label>;
 
-    /// <summary>Small pictures of every frame style with this card's colour and art.</summary>
     private async Task DrawAsync()
     {
         if (_isDrawing) return;
@@ -96,7 +94,7 @@
         }
         catch (Exception e) when (e is OperationCanceledException or IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            // The names of the styles are enough to choose by.
+            // The names are enough to choose by.
         }
         finally
         {
@@ -105,7 +103,7 @@
 
         async Task DrawSomeAsync()
         {
-            // The next one is worked out each time, so a change of colour or a group just opened is seen to at once.
+            // Worked out each time, so a new colour or a group just opened is seen to at once.
             while (Styles.FirstOrDefault(s => _openGroups.Contains(GroupOf(s)) && (!_drawnFor.TryGetValue(s.Id, out var had) || had != Look())) is { } style)
             {
                 var look = Look();
@@ -113,10 +111,10 @@
                 try
                 {
                     var drawn = await Renderer.DrawAsync(Sample(style.OnlyFor ?? style.Id) with { Style = style.Id, Colour = look.Colour, ManaCost = look.Letters, ArtKey = look.ArtKey }, 60, _closing.Token);
-                    if (_drawnFor[style.Id] == look) // or else a newer picture of it is on its way
+                    if (_drawnFor[style.Id] == look) // or else a newer one is on its way
                         _pictures[style.Id] = Text.ImageAddress(drawn.Png);
                 }
-                catch (Exception e) when (e is OutsideServiceException or ImageRejectedException) { } // a real frame that can't be downloaded now; the rest still can be drawn
+                catch (Exception e) when (e is OutsideServiceException or ImageRejectedException) { } // it can't be downloaded now, but the rest can still be drawn
                 StateHasChanged();
             }
         }
@@ -124,7 +122,7 @@
         (CardColour Colour, string Letters, string? ArtKey) Look() => (CardColours.For(Face), ManaText.ColoursIn(Face.ManaCost), Face.ArtKey);
     }
 
-    /// <summary>Some of the app's own frames share a name with a real one.</summary>
+    // Some of the app's own frames share a name with a real one.
     private string NameOf(FrameStyleInfo style) => !style.IsReal && Renderer.Styles.Any(s => s.IsReal && s.Name == style.Name) ? $"{style.Name} (plain)" : style.Name;
 
     private static CustomFace Sample(string style) => style switch

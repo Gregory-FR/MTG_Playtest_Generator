@@ -1,4 +1,3 @@
-@* Choosing art: the popup beside a card on the sheet, and the gallery it opens. *@
 @using Playtest.Core.Cards
 @using Playtest.Core.Images
 @inject IEnumerable<IArtFinder> Finders
@@ -38,10 +37,9 @@ else if (_search is not null && Card is { } card)
     private Guid _opening;
     private bool _allCopies;
 
-    // Where to put a popup that has not been placed yet.
+    // Until the popup has been placed.
     private (double X, double Y, bool ByKeyboard)? _place;
 
-    // Where a card was right-clicked, while its menu is open.
     private (double X, double Y, Func<Task<Stream>>? Dropped)? _menu;
 
     // The card whose popup the script is looking after.
@@ -49,13 +47,12 @@ else if (_search is not null && Card is { } card)
 
     [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
 
-    /// <summary>True while another window is open over the sheet.</summary>
+    /// <summary>Another window is open over the sheet.</summary>
     [Parameter] public bool IsBlocked { get; set; }
 
-    /// <summary>Art without a frame was chosen. It is already on the card as plain art.</summary>
+    /// <summary>It is already on the card, as plain art.</summary>
     [Parameter] public EventCallback<(Guid CardId, ArtOption Option, bool AllCopies)> OnNeedsFrame { get; set; }
 
-    /// <summary>The card creator should open with this.</summary>
     [Parameter] public EventCallback<Creator.CreateCardStart> OnEdit { get; set; }
 
     public bool IsGalleryOpen { get; private set; }
@@ -65,7 +62,7 @@ else if (_search is not null && Card is { } card)
     private CardEntry? Card => Workspace.Project.Cards.Find(c => c.Id == _cardId);
     private int Copies => Workspace.Project.CopiesOf(_cardId).Count;
 
-    // Everything done in one visit to the popup undoes together.
+    // One visit to the popup undoes in one step.
     private string MergeKey => $"art:{_opening}";
 
     protected override void OnInitialized() => Workspace.Changed += OnWorkspaceChanged;
@@ -96,7 +93,6 @@ else if (_search is not null && Card is { } card)
         }
     }
 
-    /// <summary>Called by the script, as are the others marked like it.</summary>
     [JSInvokable]
     public async Task OpenPopup(string cardId, double x, double y, bool byKeyboard)
     {
@@ -111,8 +107,7 @@ else if (_search is not null && Card is { } card)
     [JSInvokable]
     public void OpenMenu(string cardId, double x, double y) => OpenMenu(cardId, x, y, null);
 
-    /// <summary>A picture was dropped on a card. The menu shows how it goes.</summary>
-    /// <param name="picture">Null if it wasn't a file, such as a picture dragged off some web pages.</param>
+    /// <summary>The picture is null if it wasn't a file, such as one dragged off some web pages.</summary>
     [JSInvokable]
     public void DropPicture(string cardId, double x, double y, IJSStreamReference? picture) => OpenMenu(cardId, x, y, async () =>
         picture is null ? throw new OutsideServiceException("That wasn't a picture file. Save the picture to this PC first, then drop it here.")
@@ -127,7 +122,7 @@ else if (_search is not null && Card is { } card)
         StateHasChanged();
     }
 
-    private Task CloseMenuAsync() => CloseGalleryAsync(); // the focus goes back to the card in the same way
+    private Task CloseMenuAsync() => CloseGalleryAsync(); // also puts the focus back on the card
 
     private async Task GalleryFromMenuAsync()
     {
@@ -153,7 +148,7 @@ else if (_search is not null && Card is { } card)
         return search;
     }
 
-    /// <summary>Frames are drawn around the art a card had when the search began, so look again if it has changed.</summary>
+    // Frames are drawn around the art the card had when the search began.
     private bool IsOutOfDate(CardEntry card) =>
         card.Art is { Kind: ArtKind.Scryfall } art && !art.IsSameArt(_search?.Start);
 
@@ -167,7 +162,6 @@ else if (_search is not null && Card is { } card)
             await UseAsync(first.Art, _allCopies, MergeKey);
     }
 
-    /// <summary>Back to the art the card had when the search began, or else the first there is.</summary>
     private async Task LeaveFramesAsync()
     {
         if (_search is not { } search) return;
@@ -245,7 +239,7 @@ else if (_search is not null && Card is { } card)
 
     private void OnWorkspaceChanged() => InvokeAsync(() =>
     {
-        if (Card is null) Forget(); // it was removed, or another project was opened
+        if (Card is null) Forget(); // removed, or another project was opened
         StateHasChanged();
     });
 
@@ -261,7 +255,7 @@ else if (_search is not null && Card is { } card)
                 await _script.DisposeAsync();
             }
         }
-        catch (JSDisconnectedException) { } // the window has already gone
+        catch (JSDisconnectedException) { }
         _self?.Dispose();
     }
 }

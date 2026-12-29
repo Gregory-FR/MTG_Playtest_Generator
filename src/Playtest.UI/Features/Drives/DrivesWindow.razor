@@ -85,7 +85,7 @@
     private bool _isWarning;
     private CancellationTokenSource? _work;
 
-    // A Drive that has been read but not added yet.
+    // Read but not added yet.
     private DriveIndex? _found;
     private ArtSourceKind _kind;
     private IReadOnlyList<DriveFile> _sample = [];
@@ -225,7 +225,7 @@
         Say($"{doing}…");
         var progress = new Progress<DriveProgress>(p =>
         {
-            if (_work != stop) return; // a late report after the work has finished
+            if (_work != stop) return; // reported after the work finished
             Say($"{doing}… {p.Files} files in {(p.Folders == 1 ? "1 folder" : $"{p.Folders} folders")} so far.");
             StateHasChanged();
         });

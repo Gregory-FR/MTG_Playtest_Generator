@@ -1,4 +1,3 @@
-@* Every choice of art for one card. *@
 @using Playtest.Core.Cards
 @inject IJSRuntime JS
 @implements IAsyncDisposable
@@ -68,7 +67,7 @@
         return Task.CompletedTask;
     }
 
-    // A quick Escape can arrive here before the question has taken the focus.
+    // A quick Escape can arrive before the question has taken the focus.
     private Task CloseFront() => _asking is null ? OnClose.InvokeAsync() : KeepLooking();
 
     private async Task KeepLooking()
@@ -92,7 +91,6 @@
         }
     }
 
-    /// <summary>Called by the script with the tiles now in or near view.</summary>
     [JSInvokable]
     public void OnVisible(string[] ids)
     {
@@ -110,7 +108,7 @@
                 await _script.DisposeAsync();
             }
         }
-        catch (JSDisconnectedException) { } // the window has already gone
+        catch (JSDisconnectedException) { }
         _self?.Dispose();
     }
 }

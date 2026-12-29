@@ -5,12 +5,11 @@ using Playtest.Core.Projects;
 
 namespace Playtest.UI.Features.Art;
 
-/// <summary>Gets small pictures of art for the screen, and remembers them while the app is open.</summary>
 public sealed class ArtPreviews(IEnumerable<IArtFinder> finders, IImageLibrary library)
 {
     private readonly ConcurrentDictionary<(ArtKind, string), ArtRef> _ready = new();
 
-    /// <summary>The same art with whatever images are here now.</summary>
+    /// <summary>The same art, with the images that are here now.</summary>
     public ArtRef Known(ArtRef art)
     {
         if (!art.CanBeFetchedAgain) return art;
@@ -20,10 +19,8 @@ public sealed class ArtPreviews(IEnumerable<IArtFinder> finders, IImageLibrary l
         string? Here(string? key) => key is not null && library.Contains(key) ? key : null;
     }
 
-    /// <summary>All art whose small picture was fetched while the app was open.</summary>
     public IEnumerable<ArtRef> Fetched => _ready.Values;
 
-    /// <summary>These images are gone from the library, so they are fetched again if they are wanted again.</summary>
     public void Forget(IReadOnlySet<string> keys)
     {
         foreach (var (art, ready) in _ready)
@@ -32,7 +29,7 @@ public sealed class ArtPreviews(IEnumerable<IArtFinder> finders, IImageLibrary l
 
     public static bool HasPicture(ArtRef art) => art.IsReadyToPrint || art.PreviewKey is not null;
 
-    /// <returns>The art with a picture, or why there isn't one.</returns>
+    /// <summary>Problem says why the art has no picture.</summary>
     public async Task<(ArtRef Art, string? Problem)> GetAsync(ArtRef art, CancellationToken cancel)
     {
         art = Known(art);

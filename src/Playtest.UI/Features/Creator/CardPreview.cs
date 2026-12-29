@@ -4,10 +4,7 @@ using Playtest.Core.Images;
 
 namespace Playtest.UI.Features.Creator;
 
-/// <summary>
-/// Redraws the preview as a card changes. It waits a moment for typing to settle and draws one
-/// at a time, always the newest, so an old picture can never replace a newer one.
-/// </summary>
+/// <summary>Draws one at a time, always the newest, so an old picture never replaces a newer one.</summary>
 internal sealed class CardPreview(ICustomCardRenderer renderer, Action<DrawnCard?> show)
 {
     public const double Dpi = 220;
@@ -17,7 +14,7 @@ internal sealed class CardPreview(ICustomCardRenderer renderer, Action<DrawnCard
     private bool _isDrawing;
     private int _subject;
 
-    /// <summary>Forgets drawings under way, because the window now shows a different face.</summary>
+    // Drops drawings under way, as the window now shows a different face.
     public void Restart() => _subject++;
 
     public async Task DrawAsync(CustomFace face)

@@ -1,4 +1,3 @@
-@* One choice in the gallery. Its picture is only fetched while it is in view. *@
 @using Playtest.Core.Cards
 @inject ArtPreviews Previews
 @implements IDisposable
@@ -37,7 +36,7 @@
     {
         if (!IsVisible)
         {
-            // Scrolled past. Give its place in the queue to the tiles being looked at.
+            // Scrolled past, so its place in the queue goes to the tiles in view.
             _fetching?.Cancel();
             _fetching = null;
             return;
@@ -50,7 +49,7 @@
             (_art, _problem) = await Previews.GetAsync(Option.Art, stop.Token);
             _isDone = true;
         }
-        catch (OperationCanceledException) { } // asked for again if it comes back into view
+        catch (OperationCanceledException) { } // asked for again once back in view
     }
 
     public void Dispose() => _fetching?.Cancel();

@@ -1,10 +1,9 @@
 .sheet { width: fit-content; margin: 0 auto 1.8rem; }
 .sheet svg { display: block; border-radius: 3px; box-shadow: var(--float); }
-/* The paper's edge tells whether the project is saved. */
 .sheet.unsaved svg { outline: 4px solid var(--unsaved); }
 .sheet.saved svg { outline: 4px solid var(--saved); }
 .sheet figcaption { text-align: center; color: var(--quiet); font-size: .87rem; margin-top: .7rem; }
-/* Inside a sheet, sizes are millimetres on the page. */
+/* Sizes inside a sheet are millimetres on the page. */
 .paper { fill: #fff; }
 .bleed { fill: #d6d1e1; }
 .face { fill: #efecf5; stroke: #bfb8cf; stroke-width: .3; }

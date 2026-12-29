@@ -1,5 +1,4 @@
-# Gets the latest version, starts the app and opens it in the browser. Run it by double-clicking Start.cmd.
-# Windows' own PowerShell reads this, so keep it to plain ASCII.
+# Run by Start.cmd. Windows' own PowerShell reads this, so keep it to plain ASCII.
 param([switch]$Updated)
 
 $address = 'http://localhost:5199'
@@ -7,7 +6,7 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 
 function Test-App { try { Invoke-WebRequest $address -UseBasicParsing -TimeoutSec 5 | Out-Null; $true } catch { $false } }
 
-# An older copy that is still running would be shown instead of the new one. Unsaved work is kept for Restore.
+# Or the older copy would be shown instead of the new one. Unsaved work is kept for Restore.
 if (Test-App) {
     Write-Host 'Closing the copy that is already running...'
     Get-Process -Name 'Playtest.Web', 'Playtest.Preview' -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -27,14 +26,13 @@ if (-not $Updated) {
         Write-Host 'Could not get the latest version, so this starts the one you already have.' -ForegroundColor Yellow
     }
     elseif ((git rev-parse HEAD) -ne $before) {
-        # This script may have changed too, so the new one takes over.
+        # This script may have changed too.
         & (Join-Path (Get-Location) 'Start.cmd') -Updated
         exit
     }
 }
 Write-Host "Version: $(git log -1 --abbrev=7 --format='%h, %cd, %s' --date=short)"
 
-# Opens the browser once the app answers.
 $opener = Start-Job -ArgumentList $address {
     param($address)
     for ($i = 0; $i -lt 300; $i++) {

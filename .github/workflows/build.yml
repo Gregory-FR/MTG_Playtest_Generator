@@ -1,4 +1,4 @@
-# Tests every change on Windows. A tag such as v0.1.0 also publishes the zip on the Releases page.
+# A tag such as v0.1.0 also publishes the zip on the Releases page.
 name: Build
 on:
   push:
@@ -15,7 +15,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      # Pinned to exact commits, as a tag can be moved to other code.
+      # Exact commits, as a tag can be moved to other code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

@@ -1,4 +1,3 @@
-@* What a right-click on a card offers. *@
 @using Playtest.Core.Images
 @inject ArtPreviews Previews
 @inject IImageLibrary Library
@@ -37,17 +36,16 @@
     [Parameter, EditorRequired] public CardEntry Card { get; set; } = null!;
     [Parameter] public double X { get; set; }
     [Parameter] public double Y { get; set; }
-    /// <summary>A picture to put on the card straight away.</summary>
+    /// <summary>Put on the card straight away.</summary>
     [Parameter] public Func<Task<Stream>>? Dropped { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnGallery { get; set; }
 
-    /// <summary>The card creator should open with this.</summary>
     [Parameter] public EventCallback<CreateCardStart> OnEdit { get; set; }
 
     private int Copies => Workspace.Project.CopiesOf(Card.Id).Count;
 
-    // A card made in the creator has text of its own, so it goes back there and not to the real card.
+    // Has text of its own, so the creator starts from that and not from the real card.
     private bool IsMadeHere => Card.Art is { Kind: ArtKind.Custom };
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -82,7 +80,7 @@
         {
             _isBusy = false;
         }
-        // The button pressed was switched off meanwhile and lost the focus, and Escape would go nowhere.
+        // The pressed button was switched off and lost the focus, so Escape would go nowhere.
         if (!_closing.IsCancellationRequested) await _menu.FocusAsync(preventScroll: true);
     }
 
@@ -127,7 +125,7 @@
         if (FinishedFace.SourceOf(Card.Art!) is not var (id, isSecond))
             throw new Core.Cards.OutsideServiceException("This card isn't in your card library, so it can't be changed.");
         var card = await Store.LoadAsync(id, _closing.Token);
-        // A second face is a card of its own on the sheet. Copies that stay as they are keep the saved card to themselves.
+        // A second face is a card of its own on the sheet. Copies left as they are keep the saved card.
         if (isSecond && card.Back is { } back)
             return CustomCard.Create() with { Front = back };
         return Copies > 1 && !_allCopies ? card with { Id = Guid.NewGuid() } : card;

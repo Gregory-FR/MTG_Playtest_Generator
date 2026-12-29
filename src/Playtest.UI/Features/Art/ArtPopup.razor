@@ -1,4 +1,4 @@
-@* A bigger look at one card, with arrows to change its art. ArtChooser.razor.js decides where it sits. *@
+@* ArtChooser.razor.js decides where it sits. *@
 @using Playtest.Core.Cards
 @inject ArtPreviews Previews
 @implements IDisposable
@@ -37,7 +37,7 @@
     }
     @if (OnTryFrames.HasDelegate)
     {
-        // Always there, because a popup that shrinks slips out from under the mouse and closes.
+        // Always there, as a popup that shrinks slips out from under the pointer and closes.
         <button type="button" title="@(IsFrame ? "Goes back to art from printed cards" : "Puts this card's art in other frames")"
                 @onclick="IsFrame ? OnLeaveFrames : OnTryFrames">@(IsFrame ? "Back to printings" : "Try other frames")</button>
     }
@@ -66,7 +66,6 @@
     [Parameter] public EventCallback<int> OnStep { get; set; }
     [Parameter] public EventCallback OnGallery { get; set; }
 
-    /// <summary>A picture arrived for this art.</summary>
     [Parameter] public Func<ArtRef, Task>? OnPicture { get; set; }
     [Parameter] public EventCallback<ArtOption> OnFrame { get; set; }
     [Parameter] public EventCallback OnTryFrames { get; set; }
@@ -90,7 +89,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        // Redrawn for many reasons, but the picture only needs fetching when the art is different.
+        // Redrawn for many reasons, not only for different art.
         if (Card.Art is not { } art || art.IsSameArt(_fetched)) return;
         _fetching?.Cancel();
         var stop = _fetching = new CancellationTokenSource();
@@ -103,7 +102,7 @@
             if (problem is null && ready != art && OnPicture is not null)
                 await OnPicture(ready);
 
-            // Have the next one waiting, so the arrow feels instant.
+            // So the arrow feels instant.
             if (Place is >= 0 and var i && Search.Options.Count > 1)
                 await Previews.GetAsync(Search.Options[(i + 1) % Search.Options.Count].Art, stop.Token);
         }

@@ -6,7 +6,7 @@ using Playtest.UI.Shared;
 
 namespace Playtest.UI.State;
 
-/// <summary>Screen-sized card pictures, drawn by the same code as the print and remembered while the app is open.</summary>
+/// <summary>Drawn by the same code as the print.</summary>
 public sealed class CardPictures(ICardRenderer renderer)
 {
     private const double ScreenDpi = 150;
@@ -14,10 +14,9 @@ public sealed class CardPictures(ICardRenderer renderer)
 
     private readonly ConcurrentDictionary<(ArtRef, CardFormat, double), string?> _pictures = new();
 
-    /// <summary>A picture asked for earlier is ready.</summary>
     public event Action? Changed;
 
-    /// <summary>An address an image tag can show, or null while it is being drawn.</summary>
+    /// <summary>Null while it is being drawn.</summary>
     public string? For(ArtRef art, string name, CardFormat card, double bleedMm)
     {
         var key = (art, card, bleedMm);
@@ -40,7 +39,7 @@ public sealed class CardPictures(ICardRenderer renderer)
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            // Leaves the named placeholder on the card.
+            // The card keeps its named placeholder.
         }
     }
 }

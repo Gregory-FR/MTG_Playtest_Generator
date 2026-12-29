@@ -1,4 +1,3 @@
-@* A button with a list under it. Choosing something, Escape or a click elsewhere closes it. *@
 <div class="menu" @onkeydown="OnKey">
     <button type="button" class="@ButtonClass" title="@Label" aria-label="@Label" aria-haspopup="menu" aria-expanded="@(_isOpen ? "true" : "false")"
             @ref="_button" @onclick="() => _isOpen = !_isOpen">@Button</button>
@@ -16,7 +15,7 @@
     [Parameter, EditorRequired] public string Label { get; set; } = "";
     [Parameter] public string? ButtonClass { get; set; }
 
-    /// <summary>Lines the list up with the button's right side, for a button at the edge of the window.</summary>
+    /// <summary>For a button at the edge of the window.</summary>
     [Parameter] public bool AtEnd { get; set; }
     [Parameter] public RenderFragment? Button { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }

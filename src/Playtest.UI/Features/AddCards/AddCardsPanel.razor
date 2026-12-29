@@ -1,4 +1,3 @@
-@* Always beside the sheets: one box for a card's name, and one for a whole list. *@
 @using Playtest.Core.Cards
 @inject ICardDatabase Database
 @inject ICardNames Names
@@ -85,7 +84,7 @@
 </section>
 
 @code {
-    /// <summary>More than this at once is far likelier to be a mistake than a deck.</summary>
+    // More at once is far likelier to be a mistake than a deck.
     private const int MaxCardsPerList = 2000;
 
     private const int MaxNames = 8;
@@ -106,7 +105,6 @@
 
     [Parameter] public EventCallback<IReadOnlyList<(string Name, int Copies)>> OnAdd { get; set; }
 
-    /// <summary>A line waiting to be corrected.</summary>
     private sealed class Fix(int? line, string text, string reason)
     {
         public int? Line => line;
@@ -116,7 +114,7 @@
 
     private readonly record struct Wanted(int? Line, string Name, int Copies);
 
-    // Fetches the list of names now, so the first letters typed already find something.
+    // Fetches the names, so the first letters typed already find something.
     protected override void OnAfterRender(bool firstRender)
     {
         if (firstRender) _ = SuggestAsync();
@@ -128,7 +126,7 @@
         _closed.Dispose();
     }
 
-    /// <summary>Says how pasting with Ctrl+I went. The text itself has already arrived in the box.</summary>
+    /// <summary>The pasted text itself is already in the box.</summary>
     public void OnImport(string result)
     {
         _listMessage = result switch
@@ -179,7 +177,7 @@
         };
     }
 
-    /// <summary>Enter adds the marked suggestion. With none, such as for a card of one's own, it adds what was typed.</summary>
+    // With no suggestion, such as for a card of one's own, it adds what was typed.
     private Task AddOne() => AddNamed(_names.Count > 0 && _namesAreFor == _name ? _names[_at] : CardNames.WithCopies(_name).Name);
 
     private async Task AddNamed(string name)
@@ -190,7 +188,7 @@
             _message = $"Enter a card name, and between 1 and {Project.MaxCopiesPerAdd} copies.";
             return;
         }
-        // Cleared before checking, so the next name can be typed straight away.
+        // Before checking, so the next name can be typed straight away.
         (_name, _message) = ("", $"Adding {name}…");
         Hide();
         await _input.FocusAsync();
@@ -266,7 +264,7 @@
         _listMessage = $"Added {Text.Cards(cards.Sum(c => c.Copies))}, unchecked.";
     }
 
-    /// <summary>Adds what is found and keeps the rest on screen. Returns what to tell the person.</summary>
+    /// <summary>Returns what to tell the person.</summary>
     private async Task<string> CheckAndAdd(IReadOnlyList<Wanted> wanted)
     {
         CardLookup lookup;
@@ -291,7 +289,7 @@
         {
             if (lookup.Found.TryGetValue(w.Name, out var card))
             {
-                // A card with two sides is known by its front, as that is what gets printed.
+                // Known by its front, as that is what gets printed.
                 found.Add((card.IsDoubleFaced ? card.Faces[0].Name : card.Name, w.Copies));
                 continue;
             }
@@ -315,7 +313,7 @@
         };
     }
 
-    /// <summary>Reads a corrected line, or explains on it why it can't be used.</summary>
+    // Null if it can't be used, with the reason put on the line.
     private static Wanted? Read(Fix fix)
     {
         var list = Decklist.Parse(fix.Text);

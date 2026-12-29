@@ -1,4 +1,3 @@
-// Opens the art popup when the pointer rests on a card, and keeps it inside the window.
 import * as flip from "../Sheets/FlipBack.razor.js";
 
 const pauseToOpen = 350, pauseToClose = 250, gap = 14, edge = 8;
@@ -39,7 +38,7 @@ export function stop() {
     app = null;
 }
 
-// Called once the popup has been drawn. It then stays where it is put.
+// Call it once the popup has been drawn.
 export function show(element, cardId, x, y, byKeyboard) {
     forget();
     popup = element;
@@ -56,7 +55,7 @@ export function show(element, cardId, x, y, byKeyboard) {
     if (byKeyboard) element.focus({ preventScroll: true });
 }
 
-// Called after the popup has been removed. The focus goes back to the card if the popup had it.
+// Call it once the popup has been removed.
 export function hide(cardId, mayFocus) {
     const hadFocus = usedByFocus;
     forget();
@@ -123,7 +122,6 @@ function away() {
     over({ target: document.documentElement, clientX: pointer.x, clientY: pointer.y });
 }
 
-// A press on a card doesn't wait. A press anywhere else means the person has moved on.
 function down(e) {
     if (popup?.contains(e.target)) return;
     clearTimeout(openTimer);
@@ -137,7 +135,7 @@ function down(e) {
     }
 }
 
-// The browser's own menu is of no use on a card. The menu key on a keyboard comes here too.
+// The keyboard's menu key comes here too.
 function menu(e) {
     const card = cardAt(e.target);
     if (!card || !app) return;
@@ -148,14 +146,14 @@ function menu(e) {
     tell("OpenMenu", card.dataset.card, isInside ? e.clientX : box.left + gap, isInside ? e.clientY : box.top + gap);
 }
 
-const isFileBox = target => target instanceof HTMLInputElement && target.type === "file"; // those take pictures by themselves
+const isFileBox = target => target instanceof HTMLInputElement && target.type === "file"; // those take pictures themselves
 
 function light(card) {
     document.querySelectorAll("[data-card].drop").forEach(c => c !== card && c.classList.remove("drop"));
     card?.classList.add("drop");
 }
 
-// Without this a picture that misses the card would replace the whole app.
+// Or a picture that misses the card would replace the whole app.
 function drag(e) {
     const card = e.type === "dragover" ? cardAt(e.target) : null;
     light(card);
@@ -172,7 +170,7 @@ function drop(e) {
     if (!card || !app) return;
     clearTimeout(openTimer);
     const file = e.dataTransfer?.files[0];
-    // Only the bytes are handed over. They are checked like any other picture.
+    // Only the bytes, which are checked like any other picture.
     tell("DropPicture", card.dataset.card, e.clientX, e.clientY, file?.size ? DotNet.createJSStreamReference(file) : null);
 }
 

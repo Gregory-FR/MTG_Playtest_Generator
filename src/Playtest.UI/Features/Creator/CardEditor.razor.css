@@ -1,4 +1,4 @@
-/* Sizes use cqw, a share of the card's width, so they grow with it. */
+/* Sizes in cqw grow with the card. */
 .cc-card { position: relative; container-type: inline-size; width: min(100cqw, 100cqh * 63 / 88); aspect-ratio: 63 / 88; border-radius: 4.76% / 3.41%; overflow: hidden; background: #0f1113; user-select: none; }
 /* The picture has 3.175 mm of bleed on each side, which the die cuts off. */
 .cc-picture { position: absolute; left: -5.0397%; top: -3.608%; width: 110.0794%; height: 107.2159%; max-width: none; pointer-events: none; }

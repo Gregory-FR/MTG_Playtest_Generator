@@ -3,11 +3,8 @@ using Playtest.Core.Projects;
 
 namespace Playtest.UI.Features.Art;
 
-/// <summary>
-/// All the art for one card, from every finder. Finders answer at their own speed, so the list
-/// grows as they do, and one that fails never hides the others.
-/// </summary>
-/// <param name="current">The art the card starts with, which stays in the list even if no finder knows it.</param>
+/// <summary>Finders answer at their own speed, and one that fails never hides the others.</summary>
+/// <param name="current">Stays in the list even if no finder knows it.</param>
 public sealed class ArtSearch(IEnumerable<IArtFinder> finders, string cardName, ArtRef? current, Action changed) : IDisposable
 {
     private readonly IArtFinder[] _finders = [.. finders.OrderBy(f => f.Order)];
@@ -16,7 +13,6 @@ public sealed class ArtSearch(IEnumerable<IArtFinder> finders, string cardName, 
 
     public IReadOnlyList<ArtOption> Options { get; private set; } = [];
     public IReadOnlyList<string> Notices { get; private set; } = [];
-    /// <summary>The art the card had when this search began.</summary>
     public ArtRef? Start => current;
     public bool IsBusy { get; private set; } = true;
 
@@ -29,7 +25,6 @@ public sealed class ArtSearch(IEnumerable<IArtFinder> finders, string cardName, 
         Update();
     }
 
-    /// <summary>Where some art is in the list, or -1.</summary>
     public int IndexOf(ArtRef? art)
     {
         for (var i = 0; art is not null && i < Options.Count; i++)
@@ -67,13 +62,12 @@ public sealed class ArtSearch(IEnumerable<IArtFinder> finders, string cardName, 
     public void Dispose() => _stop.Cancel();
 }
 
-/// <summary>Turns anything that goes wrong with art into words for the person using the app.</summary>
 internal static class ArtProblem
 {
     public static string Describe(Exception e) => e switch
     {
         OutsideServiceException or Core.Images.ImageRejectedException or SavedFileException => e.Message,
-        // The PC's own reason, as guessing at one sends people looking in the wrong place.
+        // The PC's own reason, as a guess would send people looking in the wrong place.
         IOException or UnauthorizedAccessException => $"A file on this PC couldn't be opened or saved. {e.Message}",
         _ => "Something went wrong while getting this art. Try again.",
     };

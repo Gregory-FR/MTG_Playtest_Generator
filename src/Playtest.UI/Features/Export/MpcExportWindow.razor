@@ -1,4 +1,3 @@
-@* Makes the folder of pictures to upload to MakePlayingCards. Ordering is done by hand on their site. *@
 @using Playtest.Core.Export
 @using Playtest.Core.Storage
 @inject IMpcExporter Exporter
@@ -167,7 +166,7 @@
         }
     }
 
-    // A stray click outside the window must not throw away several minutes of work.
+    // A stray click outside the window must not throw away minutes of work.
     private Task Close() => _cancel is null ? OnClose.InvokeAsync() : Task.CompletedTask;
 
     public void Dispose() => _cancel?.Cancel();

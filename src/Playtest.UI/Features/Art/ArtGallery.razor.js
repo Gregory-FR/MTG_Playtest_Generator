@@ -1,4 +1,4 @@
-// Tells the gallery which tiles are in or near view, so only their pictures are fetched and kept.
+// So that only pictures in or near view are fetched and kept.
 let watcher = null, timer = 0, shown = null;
 
 export function watch(grid, gallery) {
@@ -13,7 +13,6 @@ export function watch(grid, gallery) {
     for (const tile of grid.querySelectorAll("[data-art]"))
         watcher.observe(tile);
 
-    // Start at the current choice, once.
     const chosen = grid.querySelector(".chosen");
     if (chosen && shown !== grid) {
         shown = grid;

@@ -154,7 +154,7 @@
     private int _zoom = 100;
     private SheetLayout _layout = SheetLayout.Create(PaperSize.Letter, CutterProfile.Default);
 
-    // What to do once unsaved changes have been dealt with.
+    // For once unsaved changes have been dealt with.
     private Func<Task>? _leave;
 
     private IJSObjectReference? _shortcuts;
@@ -170,7 +170,7 @@
         Workspace.Changed += OnWorkspaceChanged;
         if (!Workspace.IsReady)
         {
-            await ThenFindArt(Workspace.StartAsync); // work from last time may have cards still waiting for art
+            await ThenFindArt(Workspace.StartAsync); // work from last time may still need art
             _ = Cleanup.StartAsync();
         }
     }
@@ -183,7 +183,6 @@
         await _shortcuts.InvokeVoidAsync("start", _self);
     }
 
-    /// <summary>Called by the script.</summary>
     [JSInvokable]
     public async Task OnShortcut(string action)
     {
@@ -223,7 +222,7 @@
         StateHasChanged();
     });
 
-    /// <summary>Opens the card creator with art that has no frame of its own. Closing it leaves the plain art on the card.</summary>
+    // Closing the creator leaves the plain art on the card.
     private void AddFrame((Guid CardId, Core.Cards.ArtOption Option, bool AllCopies) choice)
     {
         if (Workspace.Project.Cards.Find(c => c.Id == choice.CardId) is not { } card) return;
@@ -239,7 +238,7 @@
         Show(Window.CreateCard);
     }
 
-    /// <summary>Doesn't wait for the art, which arrives card by card.</summary>
+    // Doesn't wait for the art, which arrives card by card.
     private async Task ThenFindArt(Func<Task> bringInCards)
     {
         await bringInCards();
@@ -256,7 +255,6 @@
 
     private void Close() => (_window, _leave) = (Window.None, null);
 
-    /// <summary>The first save asks for a name. Later ones just save.</summary>
     private async Task Save()
     {
         if (Workspace.HasBeenSaved)
@@ -270,7 +268,7 @@
         var leave = _leave;
         _window = Window.None;
         var isSaved = await Workspace.SaveAsAsync(name);
-        if (!ReferenceEquals(_leave, leave)) return; // the person asked for another project meanwhile
+        if (!ReferenceEquals(_leave, leave)) return; // another project was asked for meanwhile
         _leave = null;
         if (isSaved && leave is not null)
             await LeaveProject(leave); // asks again if something changed meanwhile
@@ -327,7 +325,7 @@
                 await _shortcuts.DisposeAsync();
             }
         }
-        catch (JSDisconnectedException) { } // the window has already gone
+        catch (JSDisconnectedException) { }
         _self?.Dispose();
     }
 }

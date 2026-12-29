@@ -1,4 +1,4 @@
-@* One page drawn to scale. SVG units are millimetres, so it uses the same numbers as the print. *@
+@* SVG units are millimetres, as in the print. *@
 @inject CardPictures Pictures
 @implements IDisposable
 <figure class="sheet @Edge">
@@ -10,7 +10,7 @@
             var card = Cards.ElementAtOrDefault(slot.Index);
             if (card is not null && Back is not null)
             {
-                // Its own key, because with the front's key Blazor turns one into the other and loses the class and the rest.
+                // Its own key, or Blazor would turn the front's element into this one and lose the class and the rest.
                 <g class="card back-side" @key="(card.Id, Back.Key)" tabindex="0" role="button" aria-label="Card back. Press Enter to change it."
                    @onclick="OnBack" @onkeydown="e => OnBackKey(e)">
                     <rect class="bleed" x="@S(slot.Bleed.X)" y="@S(slot.Bleed.Y)" width="@S(slot.Bleed.Width)" height="@S(slot.Bleed.Height)" />
@@ -79,11 +79,11 @@
     [Parameter] public double Zoom { get; set; } = 1;
     [Parameter] public EventCallback<Guid> OnRemove { get; set; }
 
-    /// <summary>Shown in every card's place, or null to show the fronts.</summary>
+    /// <summary>Shown in every card's place, or null for the fronts.</summary>
     [Parameter] public ArtRef? Back { get; set; }
     [Parameter] public EventCallback OnBack { get; set; }
 
-    /// <summary>"saved" or "unsaved" colours the paper's edge.</summary>
+    /// <summary>"saved", "unsaved" or empty.</summary>
     [Parameter] public string Edge { get; set; } = "";
 
     protected override void OnInitialized() => Pictures.Changed += OnPicturesChanged;
