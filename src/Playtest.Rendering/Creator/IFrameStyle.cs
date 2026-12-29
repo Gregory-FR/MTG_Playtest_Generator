@@ -6,9 +6,9 @@ namespace Playtest.Rendering.Creator;
 
 /// <summary>
 /// One look for a card. A style says where things go and draws the frame; the text, symbols
-/// and art are drawn the same way for all of them. Register another to add it to the app.
+/// and art are drawn the same way for all of them.
 /// </summary>
-public interface IFrameStyle
+internal interface IFrameStyle
 {
     FrameStyleInfo Info { get; }
 
@@ -27,10 +27,10 @@ public interface IFrameStyle
     void DrawOverArt(SKCanvas canvas, FrameLayout layout, FramePalette colours);
 }
 
-public enum BadgeKind { None, Loyalty, Chapter }
+internal enum BadgeKind { None, Loyalty, Chapter }
 
 /// <summary>Where the parts of a card go, in millimetres from its cut corner.</summary>
-public sealed record FrameLayout
+internal sealed record FrameLayout
 {
     /// <summary>Boxes as drawn. Text is kept a little way inside them.</summary>
     public required RectMm Title { get; init; }

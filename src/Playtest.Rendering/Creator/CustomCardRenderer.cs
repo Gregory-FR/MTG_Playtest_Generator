@@ -1,11 +1,12 @@
 using Playtest.Core.Creator;
 using Playtest.Core.Images;
 using Playtest.Core.Layout;
+using Playtest.Rendering.Creator.Real;
 using SkiaSharp;
 
 namespace Playtest.Rendering.Creator;
 
-public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles, Real.FrameParts? parts = null) : ICustomCardRenderer
+public sealed class CustomCardRenderer : ICustomCardRenderer
 {
     internal static readonly SKSamplingOptions Shrinking = new(SKFilterMode.Linear, SKMipmapMode.Linear);
     private static readonly SKSamplingOptions Enlarging = new(SKCubicResampler.Mitchell);
@@ -14,30 +15,40 @@ public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles
     public const double SharpEnoughDpi = 250;
 
     private const double PreviewBelowDpi = 400;
-    private readonly ArtCache _art = new(library);
+    private readonly ArtCache _art;
+    private readonly FrameParts _parts;
+    private readonly FrameStyles _styles;
 
-    public IReadOnlyList<FrameStyleInfo> Styles { get; } = [.. styles.All.Select(s => s.Info)];
+    public CustomCardRenderer(IImageLibrary library, IFramePack pack)
+    {
+        _art = new(library);
+        _parts = new(pack);
+        _styles = new(_parts);
+        Styles = [.. _styles.All.Select(s => s.Info)];
+    }
 
-    public bool Suits(CustomFace face, string style) => styles.Find(style).Suits(face);
+    public IReadOnlyList<FrameStyleInfo> Styles { get; }
+
+    public bool Suits(CustomFace face, string style) => _styles.Find(style).Suits(face);
 
     public int? ArtDpi(CustomFace face, int width, int height)
     {
-        var area = styles.Find(face.Style).Layout(face, FramePalette.For(face)).Art;
+        var area = _styles.Find(face.Style).Layout(face, FramePalette.For(face)).Art;
         return (int)Math.Round(width / face.Crop.Place(width, height, area).Width * ArtGeometry.MmPerInch);
     }
 
     public async Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default)
     {
-        if (parts is not null && styles.Find(face.Style).Parts(face) is { Count: > 0 } needed)
-            await parts.PrepareAsync(needed, cancel);
+        if (_styles.Find(face.Style).Parts(face) is { Count: > 0 } needed)
+            await _parts.PrepareAsync(needed, cancel);
         return await Task.Run(() => DrawNow(face, dpi, cancel), cancel);
     }
 
     public async Task<byte[]?> DrawSymbolAsync(string symbol, CancellationToken cancel = default)
     {
-        if (parts?.Sets.FileFor(symbol) is not { } file) return null;
-        await parts.PrepareAsync([file], cancel);
-        return await Task.Run(() => parts.Sets.Open(symbol)?.ToPng(height: 48), cancel);
+        if (_parts.Sets.FileFor(symbol) is not { } file) return null;
+        await _parts.PrepareAsync([file], cancel);
+        return await Task.Run(() => _parts.Sets.Open(symbol)?.ToPng(height: 48), cancel);
     }
 
     private DrawnCard DrawNow(CustomFace face, double dpi, CancellationToken cancel)
@@ -64,7 +75,7 @@ public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles
 
     private DrawnCard Draw(SKCanvas canvas, CustomFace face, OpenedArt? art)
     {
-        var style = styles.Find(face.Style);
+        var style = _styles.Find(face.Style);
         var colours = FramePalette.For(face);
         var layout = style.Layout(face, colours);
         var text = FaceText.Prepare(face, ref layout);

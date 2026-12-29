@@ -4,6 +4,7 @@ using Playtest.Core.Layout;
 using Playtest.Core.Projects;
 using Playtest.Rendering.Creator;
 using Playtest.Rendering.Creator.Frames;
+using Playtest.Rendering.Creator.Real;
 using SkiaSharp;
 
 namespace Playtest.Rendering.Tests.Creator;
@@ -13,15 +14,14 @@ public class CustomCardRendererTests
     private const double Bleed = ArtGeometry.MpcBleedMm;
     private const double PerMm = 10; // at 254 DPI
 
-    private static readonly IFrameStyle[] AllStyles =
-        [new StandardFrame(), new BorderlessFrame(), new LandFrame(), new PlaneswalkerFrame(), new SagaFrame(), new TokenFrame(), .. AlternateFrames.All];
+    private static readonly FrameStyles AllStyles = new(new FrameParts(new FakeFramePack()));
 
     private readonly MemoryLibrary _library = new();
     private readonly CustomCardRenderer _renderer;
 
-    public CustomCardRendererTests() => _renderer = new CustomCardRenderer(_library, new FrameStyles(AllStyles));
+    public CustomCardRendererTests() => _renderer = new CustomCardRenderer(_library, new FakeFramePack());
 
-    public static TheoryData<string> StyleIds => [.. AllStyles.Select(s => s.Info.Id)];
+    public static TheoryData<string> StyleIds => [.. AllStyles.All.Where(s => !s.Info.IsReal).Select(s => s.Info.Id)];
 
     private static CustomFace Full => new()
     {
@@ -57,8 +57,8 @@ public class CustomCardRendererTests
     [Fact]
     public void Every_style_has_its_own_ID_and_name()
     {
-        Assert.Equal(AllStyles.Length, AllStyles.Select(s => s.Info.Id).Distinct().Count());
-        Assert.Equal(AllStyles.Length, AllStyles.Select(s => s.Info.Name).Distinct().Count());
+        Assert.Equal(AllStyles.All.Count, AllStyles.All.Select(s => s.Info.Id).Distinct().Count());
+        Assert.Equal(AllStyles.All.Count, AllStyles.All.Select(s => (s.Info.IsReal, s.Info.Name)).Distinct().Count());
     }
 
     [Theory, MemberData(nameof(StyleIds))]
@@ -274,14 +274,14 @@ public class CustomCardRendererTests
     }
 
     [Fact]
-    public void Another_set_of_frames_can_replace_a_style()
+    public void Our_own_frames_are_offered_first_and_then_the_real_ones()
     {
-        var replacement = new StandardFrame();
-        var styles = new FrameStyles([.. AllStyles, replacement]);
-
-        Assert.Equal(AllStyles.Length, styles.All.Count);
-        Assert.Same(replacement, styles.Find(FrameStyleIds.Standard));
-        Assert.Throws<ArgumentException>(() => new FrameStyles([]));
+        Assert.Equal(
+            [typeof(StandardFrame), typeof(BorderlessFrame), typeof(LandFrame), typeof(PlaneswalkerFrame), typeof(SagaFrame), typeof(TokenFrame)],
+            AllStyles.All.Take(6).Select(s => s.GetType()));
+        Assert.Equal(AlternateFrames.All, AllStyles.All.Skip(6).Take(AlternateFrames.All.Count));
+        Assert.Equal(RealFrames.Plans.Select(p => p.Id), AllStyles.All.Skip(6 + AlternateFrames.All.Count).Select(s => s.Info.Id));
+        Assert.Equal(AllStyles.All.Select(s => s.Info), _renderer.Styles);
     }
 
     private sealed class MemoryLibrary : IImageLibrary

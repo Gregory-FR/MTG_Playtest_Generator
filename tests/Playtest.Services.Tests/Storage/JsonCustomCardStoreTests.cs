@@ -3,7 +3,7 @@ using Playtest.Core.Creator;
 using Playtest.Core.Images;
 using Playtest.Core.Projects;
 using Playtest.Rendering.Creator;
-using Playtest.Rendering.Creator.Frames;
+using Playtest.Rendering.Tests.Creator;
 using Playtest.Services.Images;
 using Playtest.Services.Registration;
 using Playtest.Services.Storage;
@@ -81,7 +81,7 @@ public sealed class JsonCustomCardStoreTests : IDisposable
     public async Task A_finished_card_passes_the_image_checks_and_outlives_its_library_entry()
     {
         var library = new FileImageLibrary(Path.Combine(_folder.Path, "Library"), new WorkerImageSanitizer());
-        var renderer = new CustomCardRenderer(library, new FrameStyles([new BorderlessFrame()]));
+        var renderer = new CustomCardRenderer(library, new FakeFramePack());
         var card = FullCard();
         await _store.SaveAsync(card, Cancel);
         var drawn = await renderer.DrawAsync(card.Front, ICustomCardRenderer.PrintDpi, Cancel);
@@ -97,14 +97,10 @@ public sealed class JsonCustomCardStoreTests : IDisposable
     }
 
     [Fact]
-    public void Every_frame_style_is_registered_in_the_order_it_is_offered()
+    public void The_card_creator_is_registered()
     {
         var services = new ServiceCollection().AddPlaytest(_folder.Path);
 
-        Assert.Equal(
-            [typeof(StandardFrame), typeof(BorderlessFrame), typeof(LandFrame), typeof(PlaneswalkerFrame), typeof(SagaFrame), typeof(TokenFrame)],
-            services.Where(s => s.ServiceType == typeof(IFrameStyle)).Select(s => s.ImplementationType).Take(6));
-        Assert.Equal(AlternateFrames.All, services.Where(s => s.ServiceType == typeof(IFrameStyle)).Skip(6).Select(s => s.ImplementationInstance));
         Assert.Contains(services, s => s.ServiceType == typeof(ICustomCardRenderer));
         Assert.Contains(services, s => s.ServiceType == typeof(ICustomCardStore));
     }

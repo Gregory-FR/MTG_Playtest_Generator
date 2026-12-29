@@ -3,7 +3,7 @@ using SkiaSharp;
 namespace Playtest.Rendering.Creator.Real;
 
 /// <summary>Opens files from the frame pack and keeps the recent ones ready to draw.</summary>
-public sealed class FrameParts(IFramePack pack)
+internal sealed class FrameParts(IFramePack pack)
 {
     // A frame is about 23 MB once open, and one card can need six of them.
     private const long MaxOpenBytes = 250_000_000;

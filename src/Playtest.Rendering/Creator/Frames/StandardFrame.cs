@@ -2,7 +2,7 @@ using Playtest.Core.Creator;
 
 namespace Playtest.Rendering.Creator.Frames;
 
-public sealed class StandardFrame : FacetFrame
+internal sealed class StandardFrame : FacetFrame
 {
     public override FrameStyleInfo Info { get; } = new(FrameStyleIds.Standard, "Standard");
 

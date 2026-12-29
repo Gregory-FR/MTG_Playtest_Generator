@@ -5,7 +5,7 @@ using SkiaSharp;
 namespace Playtest.Rendering.Creator.Frames;
 
 /// <summary>A wide view: art from edge to edge above a band of ground. Basic lands get a large mana symbol.</summary>
-public sealed class LandFrame : FacetFrame
+internal sealed class LandFrame : FacetFrame
 {
     private static readonly Dictionary<string, string> BasicTypes = new(StringComparer.OrdinalIgnoreCase)
     {

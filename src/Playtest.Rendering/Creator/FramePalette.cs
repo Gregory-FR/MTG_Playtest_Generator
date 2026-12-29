@@ -7,7 +7,7 @@ namespace Playtest.Rendering.Creator;
 /// <param name="Deep">A darker shade of it, for depth and outlines.</param>
 /// <param name="Panel">Behind dark text.</param>
 /// <param name="GroundInk">Small text straight on the frame.</param>
-public sealed record FramePalette(SKColor Ground, SKColor Deep, SKColor Panel, SKColor GroundInk)
+internal sealed record FramePalette(SKColor Ground, SKColor Deep, SKColor Panel, SKColor GroundInk)
 {
     /// <summary>Behind the type line, a shade darker than the panel.</summary>
     public SKColor Lid { get; init; } = Pen.Mix(Panel, Ground, .2);

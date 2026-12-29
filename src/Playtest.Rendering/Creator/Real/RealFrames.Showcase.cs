@@ -5,7 +5,7 @@ using SkiaSharp;
 namespace Playtest.Rendering.Creator.Real;
 
 /// <summary>The special frames of single sets, and more kinds of planeswalker, saga and token.</summary>
-public static partial class RealFrames
+internal static partial class RealFrames
 {
     /// <summary>For art behind everything: down to the text box, where it carries on in <see cref="FrameLayout.ArtRunsTo"/>.</summary>
     private static RectMm BehindTitle => new(-Bleed, -Bleed, 63 + 2 * Bleed, 57 + Bleed);

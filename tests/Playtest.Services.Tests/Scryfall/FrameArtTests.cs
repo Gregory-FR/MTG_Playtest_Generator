@@ -5,8 +5,6 @@ using Playtest.Core.Creator;
 using Playtest.Core.Images;
 using Playtest.Core.Projects;
 using Playtest.Rendering.Creator;
-using Playtest.Rendering.Creator.Frames;
-using Playtest.Rendering.Creator.Real;
 using Playtest.Rendering.Tests.Creator;
 using Playtest.Services.Images;
 using Playtest.Services.Scryfall;
@@ -29,8 +27,7 @@ public sealed class FrameArtTests : IDisposable
     public FrameArtTests()
     {
         _library = new FileImageLibrary(_folder.Path, new WorkerImageSanitizer());
-        var parts = new FrameParts(new FakeFramePack());
-        _renderer = new CustomCardRenderer(_library, new FrameStyles([new StandardFrame(), .. RealFrames.All(parts)]), parts);
+        _renderer = new CustomCardRenderer(_library, new FakeFramePack());
     }
 
     public void Dispose() => _folder.Dispose();

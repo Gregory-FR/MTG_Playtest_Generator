@@ -5,7 +5,7 @@ using SkiaSharp;
 namespace Playtest.Rendering.Creator.Frames;
 
 /// <summary>What our own frames share: a cut-gem look made of flat angled shapes and boxes with cut corners.</summary>
-public abstract class FacetFrame : IFrameStyle
+internal abstract class FacetFrame : IFrameStyle
 {
     protected static readonly SKColor DarkInk = new(0x1C, 0x1A, 0x1E);
     protected static readonly RectMm WholeCard = new RectMm(0, 0, CardFormat.Standard.WidthMm, CardFormat.Standard.HeightMm).Inflate(ArtGeometry.MpcBleedMm);

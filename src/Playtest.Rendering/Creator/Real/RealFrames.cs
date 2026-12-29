@@ -8,7 +8,7 @@ namespace Playtest.Rendering.Creator.Real;
 /// The real frames the app offers. Every position was measured from the pictures themselves and
 /// from scans of printed cards.
 /// </summary>
-public static partial class RealFrames
+internal static partial class RealFrames
 {
     private const string Folder = "img/frames/", M15 = Folder + "m15/", New = M15 + "new/";
     private const string Plus = Folder + "planeswalker/planeswalkerPlus.png", Minus = Folder + "planeswalker/planeswalkerMinus.png",

@@ -106,7 +106,7 @@ official service. Previews are fetched when shown; full-size files only when ask
 ## Made-up cards
 
 `Playtest.Rendering/Creator` draws cards made in the app: our own frames and symbols, all in code.
-A frame style is one `IFrameStyle`, so more can be registered without changing anything else.
+A frame style is one `IFrameStyle`, and `FrameStyles` lists them all.
 `CardFonts` picks from fonts already on the PC, so text can look a little different elsewhere.
 
 ## Internet access

@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <InternalsVisibleTo Include="Playtest.Rendering.Tests" />
+    <InternalsVisibleTo Include="Playtest.Services.Tests" />
     <ProjectReference Include="../Playtest.Core/Playtest.Core.csproj" />
-    <InternalsVisibleTo Include="Playtest.Rendering.Tests" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
   </ItemGroup>

@@ -13,11 +13,7 @@ public sealed class RealFrameTests
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    private CustomCardRenderer Renderer(FakeFramePack? pack = null)
-    {
-        var parts = new FrameParts(pack ?? _pack);
-        return new CustomCardRenderer(new NoArt(), new FrameStyles(RealFrames.All(parts)), parts);
-    }
+    private CustomCardRenderer Renderer(FakeFramePack? pack = null) => new(new NoArt(), pack ?? _pack);
 
     private static CustomFace Face(string cost, string type = "Creature — Elf", string text = "{T}: Draw a card.") =>
         new() { Name = "Mossy Hollow", ManaCost = cost, TypeLine = type, RulesText = text, Style = "real-modern" };
@@ -153,8 +149,7 @@ public sealed class RealFrameTests
     [Fact]
     public async Task A_symbol_can_be_drawn_by_itself_for_choosing()
     {
-        var parts = new FrameParts(new FakeFramePack());
-        var renderer = new CustomCardRenderer(new NoArt(), new FrameStyles(RealFrames.All(parts)), parts);
+        var renderer = Renderer();
         using var picture = SKBitmap.Decode(await renderer.DrawSymbolAsync("khm-m", Cancel));
         Assert.Equal(48, picture.Height);
         Assert.Equal(new SKColor(255, 0, 255), picture.GetPixel(picture.Width / 2, 24));

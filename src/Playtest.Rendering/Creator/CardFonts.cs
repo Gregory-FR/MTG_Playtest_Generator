@@ -3,7 +3,7 @@ using SkiaSharp;
 
 namespace Playtest.Rendering.Creator;
 
-public enum TextRole
+internal enum TextRole
 {
     Title, Rules, RulesItalic, SmallPrint, Symbol,
 

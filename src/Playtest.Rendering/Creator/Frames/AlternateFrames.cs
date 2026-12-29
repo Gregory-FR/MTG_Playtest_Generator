@@ -8,7 +8,7 @@ namespace Playtest.Rendering.Creator.Frames;
 /// Frames in the spirit of the game's many looks, all drawn by the code here. No outside images are used.
 /// The IDs are saved in files, so never change one.
 /// </summary>
-public static class AlternateFrames
+internal static class AlternateFrames
 {
     private static readonly SKColor Ink = new(0x17, 0x15, 0x18), White = SKColors.White, Pale = new(0xF6, 0xF4, 0xEE);
     private static readonly SKColor Gold = new(0xC8, 0x9B, 0x3C), PaleGold = new(0xF3, 0xDD, 0x9B), DarkGold = new(0x6E, 0x4C, 0x12);

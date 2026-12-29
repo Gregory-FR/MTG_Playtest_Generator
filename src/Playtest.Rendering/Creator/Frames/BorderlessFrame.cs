@@ -5,7 +5,7 @@ using SkiaSharp;
 namespace Playtest.Rendering.Creator.Frames;
 
 /// <summary>Art over the whole card, with dark see-through boxes.</summary>
-public sealed class BorderlessFrame : FacetFrame
+internal sealed class BorderlessFrame : FacetFrame
 {
     private static readonly SKColor Night = new(0x12, 0x13, 0x18);
     private static readonly SKColor LightInk = new(0xFA, 0xFA, 0xF8);
