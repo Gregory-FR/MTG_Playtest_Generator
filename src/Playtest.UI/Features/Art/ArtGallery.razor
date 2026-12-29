@@ -83,7 +83,7 @@
         if (firstRender)
         {
             _self = DotNetObjectReference.Create(this);
-            _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/gallery.js");
+            _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/Features/Art/ArtGallery.razor.js");
         }
         if (_script is not null && _watched != Search.Options.Count)
         {
@@ -92,7 +92,7 @@
         }
     }
 
-    /// <summary>Called by gallery.js with the tiles now in or near view.</summary>
+    /// <summary>Called by the script with the tiles now in or near view.</summary>
     [JSInvokable]
     public void OnVisible(string[] ids)
     {

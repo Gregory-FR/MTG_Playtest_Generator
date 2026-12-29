@@ -119,7 +119,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
-            _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/creator.js");
+            _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/Features/Creator/CardEditor.razor.js");
         if (_script is null) return;
 
         // Each is cleared before waiting, because other renders happen meanwhile.

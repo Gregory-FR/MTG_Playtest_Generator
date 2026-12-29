@@ -27,8 +27,8 @@ public abstract class AppTests : BunitContext
     protected AppTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        foreach (var script in new[] { "shortcuts", "art", "gallery", "creator" })
-            JSInterop.SetupModule($"./_content/Playtest.UI/{script}.js").Mode = JSRuntimeMode.Loose;
+        foreach (var script in new[] { "Pages/Home", "Features/Art/ArtChooser", "Features/Art/ArtGallery", "Features/Creator/CardEditor" })
+            JSInterop.SetupModule($"./_content/Playtest.UI/{script}.razor.js").Mode = JSRuntimeMode.Loose;
         Services.AddSingleton<IProjectStore>(Projects);
         Services.AddSingleton<ISettingsStore>(Settings);
         Services.AddSingleton<ICardRenderer>(CardRenderer);

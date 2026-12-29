@@ -21,7 +21,7 @@ public sealed class CreateCardWindowTests : AppTests
     public CreateCardWindowTests()
     {
         DefaultWaitTimeout = TimeSpan.FromSeconds(10); // a busy PC can be slow
-        var script = JSInterop.SetupModule("./_content/Playtest.UI/creator.js");
+        var script = JSInterop.SetupModule("./_content/Playtest.UI/Features/Creator/CardEditor.razor.js");
         script.Mode = JSRuntimeMode.Loose;
         script.Setup<double>("startDrag", _ => true).SetResult(630); // 10 pixels to a millimetre
     }

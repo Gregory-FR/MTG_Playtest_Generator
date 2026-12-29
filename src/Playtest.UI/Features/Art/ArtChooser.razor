@@ -44,7 +44,7 @@ else if (_search is not null && Card is { } card)
     // Where a card was right-clicked, while its menu is open.
     private (double X, double Y, Func<Task<Stream>>? Dropped)? _menu;
 
-    // The card whose popup art.js is looking after.
+    // The card whose popup the script is looking after.
     private Guid? _shownFor;
 
     [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
@@ -80,7 +80,7 @@ else if (_search is not null && Card is { } card)
         if (firstRender)
         {
             _self = DotNetObjectReference.Create(this);
-            _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/art.js");
+            _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/Features/Art/ArtChooser.razor.js");
             if (_script is not null) await _script.InvokeVoidAsync("start", _self);
         }
         if (_place is { } place && IsPopupOpen && _popup is not null && _script is not null)
@@ -96,7 +96,7 @@ else if (_search is not null && Card is { } card)
         }
     }
 
-    /// <summary>Called by art.js, as are the others marked like it.</summary>
+    /// <summary>Called by the script, as are the others marked like it.</summary>
     [JSInvokable]
     public async Task OpenPopup(string cardId, double x, double y, bool byKeyboard)
     {

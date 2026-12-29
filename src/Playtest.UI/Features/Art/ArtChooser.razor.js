@@ -1,5 +1,5 @@
 // Opens the art popup when the pointer rests on a card, and keeps it inside the window.
-import * as flip from "./flip.js";
+import * as flip from "../Sheets/FlipBack.razor.js";
 
 const pauseToOpen = 350, pauseToClose = 250, gap = 14, edge = 8;
 

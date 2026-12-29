@@ -179,11 +179,11 @@
     {
         if (!firstRender) return;
         _self = DotNetObjectReference.Create(this);
-        _shortcuts = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/shortcuts.js");
+        _shortcuts = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/Pages/Home.razor.js");
         await _shortcuts.InvokeVoidAsync("start", _self);
     }
 
-    /// <summary>Called by shortcuts.js.</summary>
+    /// <summary>Called by the script.</summary>
     [JSInvokable]
     public async Task OnShortcut(string action)
     {
