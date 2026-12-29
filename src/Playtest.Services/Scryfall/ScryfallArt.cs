@@ -79,12 +79,7 @@ public sealed class ScryfallArt(ScryfallApi api, ScryfallPictures pictures, IIma
         if (ScryfallJson.Text(card, "image_status") is "missing" or "placeholder")
             return null;
 
-        // Each side of a double-faced card has its own images. Other cards have them on the card itself.
-        var asked = CardNames.Key(askedFor);
-        var faces = ScryfallJson.Faces(card);
-        var face = faces.FirstOrDefault(f => CardNames.Key(ScryfallJson.Text(f, "name") ?? "") == asked, faces[0]);
-        var holder = face.TryGetProperty("image_uris", out _) ? face : card;
-        if (!holder.TryGetProperty("image_uris", out var sizes) || sizes.ValueKind != JsonValueKind.Object)
+        if (ScryfallJson.Images(card, ScryfallJson.FaceNamed(card, askedFor)) is not { } sizes)
             return null;
 
         var preview = PreviewSizes.Select(s => ImageAddress(ScryfallJson.Text(sizes, s))).FirstOrDefault(a => a is not null);
@@ -129,6 +124,13 @@ public sealed class ScryfallArt(ScryfallApi api, ScryfallPictures pictures, IIma
     // The key holds both addresses. It can come from someone else's project file, so it is checked every time.
     private static (Uri Preview, Uri Full)? ReadKey(string key) =>
         key.Split(' ') is [var preview, var full] && ImageAddress(preview) is { } p && ImageAddress(full) is { } f ? (p, f) : null;
+
+    /// <summary>
+    /// The address of art without its frame. Scryfall takes its older ones away after 1 January 2027.
+    /// The newer ones differ only in this.
+    /// </summary>
+    internal static Uri? ArtAddress(string? text) =>
+        ImageAddress(text?.Contains("/art_crop/") == true ? text.Replace("/art_crop/", "/art/").Replace(".jpg", ".webp") : text);
 
     internal static Uri? ImageAddress(string? text) =>
         Uri.TryCreate(text, UriKind.Absolute, out var address) && address.Scheme == Uri.UriSchemeHttps &&

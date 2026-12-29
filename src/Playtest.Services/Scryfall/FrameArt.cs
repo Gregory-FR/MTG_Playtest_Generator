@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Playtest.Core.Cards;
 using Playtest.Core.Creator;
 using Playtest.Core.Images;
@@ -12,7 +11,7 @@ namespace Playtest.Services.Scryfall;
 /// Offers a card in every real frame that suits it, around the art the card has now. The art comes from
 /// Scryfall and the frame from the frame pack; the card is put together here.
 /// </summary>
-public sealed partial class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDatabase cards, ICustomCardRenderer renderer, IImageLibrary library, ScryfallSets sets) : IArtFinder, ICardRemaker
+public sealed class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDatabase cards, ICustomCardRenderer renderer, IImageLibrary library, ScryfallSets sets) : IArtFinder, ICardRemaker
 {
     private const double PreviewDpi = 220;
 
@@ -20,33 +19,6 @@ public sealed partial class FrameArt(ScryfallApi api, ScryfallPictures pictures,
     internal static (int Width, int Height) PreviewSize { get; } = (
         ArtGeometry.Pixels(CardFormat.Standard.WidthMm + 2 * ArtGeometry.MpcBleedMm, PreviewDpi),
         ArtGeometry.Pixels(CardFormat.Standard.HeightMm + 2 * ArtGeometry.MpcBleedMm, PreviewDpi));
-
-    /// <summary>What a frame's key holds.</summary>
-    /// <param name="Art">Scryfall's address for the art, or a picture of the person's own in the library.</param>
-    private sealed partial record Plan(string Style, string Art, string Artist, string CardName, string SetSymbol)
-    {
-        private const char Between = '|';
-        public const string Own = "own:";
-
-        public string Key => string.Join(Between, Style, Art, Artist.Replace(Between, ' '), CardName.Replace(Between, ' '), SetSymbol);
-
-        // It can come from someone else's project file, so it is checked every time.
-        public static Plan? Read(string key) =>
-            key.Split(Between) is [var style, var address, var artist, var name, .. var rest] && rest.Length <= 1 && Source(address) is { } art
-                ? new Plan(style, art, artist, name, rest is [var symbol] && Symbol().IsMatch(symbol) ? symbol : "") : null; // frames chosen before there were symbols have none
-
-        private static string? Source(string text) =>
-            text.StartsWith(Own, StringComparison.Ordinal) ? text : ScryfallArt.ImageAddress(Renewed(text))?.AbsoluteUri;
-
-        /// <summary>Scryfall takes its older art pictures away after 1 January 2027. The newer ones have the same address but for this.</summary>
-        public static string Renewed(string address) => address.Replace("/art_crop/", "/art/").Replace(".jpg", address.Contains("/art_crop/") ? ".webp" : ".jpg");
-
-        [GeneratedRegex(@"\A[a-z0-9]{2,16}-[curms]\z")]
-        private static partial Regex Symbol();
-    }
-
-    /// <summary>The symbol a chosen frame was given.</summary>
-    internal static string? SymbolOf(ArtRef art) => art.Kind == ArtKind.Frame && Plan.Read(art.Key) is { SetSymbol.Length: > 0 } plan ? plan.SetSymbol : null;
 
     public int Order => 200;
 
@@ -57,13 +29,13 @@ public sealed partial class FrameArt(ScryfallApi api, ScryfallPictures pictures,
     public async Task<IReadOnlyList<ArtOption>> FindAsync(string cardName, ArtRef? current, CancellationToken cancel = default)
     {
         if (await FaceAsync(cardName, cancel) is not { } face) return [];
-        if (await ArtOfAsync(cardName, current, cancel) is not var (art, artist, symbol)) return [];
+        if (await ArtOfAsync(cardName, current, cancel) is not { } art) return [];
 
         var (width, height) = await SizeAsync(await FetchArtAsync(art, cancel), cancel);
         return [.. renderer.RealStylesFor(face)
             .Select(s => new ArtOption(
-                new ArtRef(ArtKind.Frame, new Plan(s.Id, art, artist, cardName, symbol).Key, $"{s.Name} frame"), $"{s.Name} frame",
-                art.StartsWith(Plan.Own, StringComparison.Ordinal) ? "Your own picture" : artist.Length == 0 ? "Real frame" : $"Art by {artist}")
+                RefFor(s, art, cardName), $"{s.Name} frame",
+                art.OwnPicture is not null ? "Your own picture" : art.Artist.Length == 0 ? "Real frame" : $"Art by {art.Artist}")
             {
                 Dpi = renderer.ArtDpi(face with { Style = s.Id }, width, height),
             })];
@@ -73,8 +45,7 @@ public sealed partial class FrameArt(ScryfallApi api, ScryfallPictures pictures,
     {
         var face = await NeededFaceAsync(cardName, cancel);
         var style = renderer.FullArtStyle(face) ?? throw new OutsideServiceException(FrameStyleIds.NoFullArt);
-        var (art, artist, symbol) = await NeededArtAsync(cardName, current, cancel);
-        return RefFor(style, new Plan(style.Id, art, artist, cardName, symbol));
+        return RefFor(style, await NeededArtAsync(cardName, current, cancel), cardName);
     }
 
     public async Task<ArtRef> WithPictureAsync(string cardName, ArtRef? current, string picture, CancellationToken cancel = default)
@@ -83,35 +54,37 @@ public sealed partial class FrameArt(ScryfallApi api, ScryfallPictures pictures,
         var style = StyleNow(face, current) ?? renderer.FullArtStyle(face) ?? renderer.RealStylesFor(face).FirstOrDefault()
             ?? throw new OutsideServiceException("There's no real frame for this kind of card.");
         var symbol = current is null ? null : await sets.OfArtAsync(current, cancel);
-        return RefFor(style, new Plan(style.Id, Plan.Own + picture, "", cardName, symbol ?? await sets.ForAsync(face.SetSymbol, cancel)));
+        return RefFor(style, Artwork.Of(picture, symbol ?? await sets.ForAsync(face.SetSymbol, cancel)), cardName);
     }
 
     public async Task<CustomFace> FaceAsync(string cardName, ArtRef? current, CancellationToken cancel = default)
     {
         var face = await NeededFaceAsync(cardName, cancel);
-        var (art, artist, symbol) = await NeededArtAsync(cardName, current, cancel);
-        var style = (StyleNow(face, current) ?? renderer.RealStylesFor(face).FirstOrDefault())?.Id ?? face.Style;
-        return face with
-        {
-            Style = style,
-            Artist = artist, SetSymbol = symbol, ArtKey = await FetchArtAsync(art, cancel), Crop = CropFor(style, art),
-        };
+        var art = await NeededArtAsync(cardName, current, cancel);
+        return await DressAsync(face, (StyleNow(face, current) ?? renderer.RealStylesFor(face).FirstOrDefault())?.Id ?? face.Style, art, cancel);
     }
 
-    /// <summary>Scryfall's art was already cut to suit an ordinary frame. Anything else has to be fitted.</summary>
-    private ArtCrop CropFor(string style, string art) =>
-        art.StartsWith(Plan.Own, StringComparison.Ordinal) || renderer.Styles.Any(s => s.Id == style && s.IsFullArt) ? ArtCrop.Automatic : ArtCrop.Default;
+    private async Task<CustomFace> DressAsync(CustomFace face, string style, Artwork art, CancellationToken cancel) => face with
+    {
+        Style = style,
+        Artist = art.Artist,
+        SetSymbol = art.SetSymbol,
+        ArtKey = await FetchArtAsync(art, cancel),
+        // Scryfall's art was already cut to suit an ordinary frame. Anything else has to be fitted.
+        Crop = art.OwnPicture is not null || renderer.Styles.Any(s => s.Id == style && s.IsFullArt) ? ArtCrop.Automatic : ArtCrop.Default,
+    };
 
-    private static ArtRef RefFor(FrameStyleInfo style, Plan plan) => new(ArtKind.Frame, plan.Key, $"{style.Name} frame");
+    private static ArtRef RefFor(FrameStyleInfo style, Artwork art, string cardName) =>
+        new(ArtKind.Frame, new FrameKey(style.Id, art, cardName).ToString(), $"{style.Name} frame");
 
     /// <summary>The real frame the card was given earlier, if any.</summary>
     private FrameStyleInfo? StyleNow(CustomFace face, ArtRef? current) =>
-        current is { Kind: ArtKind.Frame } && Plan.Read(current.Key) is { } plan ? renderer.RealStylesFor(face).FirstOrDefault(s => s.Id == plan.Style) : null;
+        FrameKey.Read(current) is { } key ? renderer.RealStylesFor(face).FirstOrDefault(s => s.Id == key.Style) : null;
 
     private async Task<CustomFace> NeededFaceAsync(string cardName, CancellationToken cancel) =>
         await FaceAsync(cardName, cancel) ?? throw new OutsideServiceException($"No real card called {cardName} was found, so its text isn't known.");
 
-    private async Task<(string Art, string Artist, string SetSymbol)> NeededArtAsync(string cardName, ArtRef? current, CancellationToken cancel) =>
+    private async Task<Artwork> NeededArtAsync(string cardName, ArtRef? current, CancellationToken cancel) =>
         await ArtOfAsync(cardName, current, cancel) ?? throw new OutsideServiceException($"Scryfall has no art for {cardName}.");
 
     public async Task<ArtRef> FetchPreviewAsync(ArtRef art, CancellationToken cancel = default) =>
@@ -122,46 +95,42 @@ public sealed partial class FrameArt(ScryfallApi api, ScryfallPictures pictures,
 
     private async Task<string> DrawAsync(ArtRef art, double dpi, CancellationToken cancel)
     {
-        if (Plan.Read(art.Key) is not { } plan || await FaceAsync(plan.CardName, cancel) is not { } face)
+        if (FrameKey.Read(art) is not { } key || await FaceAsync(key.CardName, cancel) is not { } face)
             throw new OutsideServiceException("This frame can't be drawn any more. Choose the art again.");
-        face = face with { Style = plan.Style, Artist = plan.Artist, SetSymbol = plan.SetSymbol, ArtKey = await FetchArtAsync(plan.Art, cancel), Crop = CropFor(plan.Style, plan.Art) };
+        face = await DressAsync(face, key.Style, key.Art, cancel);
         var drawn = await renderer.DrawAsync(face, dpi, cancel);
-        if (!library.Contains(face.ArtKey)) // tidied away just before it was needed, so the card may have been drawn without it
-            drawn = await renderer.DrawAsync(face with { ArtKey = await FetchArtAsync(plan.Art, cancel) }, dpi, cancel);
+        if (!library.Contains(face.ArtKey!)) // tidied away just before it was needed, so the card may have been drawn without it
+            drawn = await renderer.DrawAsync(face with { ArtKey = await FetchArtAsync(key.Art, cancel) }, dpi, cancel);
         return await library.AddAsync(new MemoryStream(drawn.Png), cancel);
     }
 
     private async Task<CustomFace?> FaceAsync(string cardName, CancellationToken cancel) =>
         (await cards.FindAsync([cardName], cancel)).Found.GetValueOrDefault(cardName) is { } real ? CustomCard.Create().StartFrom(real).Front : null;
 
-    private async Task<(string Art, string Artist, string SetSymbol)?> ArtOfAsync(string cardName, ArtRef? current, CancellationToken cancel) =>
-        current is { Kind: ArtKind.Frame } && Plan.Read(current.Key) is { } plan ? (plan.Art, plan.Artist, plan.SetSymbol) : await FindArtAsync(cardName, current, cancel);
+    private async Task<Artwork?> ArtOfAsync(string cardName, ArtRef? current, CancellationToken cancel) =>
+        FrameKey.Read(current)?.Art ?? await FindArtAsync(cardName, current, cancel);
 
     /// <summary>The art without its frame, from the printing the card uses now or else from the usual one.</summary>
-    private async Task<(string Art, string Artist, string SetSymbol)?> FindArtAsync(string cardName, ArtRef? current, CancellationToken cancel)
+    private async Task<Artwork?> FindArtAsync(string cardName, ArtRef? current, CancellationToken cancel)
     {
         var page = current is not null && ScryfallArt.PrintingOf(current) is { } id ? $"cards/{id:D}" : $"cards/named?exact={Uri.EscapeDataString(cardName)}";
         return await api.GetAsync(page, card => ReadArt(card, cardName), cancel) is { } found
-            ? (found.Item1, found.Item2, await sets.ForAsync(found.Item3, cancel)) : null;
+            ? found with { SetSymbol = await sets.ForAsync(found.SetSymbol, cancel) } : null;
     }
 
-    private static Tuple<string, string, string>? ReadArt(JsonElement card, string cardName)
+    private static Artwork? ReadArt(JsonElement card, string cardName)
     {
-        var asked = CardNames.Key(cardName);
-        var faces = ScryfallJson.Faces(card);
-        var face = faces.FirstOrDefault(f => CardNames.Key(ScryfallJson.Text(f, "name") ?? "") == asked, faces[0]);
-        var holder = face.TryGetProperty("image_uris", out _) ? face : card;
-        return holder.TryGetProperty("image_uris", out var sizes) && sizes.ValueKind == JsonValueKind.Object &&
-            (ScryfallArt.ImageAddress(ScryfallJson.Text(sizes, "art")) ?? ScryfallArt.ImageAddress(ScryfallJson.Text(sizes, "art_crop") is { } old ? Plan.Renewed(old) : null)) is { } art
-            ? Tuple.Create(art.AbsoluteUri, ScryfallJson.Text(face, "artist") ?? ScryfallJson.Text(card, "artist") ?? "", ScryfallJson.SetSymbol(card)) : null;
+        var face = ScryfallJson.FaceNamed(card, cardName);
+        return ScryfallJson.Images(card, face) is { } sizes &&
+            (ScryfallArt.ArtAddress(ScryfallJson.Text(sizes, "art")) ?? ScryfallArt.ArtAddress(ScryfallJson.Text(sizes, "art_crop"))) is { } address
+            ? new Artwork(address.AbsoluteUri, ScryfallJson.Text(face, "artist") ?? ScryfallJson.Text(card, "artist") ?? "", ScryfallJson.SetSymbol(card)) : null;
     }
 
-    private async Task<string> FetchArtAsync(string address, CancellationToken cancel)
+    private async Task<string> FetchArtAsync(Artwork art, CancellationToken cancel)
     {
-        if (address.StartsWith(Plan.Own, StringComparison.Ordinal))
-            return library.Contains(address[Plan.Own.Length..]) ? address[Plan.Own.Length..]
-                : throw new OutsideServiceException("The picture on this card isn't on this PC. Choose it again.");
-        return await pictures.GetAsync(new Uri(address), cancel); // all the frames of a card share one picture
+        if (art.OwnPicture is not { } picture)
+            return await pictures.GetAsync(new Uri(art.Address), cancel); // all the frames of a card share one picture
+        return library.Contains(picture) ? picture : throw new OutsideServiceException("The picture on this card isn't on this PC. Choose it again.");
     }
 
     private async Task<(int Width, int Height)> SizeAsync(string key, CancellationToken cancel)

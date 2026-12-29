@@ -33,7 +33,7 @@ public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> f
 
     public async Task<string?> OfArtAsync(ArtRef art, CancellationToken cancel = default)
     {
-        if (FrameArt.SymbolOf(art) is { } chosen) return chosen;
+        if (FrameKey.Read(art)?.Art.SetSymbol is { Length: > 0 } chosen) return chosen;
         if (ScryfallArt.PrintingOf(art) is not { } printing) return null;
         return await api.GetAsync($"cards/{printing:D}", ScryfallJson.SetSymbol, cancel) is { Length: > 0 } printed ? await ForAsync(printed, cancel) : null;
     }
