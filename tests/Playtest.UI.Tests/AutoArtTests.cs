@@ -2,8 +2,8 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Playtest.Core.Cards;
 using Playtest.Core.Projects;
-using Playtest.UI.Components;
 using Playtest.UI.Features.Art;
+using Playtest.UI.Pages;
 using Playtest.UI.State;
 
 namespace Playtest.UI.Tests;
@@ -26,7 +26,7 @@ public sealed class AutoArtTests : AppTests
     public void Cards_added_by_name_start_with_what_the_popup_counts_as_1()
     {
         Use(_drive, _web); // registered out of order on purpose
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         screen.Find("#add-card").Input("Mossy Hollow");
         screen.Find(".add-panel form").Submit();
 
@@ -43,7 +43,7 @@ public sealed class AutoArtTests : AppTests
     public void The_card_backs_picture_arrives_by_itself()
     {
         Use(_web);
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         screen.WaitForAssertion(() => Assert.NotNull(Workspace.Project.Back.PreviewKey));
         screen.WaitForAssertion(() => Assert.NotNull(screen.Find("#card-back")));
         Assert.False(Workspace.HasUnsavedChanges);
@@ -72,7 +72,7 @@ public sealed class AutoArtTests : AppTests
     public async Task A_card_with_no_art_anywhere_says_so()
     {
         Use(new FakeFinder(ArtKind.Scryfall));
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         await screen.InvokeAsync(() => Workspace.EditAsync(p => p.AddCards("Nobody Knows Me")));
         await screen.InvokeAsync(Auto.RunAsync);
         Assert.Equal([null], Keys);
@@ -186,7 +186,7 @@ public sealed class AutoArtTests : AppTests
     {
         Use(_web);
         _web.Failure = new OutsideServiceException("Scryfall can't be reached.");
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         await screen.InvokeAsync(() => Workspace.EditAsync(p => p.AddCards("Mossy Hollow").AddCards("Ember Warden")));
         await screen.InvokeAsync(Auto.RunAsync);
         Assert.Contains("Scryfall can't be reached.", screen.Find(".banner").TextContent);

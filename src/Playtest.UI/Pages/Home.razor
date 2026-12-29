@@ -1,3 +1,4 @@
+@page "/"
 @inject Workspace Workspace
 @inject AutoArt Auto
 @inject ArtCleanup Cleanup
@@ -157,7 +158,7 @@
     private Func<Task>? _leave;
 
     private IJSObjectReference? _shortcuts;
-    private DotNetObjectReference<MainScreen>? _self;
+    private DotNetObjectReference<Home>? _self;
 
     private int SheetTotal => Math.Max(1, Workspace.Project.SheetCount);
 

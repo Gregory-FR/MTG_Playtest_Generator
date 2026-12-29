@@ -1,7 +1,6 @@
-@page "/"
 @using Microsoft.AspNetCore.Components.Web
 @using static Microsoft.AspNetCore.Components.Web.RenderMode
-@using Playtest.UI.Components
+@using Playtest.UI
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,7 +15,7 @@
     <link rel="stylesheet" href="_content/Playtest.UI/creator.css" />
 </head>
 <body>
-    <div id="app"><MainScreen @rendermode="new InteractiveServerRenderMode(prerender: false)" /></div>
+    <div id="app"><Routes @rendermode="new InteractiveServerRenderMode(prerender: false)" /></div>
     <script src="_framework/blazor.web.js"></script>
 </body>
 </html>

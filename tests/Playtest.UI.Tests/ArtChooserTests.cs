@@ -2,9 +2,9 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Playtest.Core.Cards;
 using Playtest.Core.Projects;
-using Playtest.UI.Components;
 using Playtest.UI.Features.Art;
 using Playtest.UI.Features.Creator;
+using Playtest.UI.Pages;
 using Playtest.UI.State;
 
 namespace Playtest.UI.Tests;
@@ -22,17 +22,17 @@ public sealed class ArtChooserTests : AppTests
         Services.AddSingleton<IArtFinder>(_drive);
     }
 
-    private IRenderedComponent<MainScreen> Start(int copies, Action<ComponentParameterCollectionBuilder<MainScreen>>? set = null)
+    private IRenderedComponent<Home> Start(int copies, Action<ComponentParameterCollectionBuilder<Home>>? set = null)
     {
-        var screen = Render<MainScreen>(set ?? (_ => { }));
+        var screen = Render<Home>(set ?? (_ => { }));
         screen.InvokeAsync(() => Workspace.EditAsync(p => p.AddCards("Mossy Hollow", copies).AddCards("Ember Warden")));
         return screen;
     }
 
-    private static Task Open(IRenderedComponent<MainScreen> screen, int card = 0) => screen.InvokeAsync(() =>
+    private static Task Open(IRenderedComponent<Home> screen, int card = 0) => screen.InvokeAsync(() =>
         screen.FindComponent<ArtChooser>().Instance.OpenPopup(screen.FindAll("[data-card]")[card].GetAttribute("data-card")!, 10, 10, false));
 
-    private static Task Step(IRenderedComponent<MainScreen> screen, int by) =>
+    private static Task Step(IRenderedComponent<Home> screen, int by) =>
         screen.InvokeAsync(() => screen.FindComponent<ArtChooser>().Instance.Step(by));
 
     [Fact]

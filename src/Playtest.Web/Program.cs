@@ -48,7 +48,7 @@ app.Use((context, next) =>
 });
 app.UseAntiforgery();
 app.MapStaticAssets();
-app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+app.MapRazorComponents<App>().AddAdditionalAssemblies(typeof(Routes).Assembly).AddInteractiveServerRenderMode();
 if (isDownload)
 {
     app.Lifetime.ApplicationStarted.Register(() =>

@@ -2,21 +2,21 @@ using System.Globalization;
 using Bunit;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
-using Playtest.UI.Components;
+using Playtest.UI.Pages;
 using Playtest.UI.State;
 
 namespace Playtest.UI.Tests;
 
-public sealed class MainScreenTests : AppTests
+public sealed class HomeTests : AppTests
 {
-    private static void Open(IRenderedComponent<MainScreen> screen, string menu, string item)
+    private static void Open(IRenderedComponent<Home> screen, string menu, string item)
     {
         screen.Find($"button[aria-label={menu}]").Click();
         Button(screen, item).Click();
         Assert.Empty(screen.FindAll(".menu-items"));
     }
 
-    private static void Add(IRenderedComponent<MainScreen> screen, string name, int copies)
+    private static void Add(IRenderedComponent<Home> screen, string name, int copies)
     {
         screen.Find("#add-card").Input($"{copies} {name}");
         screen.Find(".add-panel form").Submit();
@@ -25,7 +25,7 @@ public sealed class MainScreenTests : AppTests
     [Fact]
     public void Adding_cards_fills_sheets_of_nine()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Assert.Single(screen.FindAll(".sheet"));
 
         Add(screen, "Stomping Ground", 10);
@@ -40,7 +40,7 @@ public sealed class MainScreenTests : AppTests
     [Fact]
     public void Art_fills_the_whole_bleed_area_and_is_drawn_once_for_all_copies()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Add(screen, "Forest", 4);
         CardRenderer.Drawn.Clear();
         var art = new ArtRef(ArtKind.Upload, "k", "Mine", new string('a', 64));
@@ -56,7 +56,7 @@ public sealed class MainScreenTests : AppTests
     [Fact]
     public void Missing_names_are_explained_without_blocking_the_button()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         screen.Find(".add-panel form").Submit();
         Assert.Contains("Enter a card name", screen.Find("[role=status]").TextContent);
         Assert.Empty(screen.FindAll(".card"));
@@ -71,7 +71,7 @@ public sealed class MainScreenTests : AppTests
     [Fact]
     public void Removing_a_card_can_be_undone()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Add(screen, "Forest", 2);
 
         screen.Find(".remove").Click();
@@ -84,7 +84,7 @@ public sealed class MainScreenTests : AppTests
     [Fact]
     public void The_first_save_asks_for_a_name_and_the_next_does_not()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Add(screen, "Forest", 1);
 
         Button(screen, "Save").Click();
@@ -103,7 +103,7 @@ public sealed class MainScreenTests : AppTests
     [Fact]
     public void Starting_a_new_project_offers_to_save_first_and_then_carries_on()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Add(screen, "Forest", 1);
         Open(screen, "Project", "New");
         Assert.Contains("Save your changes?", screen.Find(".dialog").TextContent);
@@ -122,7 +122,7 @@ public sealed class MainScreenTests : AppTests
     [InlineData(false)]
     public async Task Saving_before_a_new_project_never_loses_what_was_done_meanwhile(bool asksAgain)
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Add(screen, "Forest", 1);
         Open(screen, "Project", "New");
         Button(screen, "Save").Click();
@@ -141,7 +141,7 @@ public sealed class MainScreenTests : AppTests
     [Fact]
     public void Cancelling_keeps_the_open_project()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Add(screen, "Forest", 1);
         Open(screen, "Project", "New");
         Button(screen, "Cancel").Click();
@@ -154,7 +154,7 @@ public sealed class MainScreenTests : AppTests
     {
         var deck = Project.Create("Old deck").AddCards("Forest", 4);
         Projects.Saved[deck.Id] = deck;
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Open(screen, "Project", "Open…");
 
         Button(screen, "Delete").Click();
@@ -170,7 +170,7 @@ public sealed class MainScreenTests : AppTests
     [Fact]
     public void Bleed_that_does_not_fit_the_paper_cannot_be_chosen()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Open(screen, "Settings", "Paper and cutter");
 
         screen.Find(".dialog input[type=number]").Input("3");
@@ -187,7 +187,7 @@ public sealed class MainScreenTests : AppTests
     [Fact]
     public void Card_names_are_shown_as_text_and_never_run()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Add(screen, "<script>x</script>", 1);
 
         Assert.Empty(screen.FindAll("script"));
@@ -201,7 +201,7 @@ public sealed class MainScreenTests : AppTests
         CultureInfo.CurrentCulture = new CultureInfo("de-DE");
         try
         {
-            var screen = Render<MainScreen>();
+            var screen = Render<Home>();
             Assert.Equal("0 0 215.9 279.4", screen.Find(".sheet svg").GetAttribute("viewBox"));
             Assert.DoesNotContain(",", screen.Find(".sheet svg").InnerHtml);
         }
@@ -215,7 +215,7 @@ public sealed class MainScreenTests : AppTests
     public void Unsaved_work_from_last_time_is_simply_there_with_a_yellow_edge()
     {
         Projects.Recovery = Project.Create("Lost").AddCards("Forest", 2);
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
 
         Assert.Contains("Lost", screen.Find(".title").TextContent);
         Assert.Equal(2, screen.FindAll(".card").Count);
@@ -226,14 +226,14 @@ public sealed class MainScreenTests : AppTests
     [Fact]
     public void An_untouched_new_project_is_neither_saved_nor_unsaved()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Assert.Empty(screen.FindAll(".sheet.saved, .sheet.unsaved, .save-state"));
     }
 
     [Fact]
     public void Backs_are_hidden_until_asked_for_and_a_click_on_one_changes_it()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Add(screen, "Forest", 2);
         Assert.Empty(screen.FindAll(".back-side"));
 
@@ -251,7 +251,7 @@ public sealed class MainScreenTests : AppTests
     [Fact]
     public void Dark_mode_is_a_switch_in_the_settings_and_is_remembered()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Assert.Empty(screen.FindAll(".app.dark"));
 
         screen.Find("button[aria-label=Settings]").Click();
@@ -269,7 +269,7 @@ public sealed class MainScreenTests : AppTests
     [InlineData("help", "Keyboard shortcuts")]
     public async Task Shortcuts_open_windows(string action, string title)
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         await screen.InvokeAsync(() => screen.Instance.OnShortcut(action));
         Assert.Equal(title, screen.Find(".dialog h2").TextContent);
     }
@@ -282,7 +282,7 @@ public sealed class MainScreenTests : AppTests
     [InlineData("import-too-long", "", "far too long")]
     public async Task Pasting_a_list_by_shortcut_says_how_it_went_and_adds_nothing_yet(string result, string list, string expected)
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         screen.Find("#add-list").Input(list);
         await screen.InvokeAsync(() => screen.Instance.OnShortcut(result));
 
@@ -293,7 +293,7 @@ public sealed class MainScreenTests : AppTests
     [Fact]
     public void Escape_closes_a_menu()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         screen.Find("button[aria-label=Settings]").Click();
         screen.Find(".menu-items").KeyDown("Escape");
         Assert.Empty(screen.FindAll(".menu-items"));
@@ -302,7 +302,7 @@ public sealed class MainScreenTests : AppTests
     [Fact]
     public async Task Shortcuts_save_and_undo_but_not_behind_a_window()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         Add(screen, "Forest", 1);
 
         await screen.InvokeAsync(() => screen.Instance.OnShortcut("save"));

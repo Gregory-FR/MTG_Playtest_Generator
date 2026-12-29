@@ -8,9 +8,9 @@ using Playtest.Core.Cards;
 using Playtest.Core.Creator;
 using Playtest.Core.Images;
 using Playtest.Core.Projects;
-using Playtest.UI.Components;
 using Playtest.UI.Features.Art;
 using Playtest.UI.Features.Creator;
+using Playtest.UI.Pages;
 using Playtest.UI.State;
 
 namespace Playtest.UI.Tests;
@@ -19,19 +19,19 @@ public sealed class CardMenuTests : AppTests
 {
     public CardMenuTests() => Services.AddSingleton<IArtFinder>(new FakeFinder(ArtKind.Frame, FakeFinder.Option(ArtKind.Frame, "f")));
 
-    private IRenderedComponent<MainScreen> Start(int copies = 2)
+    private IRenderedComponent<Home> Start(int copies = 2)
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         screen.InvokeAsync(() => Workspace.EditAsync(p => p.AddCards("Mizzium Mortars", copies)));
         return screen;
     }
 
-    private Task Ask(IRenderedComponent<MainScreen> screen, Action<ArtChooser, string> ask) =>
+    private Task Ask(IRenderedComponent<Home> screen, Action<ArtChooser, string> ask) =>
         screen.InvokeAsync(() => ask(screen.FindComponent<ArtChooser>().Instance, Workspace.Project.Cards[0].Id.ToString()));
 
-    private Task OpenMenu(IRenderedComponent<MainScreen> screen) => Ask(screen, (c, id) => c.OpenMenu(id, 10, 10));
+    private Task OpenMenu(IRenderedComponent<Home> screen) => Ask(screen, (c, id) => c.OpenMenu(id, 10, 10));
 
-    private static IElement Item(IRenderedComponent<MainScreen> screen, string text) =>
+    private static IElement Item(IRenderedComponent<Home> screen, string text) =>
         screen.FindAll(".card-menu button").Single(b => b.TextContent.StartsWith(text, StringComparison.Ordinal));
 
     [Fact]

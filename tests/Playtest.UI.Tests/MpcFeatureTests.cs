@@ -5,7 +5,7 @@ using Playtest.Core.Export;
 using Playtest.Core.Images;
 using Playtest.Core.Projects;
 using Playtest.Core.Storage;
-using Playtest.UI.Components;
+using Playtest.UI.Pages;
 using Playtest.UI.State;
 
 namespace Playtest.UI.Tests;
@@ -22,24 +22,24 @@ public sealed class MpcFeatureTests : AppTests
         Services.AddSingleton<IFolderPicker>(_folders);
     }
 
-    private IRenderedComponent<MainScreen> OpenExport(int cards)
+    private IRenderedComponent<Home> OpenExport(int cards)
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         if (cards > 0)
             screen.InvokeAsync(() => Workspace.EditAsync(p => p.AddCards("Forest", cards)));
         Button(screen, "Order from MPC").Click();
         return screen;
     }
 
-    private IRenderedComponent<MainScreen> OpenBacks()
+    private IRenderedComponent<Home> OpenBacks()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         screen.Find("button[aria-label=Settings]").Click();
         Button(screen, "Card back").Click();
         return screen;
     }
 
-    private static void Upload(IRenderedComponent<MainScreen> screen, string name) =>
+    private static void Upload(IRenderedComponent<Home> screen, string name) =>
         screen.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromBinary([1, 2, 3], name));
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class MpcFeatureTests : AppTests
     [Fact]
     public void A_built_in_back_can_be_chosen_from_the_picture_and_undone()
     {
-        var screen = Render<MainScreen>();
+        var screen = Render<Home>();
         screen.InvokeAsync(() => Workspace.EditAsync(p => p.AddCards("Forest")));
         Button(screen, "Show backs").Click();
         screen.Find(".back-side").Click();
