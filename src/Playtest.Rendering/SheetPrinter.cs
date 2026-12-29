@@ -8,7 +8,7 @@ using SkiaSharp;
 namespace Playtest.Rendering;
 
 /// <summary>Writes PDFs one page at a time. Each different card picture is drawn and stored once, however many copies there are.</summary>
-public sealed class SheetPrinter(ICardRenderer renderer) : ISheetPrinter
+public sealed class SheetPrinter(ICardRenderer renderer, IImageLibrary library) : ISheetPrinter
 {
     private const float PointsPerMm = (float)(72 / ArtGeometry.MmPerInch);
 
@@ -40,7 +40,7 @@ public sealed class SheetPrinter(ICardRenderer renderer) : ISheetPrinter
         file.ThrowIfFailed();
     }, cancel);
 
-    private static List<Page> Plan(Project project, bool includeBacks)
+    private List<Page> Plan(Project project, bool includeBacks)
     {
         var pages = new List<Page>();
         foreach (var sheet in project.Cards.Chunk(SheetLayout.CardsPerSheet))
@@ -54,8 +54,10 @@ public sealed class SheetPrinter(ICardRenderer renderer) : ISheetPrinter
         static Dictionary<int, Picture> BySlot(CardEntry[] sheet, Func<CardEntry, Picture> picture) =>
             sheet.Index().ToDictionary(c => c.Index, c => picture(c.Item));
 
-        static Picture PictureOf(ArtRef? art, string name) => new(art, art is { IsReadyToPrint: true } ? "" : name);
+        Picture PictureOf(ArtRef? art, string name) => new(art, HasPicture(art) ? "" : name);
     }
+
+    private bool HasPicture(ArtRef? art) => art is { LibraryKey: { } key } ? library.Contains(key) : art is { IsReadyToPrint: true };
 
     private async Task WriteAsync(
         SheetLayout layout, List<Page> pages, double dpi, Stream pdf, IProgress<SheetProgress>? progress, CancellationToken cancel)

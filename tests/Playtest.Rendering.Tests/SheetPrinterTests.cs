@@ -12,6 +12,7 @@ namespace Playtest.Rendering.Tests;
 public class SheetPrinterTests
 {
     private readonly FakeRenderer _renderer = new();
+    private readonly Library _library = new();
 
     private static ArtRef Art(string key) => new(ArtKind.Upload, key, key, key);
 
@@ -29,7 +30,7 @@ public class SheetPrinterTests
     private async Task<string> Print(Project project, SheetOptions? options = null, IProgress<SheetProgress>? progress = null)
     {
         using var pdf = new MemoryStream();
-        await new SheetPrinter(_renderer).WriteSheetsAsync(
+        await new SheetPrinter(_renderer, _library).WriteSheetsAsync(
             project, options ?? new SheetOptions { Dpi = 100 }, pdf, progress, TestContext.Current.CancellationToken);
         return Encoding.Latin1.GetString(pdf.ToArray());
     }
@@ -86,6 +87,14 @@ public class SheetPrinterTests
     }
 
     [Fact]
+    public async Task A_card_whose_picture_is_gone_prints_its_name()
+    {
+        _library.Missing.Add("gone");
+        await Print(Deck("here", "gone"));
+        Assert.Equal([("gone", "Card 1"), ("here", "")], _renderer.Drawn.Select(d => (d.Art!.Key, d.Name)).Order());
+    }
+
+    [Fact]
     public async Task Backs_follow_each_sheet_and_a_card_can_have_its_own()
     {
         var deck = Deck([.. Enumerable.Repeat("a", 10)]);
@@ -116,9 +125,9 @@ public class SheetPrinterTests
     [Fact]
     public async Task A_full_disk_is_an_ordinary_error()
     {
-        await Assert.ThrowsAsync<IOException>(() => new SheetPrinter(_renderer).WriteSheetsAsync(
+        await Assert.ThrowsAsync<IOException>(() => new SheetPrinter(_renderer, _library).WriteSheetsAsync(
             Deck("a"), new SheetOptions { Dpi = 100 }, new FullDisk(), null, TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<IOException>(() => new SheetPrinter(_renderer).WriteTestSheetAsync(
+        await Assert.ThrowsAsync<IOException>(() => new SheetPrinter(_renderer, _library).WriteTestSheetAsync(
             PaperSize.A4, new FullDisk(), TestContext.Current.CancellationToken));
     }
 
@@ -128,7 +137,7 @@ public class SheetPrinterTests
         using var cancel = new CancellationTokenSource();
         _renderer.OnDraw = art => { if (art!.Key == "c9") cancel.Cancel(); };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new SheetPrinter(_renderer).WriteSheetsAsync(
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new SheetPrinter(_renderer, _library).WriteSheetsAsync(
             Deck([.. Enumerable.Range(0, 60).Select(i => $"c{i}")]), new SheetOptions { Dpi = 100 }, new MemoryStream(), null, cancel.Token));
 
         Assert.InRange(_renderer.Drawn.Count, 1, 20);
@@ -138,7 +147,7 @@ public class SheetPrinterTests
     public async Task The_test_sheet_is_one_page()
     {
         using var pdf = new MemoryStream();
-        await new SheetPrinter(_renderer).WriteTestSheetAsync(PaperSize.A4, pdf, TestContext.Current.CancellationToken);
+        await new SheetPrinter(_renderer, _library).WriteTestSheetAsync(PaperSize.A4, pdf, TestContext.Current.CancellationToken);
         var text = Encoding.Latin1.GetString(pdf.ToArray());
         Assert.Equal(1, Count(text, @"/Type /Page\b(?!s)"));
         Assert.Equal(210, PageSizeMm(text)[0], .005);
@@ -149,6 +158,14 @@ public class SheetPrinterTests
         private readonly List<SheetProgress> _seen = [];
         public IReadOnlyList<SheetProgress> Seen { get { lock (_seen) return [.. _seen]; } }
         public void Report(SheetProgress value) { lock (_seen) _seen.Add(value); }
+    }
+
+    private sealed class Library : IImageLibrary
+    {
+        public HashSet<string> Missing { get; } = [];
+        public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default) => throw new NotSupportedException();
+        public bool Contains(string key) => !Missing.Contains(key);
+        public Stream OpenRead(string key) => throw new NotSupportedException();
     }
 
     private sealed class FullDisk : MemoryStream
