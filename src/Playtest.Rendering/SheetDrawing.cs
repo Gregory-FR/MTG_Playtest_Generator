@@ -29,7 +29,7 @@ internal static class SheetDrawing
     {
         foreach (var (slot, picture) in pictures)
         {
-            var (row, column) = (slot / SheetLayout.Columns, slot % SheetLayout.Columns);
+            var (_, row, column, _, _) = layout.Slots[slot];
             var behind = layout.Slots[row * SheetLayout.Columns + (SheetLayout.Columns - 1 - column)];
             var place = OnPaper(layout, behind.Bleed);
             place.Offset((float)layout.Profile.BackOffsetXMm, (float)layout.Profile.BackOffsetYMm);

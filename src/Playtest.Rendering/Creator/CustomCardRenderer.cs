@@ -100,16 +100,16 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
         canvas.Save();
         using (var clip = Pen.Facet(layout.Art, layout.ArtCorner))
             canvas.ClipPath(clip, SKClipOperation.Intersect, antialias: true);
-        var isShrinking = picture.Width * canvas.TotalMatrix.ScaleX < art.Image.Width;
-        canvas.DrawImage(art.Image, picture.ToSkia(), isShrinking ? Shrinking : Enlarging);
+        var sampling = picture.Width * canvas.TotalMatrix.ScaleX < art.Image.Width ? Shrinking : Enlarging;
+        var toCard = SKMatrix.CreateScale((float)(picture.Width / art.Image.Width), (float)(picture.Height / art.Image.Height))
+            .PostConcat(SKMatrix.CreateTranslation((float)picture.X, (float)picture.Y));
+        canvas.DrawImage(art.Image, picture.ToSkia(), sampling);
         var isCarriedUp = focus is { CanGrowUp: true } && picture.Y > layout.Art.Y;
         if (isCarriedUp)
         {
             // The clear strip at the top of the picture, back and forth, up to the top of the card.
             using var strip = art.Image.Subset(new SKRectI(0, 0, art.Image.Width, Math.Max(1, (int)(focus!.PlainTop * art.Image.Height))));
-            var toCard = SKMatrix.CreateScale((float)(picture.Width / art.Image.Width), (float)(picture.Height / art.Image.Height))
-                .PostConcat(SKMatrix.CreateTranslation((float)picture.X, (float)picture.Y));
-            using var more = strip.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Mirror, isShrinking ? Shrinking : Enlarging, toCard);
+            using var more = strip.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Mirror, sampling, toCard);
             using var paint = new SKPaint { Shader = more };
             canvas.DrawRect(new RectMm(layout.Art.X, layout.Art.Y, layout.Art.Width, picture.Y - layout.Art.Y + .05).ToSkia(), paint);
         }
@@ -117,9 +117,7 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
         if (layout.ArtRunsTo is { } bottom && bottom > layout.Art.Bottom)
         {
             // What is left of the picture first, then the same again upside down, which nobody can tell behind text.
-            var toCard = SKMatrix.CreateScale((float)(picture.Width / art.Image.Width), (float)(picture.Height / art.Image.Height))
-                .PostConcat(SKMatrix.CreateTranslation((float)picture.X, (float)picture.Y));
-            using var more = art.Image.ToShader(SKShaderTileMode.Mirror, SKShaderTileMode.Mirror, isShrinking ? Shrinking : Enlarging, toCard);
+            using var more = art.Image.ToShader(SKShaderTileMode.Mirror, SKShaderTileMode.Mirror, sampling, toCard);
             using var paint = new SKPaint { Shader = more };
             canvas.DrawRect(new RectMm(layout.Art.X, layout.Art.Bottom - .1, layout.Art.Width, bottom - layout.Art.Bottom + .1).ToSkia(), paint);
         }

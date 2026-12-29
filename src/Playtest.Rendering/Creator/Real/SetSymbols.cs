@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Playtest.Core.Creator;
 using Playtest.Core.Layout;
 using SkiaSharp;
 
@@ -52,7 +53,7 @@ internal sealed class SetSymbols(IFramePack pack, FrameParts parts)
 
     private (string File, string Rarity, bool IsIcon)? Find(string symbol)
     {
-        if (symbol.Split('-') is not [{ Length: > 0 } set, var rarity]) return null;
+        if (SetRarity.Split(symbol) is not ({ Length: > 0 } set, var rarity)) return null;
         string[] rarities = [rarity, "r", "m", "u", "c", "s"];
         if ((from r in rarities from kind in new[] { "svg", "png" } select $"{Folder}{set}-{r}.{kind}").FirstOrDefault(pack.Names.Contains) is { } file)
             return (file, rarity, false);
