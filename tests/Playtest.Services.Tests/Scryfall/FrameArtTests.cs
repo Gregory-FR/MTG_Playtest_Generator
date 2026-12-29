@@ -106,6 +106,30 @@ public sealed class FrameArtTests : IDisposable
         Assert.Equal("?exact=Mossy%20Hollow", api.Requests[^1].Query);
     }
 
+    // These keys are in saved projects, so they may never change.
+    [Fact]
+    public async Task A_frames_key_is_written_as_it_always_was()
+    {
+        const string art = $"https://cards.scryfall.io/art/front/8/a/{Printing}.webp?1";
+        var finder = Finder(new FakeWeb(_ =>
+        {
+            var card = FakeScryfall.Card("Mossy Hollow");
+            (card["artist"], card["set"], card["rarity"], card["image_uris"]) = ("A | Painter", "khm", "mythic", new JsonObject { ["art_crop"] = Crop });
+            return FakeScryfall.Json(card);
+        }));
+        var fromScryfall = (await finder.FindAsync("Mossy Hollow", Cancel))[0].Art;
+        Assert.Equal($"real-modern|{art}|A   Painter|Mossy Hollow|khm-m", fromScryfall.Key);
+        Assert.Equal($"real-borderless|{art}|A   Painter|Mossy Hollow|khm-m", (await finder.FullArtAsync("Mossy Hollow", fromScryfall, Cancel)).Key);
+
+        var picture = await _library.AddAsync(new MemoryStream(Picture()), Cancel);
+        Assert.Equal($"real-borderless|own:{picture}||Mossy Hollow|", (await finder.WithPictureAsync("Mossy Hollow", null, picture, Cancel)).Key);
+        Assert.Equal($"real-modern|own:{picture}||Mossy Hollow|khm-m", (await finder.WithPictureAsync("Mossy Hollow", fromScryfall, picture, Cancel)).Key);
+
+        // One from before there were symbols, and one with a symbol that can't be.
+        foreach (var saved in new[] { $"real-1997|{Crop}|Painter|Mossy Hollow", $"real-1997|{art}|Painter|Mossy Hollow|../x" })
+            Assert.Equal($"real-modern|{art}|Painter|Mossy Hollow|", (await finder.FindAsync("Mossy Hollow", new ArtRef(ArtKind.Frame, saved, "1997 frame"), Cancel))[0].Art.Key);
+    }
+
     [Fact]
     public async Task A_frame_is_drawn_small_for_the_screen_and_sharp_for_print()
     {
