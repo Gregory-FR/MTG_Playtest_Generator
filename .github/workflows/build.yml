@@ -30,6 +30,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: >
-          gh release create $env:TAG "download/MTG-Playtest-Generator.zip" --repo $env:GITHUB_REPOSITORY --verify-tag
-          --title "MTG Playtest Generator $env:TAG" --notes-file "scripts/download/READ ME FIRST.txt"
+        run: |
+          $zip = 'download/MTG-Playtest-Generator.zip'
+          gh release view $env:TAG --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) { gh release upload $env:TAG $zip --repo $env:GITHUB_REPOSITORY --clobber }
+          else { gh release create $env:TAG $zip --repo $env:GITHUB_REPOSITORY --verify-tag --title "MTG Playtest Generator $env:TAG" --notes-file 'scripts/download/READ ME FIRST.txt' }
