@@ -41,10 +41,12 @@ public sealed class ScryfallSetsTests : IDisposable
         Assert.Single(web.Requests);
     }
 
-    [Fact]
-    public async Task With_no_answer_a_set_goes_by_its_own_code_and_Scryfall_is_left_alone_for_a_while()
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.NotFound)]
+    public async Task With_no_answer_a_set_goes_by_its_own_code_and_Scryfall_is_left_alone_for_a_while(HttpStatusCode answer)
     {
-        var web = new FakeWeb(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        var web = new FakeWeb(_ => new HttpResponseMessage(answer));
         var sets = Sets(web);
         Assert.Equal("pfin", await sets.IconAsync("pfin", Cancel));
         Assert.Equal("fin", await sets.IconAsync("fin", Cancel));

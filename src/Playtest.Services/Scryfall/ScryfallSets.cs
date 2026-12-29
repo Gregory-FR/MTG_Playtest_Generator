@@ -80,7 +80,11 @@ public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> f
         try
         {
             using var answer = await api.AskAsync(() => new HttpRequestMessage(HttpMethod.Get, Address), cancel);
-            if (answer is null || !answer.RootElement.TryGetProperty("data", out var sets)) return;
+            if (answer is null || !answer.RootElement.TryGetProperty("data", out var sets))
+            {
+                _failedAt = now;
+                return;
+            }
             var icons = ImmutableDictionary.CreateBuilder<string, Entry>();
             foreach (var set in sets.EnumerateArray())
             {
