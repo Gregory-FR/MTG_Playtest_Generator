@@ -31,12 +31,13 @@ builder.WebHost.ConfigureKestrel(k => k.ListenLocalhost(port));
 var data = builder.Configuration["data"] ?? (isDownload
     ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MTG Playtest Generator")
     : Path.Combine(source, "data"));
+var exports = Path.GetFullPath(Path.Combine(data, "Exports"));
 builder.Services.AddRazorComponents().AddInteractiveServerComponents()
     .AddHubOptions(o => o.MaximumReceiveMessageSize = 1024 * 1024); // a long decklist arrives in one piece
 builder.Services.AddPlaytest(data);
 builder.Services.AddPlaytestUi();
-builder.Services.AddSingleton<Playtest.Core.Storage.IFolderPicker>(new ExportsFolderPicker(data));
-builder.Services.AddSingleton<IFileSaver>(new ExportsFolderSaver(Path.Combine(data, "Exports")));
+builder.Services.AddSingleton<IFolderPicker>(new ExportsFolderPicker(exports));
+builder.Services.AddSingleton<IFileSaver>(new ExportsFolderSaver(exports));
 
 var app = builder.Build();
 app.Use((context, next) =>
