@@ -1,3 +1,4 @@
+using Playtest.Core.Creator;
 using Playtest.Core.Projects;
 
 namespace Playtest.UI.Features.Creator;
@@ -7,6 +8,9 @@ public sealed record CreateCardStart
 {
     public string? CardName { get; init; }
     public string? Nickname { get; init; }
+
+    /// <summary>A whole card to go on with. The name, nickname and art below are then left out.</summary>
+    public CustomCard? Card { get; init; }
 
     /// <summary>A real card to look up and fill in straight away.</summary>
     public string? RealCardName { get; init; }

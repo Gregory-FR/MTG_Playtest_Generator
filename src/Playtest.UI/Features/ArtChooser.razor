@@ -1,11 +1,16 @@
 @* Choosing art: the popup beside a card on the sheet, and the gallery it opens. *@
 @using Playtest.Core.Cards
+@using Playtest.Core.Images
 @inject IEnumerable<IArtFinder> Finders
 @inject ArtPreviews Previews
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-@if (_search is not null && Card is { } card)
+@if (_menu is { } menu && Card is { } pressed)
+{
+    <CardMenu @key="_opening" Workspace="Workspace" Card="pressed" X="menu.X" Y="menu.Y" Dropped="menu.Dropped" OnClose="CloseMenuAsync" OnGallery="GalleryFromMenuAsync" OnEdit="EditAsync" />
+}
+else if (_search is not null && Card is { } card)
 {
     if (_isGalleryOpen)
     {
@@ -35,6 +40,9 @@
     // Where to put a popup that has not been placed yet.
     private (double X, double Y, bool ByKeyboard)? _place;
 
+    // Where a card was right-clicked, while its menu is open.
+    private (double X, double Y, Func<Task<Stream>>? Dropped)? _menu;
+
     // The card whose popup art.js is looking after.
     private Guid? _shownFor;
 
@@ -45,6 +53,9 @@
 
     /// <summary>Art without a frame was chosen. It is already on the card as plain art.</summary>
     [Parameter] public EventCallback<(Guid CardId, ArtOption Option, bool AllCopies)> OnNeedsFrame { get; set; }
+
+    /// <summary>The card creator should open with this.</summary>
+    [Parameter] public EventCallback<Creator.CreateCardStart> OnEdit { get; set; }
 
     public bool IsGalleryOpen => _isGalleryOpen && _search is not null;
 
@@ -84,16 +95,51 @@
         }
     }
 
-    /// <summary>Called by art.js, as are the next two.</summary>
+    /// <summary>Called by art.js, as are the others marked like it.</summary>
     [JSInvokable]
     public async Task OpenPopup(string cardId, double x, double y, bool byKeyboard)
     {
-        if (IsBlocked || IsGalleryOpen || !Guid.TryParse(cardId, out var id)) return;
+        if (IsBlocked || IsGalleryOpen || _menu is not null || !Guid.TryParse(cardId, out var id)) return;
         Forget();
         (_cardId, _opening, _allCopies, _place) = (id, Guid.NewGuid(), false, (x, y, byKeyboard));
         if (Card is not { } card) return;
 
         await SearchAsync(card);
+    }
+
+    [JSInvokable]
+    public void OpenMenu(string cardId, double x, double y) => OpenMenu(cardId, x, y, null);
+
+    /// <summary>A picture was dropped on a card. The menu shows how it goes.</summary>
+    /// <param name="picture">Null if it wasn't a file, such as a picture dragged off some web pages.</param>
+    [JSInvokable]
+    public void DropPicture(string cardId, double x, double y, IJSStreamReference? picture) => OpenMenu(cardId, x, y, async () =>
+        picture is null ? throw new OutsideServiceException("That wasn't a picture file. Save the picture to this PC first, then drop it here.")
+        : picture.Length > ImageLimits.Default.MaxFileBytes ? throw new ImageRejectedException(ImageRejection.FileTooLarge)
+        : await picture.OpenReadStreamAsync(ImageLimits.Default.MaxFileBytes));
+
+    private void OpenMenu(string cardId, double x, double y, Func<Task<Stream>>? dropped)
+    {
+        if (IsBlocked || IsGalleryOpen || !Guid.TryParse(cardId, out var id)) return;
+        Forget();
+        (_cardId, _opening, _menu) = (id, Guid.NewGuid(), (x, y, dropped));
+        StateHasChanged();
+    }
+
+    private Task CloseMenuAsync() => CloseGalleryAsync(); // the focus goes back to the card in the same way
+
+    private async Task GalleryFromMenuAsync()
+    {
+        if (Card is not { } card) return;
+        Forget();
+        _isGalleryOpen = true;
+        await SearchAsync(card);
+    }
+
+    private Task EditAsync(Creator.CreateCardStart start)
+    {
+        Forget();
+        return OnEdit.InvokeAsync(start);
     }
 
     private async Task<ArtSearch> SearchAsync(CardEntry card)
@@ -191,7 +237,7 @@
     private void Forget()
     {
         _search?.Dispose();
-        (_search, _isGalleryOpen, _place) = (null, false, null);
+        (_search, _isGalleryOpen, _place, _menu) = (null, false, null, null);
     }
 
     private void OnWorkspaceChanged() => InvokeAsync(() =>

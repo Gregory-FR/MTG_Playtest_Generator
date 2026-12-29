@@ -19,6 +19,10 @@ export function start(owner) {
     document.addEventListener("pointerdown", down);
     document.addEventListener("pointerleave", away);
     document.addEventListener("keydown", key);
+    document.addEventListener("contextmenu", menu);
+    document.addEventListener("dragover", drag);
+    document.addEventListener("dragleave", drag);
+    document.addEventListener("drop", drop);
     window.addEventListener("resize", keepInside);
 }
 
@@ -28,6 +32,10 @@ export function stop() {
     document.removeEventListener("pointerdown", down);
     document.removeEventListener("pointerleave", away);
     document.removeEventListener("keydown", key);
+    document.removeEventListener("contextmenu", menu);
+    document.removeEventListener("dragover", drag);
+    document.removeEventListener("dragleave", drag);
+    document.removeEventListener("drop", drop);
     window.removeEventListener("resize", keepInside);
     clearTimeout(openTimer);
     forget();
@@ -123,11 +131,51 @@ function down(e) {
     if (popup?.contains(e.target)) return;
     clearTimeout(openTimer);
     const card = cardAt(e.target)?.dataset.card;
+    if (card && e.button === 2) return; // the menu comes next
     if (card && !e.target.closest(".remove")) {
         if (card !== openCard) tell("OpenPopup", card, e.clientX, e.clientY, false);
     } else if (popup) {
         tell("ClosePopup");
     }
+}
+
+// The browser's own menu is of no use on a card. The menu key on a keyboard comes here too.
+function menu(e) {
+    const card = cardAt(e.target);
+    if (!card || !app) return;
+    e.preventDefault();
+    clearTimeout(openTimer);
+    const box = card.getBoundingClientRect();
+    const isInside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+    tell("OpenMenu", card.dataset.card, isInside ? e.clientX : box.left + gap, isInside ? e.clientY : box.top + gap);
+}
+
+const isFileBox = target => target instanceof HTMLInputElement && target.type === "file"; // those take pictures by themselves
+
+function light(card) {
+    document.querySelectorAll("[data-card].drop").forEach(c => c !== card && c.classList.remove("drop"));
+    card?.classList.add("drop");
+}
+
+// Without this a picture that misses the card would replace the whole app.
+function drag(e) {
+    const card = e.type === "dragover" ? cardAt(e.target) : null;
+    light(card);
+    if (isFileBox(e.target)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = card ? "copy" : "none";
+}
+
+function drop(e) {
+    const card = cardAt(e.target);
+    light(null);
+    if (isFileBox(e.target)) return;
+    e.preventDefault();
+    if (!card || !app) return;
+    clearTimeout(openTimer);
+    const file = e.dataTransfer?.files[0];
+    // Only the bytes are handed over. They are checked like any other picture.
+    tell("DropPicture", card.dataset.card, e.clientX, e.clientY, file?.size ? DotNet.createJSStreamReference(file) : null);
 }
 
 function key(e) {

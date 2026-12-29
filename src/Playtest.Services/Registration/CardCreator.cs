@@ -34,8 +34,10 @@ public static partial class PlaytestServices
         services.AddSingleton<FrameParts>();
         services.AddSingleton(s => new FrameStyles([.. s.GetServices<IFrameStyle>(), .. RealFrames.All(s.GetRequiredService<FrameParts>())]));
         services.AddSingleton<ICustomCardRenderer, CustomCardRenderer>();
-        services.AddSingleton<IArtFinder>(s => new FrameArt(
+        services.AddSingleton(s => new FrameArt(
             s.GetRequiredService<ScryfallApi>(), new AllowedHttp([ScryfallArt.ImageHost]), s.GetRequiredService<ICardDatabase>(),
             s.GetRequiredService<ICustomCardRenderer>(), s.GetRequiredService<IImageLibrary>(), s.GetRequiredService<ScryfallSets>()));
+        services.AddSingleton<IArtFinder>(s => s.GetRequiredService<FrameArt>());
+        services.AddSingleton<ICardRemaker>(s => s.GetRequiredService<FrameArt>());
     }
 }

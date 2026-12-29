@@ -80,7 +80,7 @@
         </div>
     </main>
 
-    <ArtChooser @ref="_art" Workspace="Workspace" IsBlocked="_window != Window.None" OnNeedsFrame="AddFrame" />
+    <ArtChooser @ref="_art" Workspace="Workspace" IsBlocked="_window != Window.None" OnNeedsFrame="AddFrame" OnEdit="start => { _createFrom = start; Show(Window.CreateCard); }" />
 
     @switch (_window)
     {

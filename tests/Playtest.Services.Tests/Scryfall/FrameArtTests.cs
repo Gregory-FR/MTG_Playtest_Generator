@@ -119,6 +119,41 @@ public sealed class FrameArtTests : IDisposable
         Assert.Equal((2184, 2972), Size(art.LibraryKey!));
     }
 
+    [Fact]
+    public async Task A_card_is_made_full_art_with_the_art_it_has()
+    {
+        var finder = Finder(Api());
+        var modern = (await finder.FindAsync("Mossy Hollow", Cancel))[0].Art;
+        var full = await finder.FullArtAsync("Mossy Hollow", modern, Cancel);
+        Assert.Equal((ArtKind.Frame, "Borderless frame"), (full.Kind, full.Label));
+        Assert.Equal(modern.Key.Replace("real-modern", "real-borderless"), full.Key);
+        Assert.Equal("Borderless planeswalker frame", (await Finder(Api(), "Legendary Planeswalker — Jace").FullArtAsync("Mossy Hollow", null, Cancel)).Label);
+        await Assert.ThrowsAsync<OutsideServiceException>(() => Finder(Api(), "Enchantment — Saga").FullArtAsync("Mossy Hollow", null, Cancel));
+        await Assert.ThrowsAsync<OutsideServiceException>(() => finder.FullArtAsync("Unknown", null, Cancel));
+    }
+
+    [Fact]
+    public async Task My_own_picture_goes_in_the_frame_and_stays_from_frame_to_frame()
+    {
+        var finder = Finder(Api());
+        var picture = await _library.AddAsync(new MemoryStream(Picture()), Cancel);
+        var art = await finder.WithPictureAsync("Mossy Hollow", null, picture, Cancel);
+        Assert.Equal("Borderless frame", art.Label);
+        Assert.NotNull((await finder.PullFullSizeAsync(art, Cancel)).LibraryKey);
+
+        var retro = (await finder.FindAsync("Mossy Hollow", art, Cancel)).Single(o => o.Style == "1997 frame");
+        Assert.Equal("Your own picture", retro.Source);
+        Assert.Equal("1997 frame", (await finder.WithPictureAsync("Mossy Hollow", retro.Art, picture, Cancel)).Label);
+        var face = await finder.FaceAsync("Mossy Hollow", retro.Art, Cancel);
+        Assert.Equal(("real-1997", picture), (face.Style, face.ArtKey));
+        Assert.True(face.Crop.IsAutomatic);
+        Assert.Empty(_images.Requests); // nothing was needed from Scryfall
+
+        var elsewhere = art with { Key = art.Key.Replace(picture, new string('a', 64)) };
+        await Assert.ThrowsAsync<OutsideServiceException>(() => finder.FetchPreviewAsync(elsewhere, Cancel));
+        await Assert.ThrowsAsync<OutsideServiceException>(() => finder.FetchPreviewAsync(art with { Key = art.Key.Replace(picture, "../../secret") }, Cancel));
+    }
+
     [Theory]
     [InlineData("nonsense")]
     [InlineData("retro|https://example.com/art.png|Someone|Mossy Hollow")]

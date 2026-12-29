@@ -80,10 +80,11 @@ public static partial class RealFrames
             Art = BehindTitle, ArtRunsTo = 83, BoxInk = White, StatsBox = (White, White, White),
         })
         {
-            Corner = c => $"{M15}borderless/pt/{c}.png", CornerArea = new(48.2, 78.3, 11.5, 5.87), HasFlavorLine = true,
+            Corner = c => $"{M15}borderless/pt/{c}.png", CornerArea = new(48.2, 78.3, 11.5, 5.87), HasFlavorLine = true, IsFullArt = true,
         },
         M15Style("real-fullart", "Full art", "fullart/") with
         {
+            IsFullArt = true,
             Layout = Standard with { Art = new(4.6, 9.7, 53.8, 71.7), BoxInk = White, TitleInk = Ink, TypeInk = White, StatsBox = (White, White, Ink) },
         },
         M15Style("real-universes", "Universes Beyond", "ub/") with

@@ -94,3 +94,14 @@ aside .version { margin-top: auto; }
 .projects li { display: flex; align-items: center; gap: .5rem; min-height: 3.6rem; }
 .projects .open { display: flex; flex-direction: column; text-align: left; min-width: 0; }
 .projects .open strong { overflow: hidden; text-overflow: ellipsis; }
+
+.card-menu { position: fixed; z-index: 2; width: 16rem; outline: none; }
+.card-menu strong { padding: .3rem .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-menu .tick { display: flex; flex-direction: row; align-items: center; gap: .5rem; }
+.card-menu .tick input { margin: 0; min-height: 0; }
+.card-menu .tick, .card-menu p { margin: 0; padding: .3rem .8rem; }
+.card-menu .cc-file { position: relative; padding: .4rem .8rem; border-radius: 6px; cursor: pointer; }
+.card-menu .cc-file:hover { background: var(--line); }
+.card-menu .cc-file:focus-within { outline: 2px solid var(--accent); }
+.card-menu .cc-file.off { opacity: .5; }
+.card-menu .cc-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }

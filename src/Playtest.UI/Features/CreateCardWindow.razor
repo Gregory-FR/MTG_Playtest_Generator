@@ -289,7 +289,9 @@
     {
         _database = Services.GetService<ICardDatabase>();
         _preview = new CardPreview(Renderer, ShowPreview);
-        if (Start is { } start)
+        if (Start?.Card is { } whole)
+            (_card, _ownSymbol) = (whole, whole.Front.SetSymbol);
+        else if (Start is { } start)
         {
             if (start.Art is { LibraryKey: null, PreviewKey: { } small })
                 _smallArtKey = small;
@@ -304,7 +306,8 @@
             };
             _realName = start.RealCardName ?? "";
         }
-        _card = _card with { Front = InRealFrame(_card.Front, null) };
+        if (Start?.Card is null)
+            _card = _card with { Front = InRealFrame(_card.Front, null) };
         if (Styles.FirstOrDefault(f => f.Id == Face.Style) is { } style)
             _openGroups.Add(GroupOf(style));
         _saved = _card;
@@ -495,8 +498,7 @@
     private CustomFace InRealFrame(CustomFace face, string? had)
     {
         if (Renderer.Styles.Any(s => s.Id == had && !s.IsReal)) return face; // a plain frame was chosen
-        var kind = FrameStyleIds.For(face.TypeLine) is var id and not FrameStyleIds.Standard and not FrameStyleIds.Land ? id : null;
-        var fitting = Renderer.Styles.Where(s => s is { IsReal: true, IsRetired: false } && s.OnlyFor == kind && Renderer.Suits(face, s.Id)).ToArray();
+        var fitting = Renderer.RealStylesFor(face).ToArray();
         return (fitting.FirstOrDefault(s => s.Id == had) ?? fitting.FirstOrDefault()) is { } style ? face with { Style = style.Id } : face;
     }
 

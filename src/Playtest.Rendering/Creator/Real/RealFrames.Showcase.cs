@@ -251,7 +251,7 @@ public static partial class RealFrames
         var walker = Usual.First(p => p.Id == "real-planeswalker");
         yield return walker with
         {
-            Id = "real-planeswalker-borderless", Name = "Borderless planeswalker", Frame = c => $"{Folder}planeswalker/borderless/{c}.png",
+            Id = "real-planeswalker-borderless", IsFullArt = true, Name = "Borderless planeswalker", Frame = c => $"{Folder}planeswalker/borderless/{c}.png",
             Layout = walker.Layout with { Art = BehindTitle, ArtRunsTo = 83 },
         };
         var tall = walker with
@@ -278,7 +278,7 @@ public static partial class RealFrames
         var token = Usual.First(p => p.Id == "real-token");
         yield return token with
         {
-            Id = "real-token-art", Name = "Full-art token", Frame = c => $"{Folder}token/textless-borderless/tokenFrame{Up(c)}Textless.png",
+            Id = "real-token-art", IsFullArt = true, Name = "Full-art token", Frame = c => $"{Folder}token/textless-borderless/tokenFrame{Up(c)}Textless.png",
             Layout = token.Layout with { Art = new(-Bleed, -Bleed, 63 + 2 * Bleed, 76 + Bleed), ArtRunsTo = 88 + Bleed, HasPrintOnArt = true, TitleInk = Ink, Type = new(4.25, 72, 54.6, 5.2), HasText = false },
             IsFor = f => f.RulesText.Length == 0,
         };

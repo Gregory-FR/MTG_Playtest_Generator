@@ -10,6 +10,9 @@ public sealed record FrameStyleInfo(string Id, string Name)
     /// <summary>A special frame from a single set.</summary>
     public bool IsShowcase { get; init; }
 
+    /// <summary>The art covers the whole card.</summary>
+    public bool IsFullArt { get; init; }
+
     /// <summary>No longer offered, but cards saved with it are still drawn.</summary>
     public bool IsRetired { get; init; }
 
@@ -61,4 +64,17 @@ public interface ICustomCardRenderer
 
     /// <summary>A PNG with <see cref="ArtGeometry.MpcBleedMm"/> of bleed on all sides, and what was drawn where.</summary>
     Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default);
+}
+
+public static class RealStyles
+{
+    /// <summary>The real frames made for this kind of card and its colours, the usual one first.</summary>
+    public static IEnumerable<FrameStyleInfo> RealStylesFor(this ICustomCardRenderer renderer, CustomFace face)
+    {
+        // Planeswalkers, sagas and tokens have frames of their own. A land uses the same ones as everything else.
+        var kind = FrameStyleIds.For(face.TypeLine) is var id and not FrameStyleIds.Land and not FrameStyleIds.Standard ? id : null;
+        return renderer.Styles.Where(s => s is { IsReal: true, IsRetired: false } && s.OnlyFor == kind && renderer.Suits(face, s.Id));
+    }
+
+    public static FrameStyleInfo? FullArtStyle(this ICustomCardRenderer renderer, CustomFace face) => renderer.RealStylesFor(face).FirstOrDefault(s => s.IsFullArt);
 }

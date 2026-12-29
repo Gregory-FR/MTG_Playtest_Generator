@@ -26,6 +26,7 @@ internal sealed record RealPlan(string Id, string Name, Func<string, string> Fra
 {
     public string? OnlyFor { get; init; }
     public bool IsShowcase { get; init; }
+    public bool IsFullArt { get; init; }
 
     /// <summary>Marks the thin coloured lines, the text box and the outer frame, so each can come from another colour's picture.</summary>
     public string? Pinline { get; init; }
@@ -133,7 +134,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
     private sealed record Layer(string Picture, string? Mask = null, bool IsRightHalf = false, RectMm[]? Areas = null);
 
     public RealPlan Plan => plan;
-    public FrameStyleInfo Info { get; } = new(plan.Id, plan.Name) { IsReal = true, OnlyFor = plan.OnlyFor, IsShowcase = plan.IsShowcase };
+    public FrameStyleInfo Info { get; } = new(plan.Id, plan.Name) { IsReal = true, OnlyFor = plan.OnlyFor, IsShowcase = plan.IsShowcase, IsFullArt = plan.IsFullArt };
 
     public IReadOnlyList<string> Parts(CustomFace face)
     {

@@ -1,0 +1,159 @@
+@* What a right-click on a card offers. *@
+@using Microsoft.Extensions.DependencyInjection
+@using Playtest.Core.Creator
+@using Playtest.Core.Images
+@using Playtest.UI.Features.Creator
+@inject ArtPreviews Previews
+@inject IImageLibrary Library
+@inject IServiceProvider Services
+@implements IDisposable
+
+<div class="menu-shade" @onclick="OnClose" @oncontextmenu="OnClose" @oncontextmenu:preventDefault="true"></div>
+<div class="menu-items card-menu" role="menu" aria-label="@Card.Name" tabindex="-1" @ref="_menu" @onkeydown="OnKey"
+     style="left: min(@Text.Svg(X)px, 100vw - 17rem); top: min(@Text.Svg(Y)px, 100vh - 17rem)">
+    <strong>@(Card.Nickname ?? Card.Name)</strong>
+    @if (Copies > 1)
+    {
+        <label class="tick"><input type="checkbox" disabled="@_isBusy" @bind="_allCopies" /> Change all @Copies copies</label>
+    }
+    @if (_remaker is not null)
+    {
+        <button type="button" role="menuitem" disabled="@_isBusy" @onclick="() => Run(FullArtAsync)">Make it full art</button>
+        <label class="cc-file @(_isBusy ? "off" : "")">Use my own picture…
+            <InputFile OnChange="e => Run(() => OwnPictureAsync(() => Open(e.File)))" accept="image/png,image/jpeg,image/webp" disabled="@_isBusy" />
+        </label>
+        <button type="button" role="menuitem" disabled="@_isBusy" @onclick="() => Run(EditAsync)">Open in the card creator…</button>
+    }
+    <button type="button" role="menuitem" disabled="@_isBusy" @onclick="OnGallery">See all the art…</button>
+    @if (_message is not null)
+    {
+        <p class="@(_isBusy ? "hint" : "warning")" role="status">@_message</p>
+    }
+</div>
+
+@code {
+    private readonly CancellationTokenSource _closing = new();
+    private ICardRemaker? _remaker;
+    private ElementReference _menu;
+    private bool _allCopies, _isBusy;
+    private string? _message;
+
+    [Parameter, EditorRequired] public Workspace Workspace { get; set; } = null!;
+    [Parameter, EditorRequired] public CardEntry Card { get; set; } = null!;
+    [Parameter] public double X { get; set; }
+    [Parameter] public double Y { get; set; }
+    /// <summary>A picture to put on the card straight away.</summary>
+    [Parameter] public Func<Task<Stream>>? Dropped { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnGallery { get; set; }
+
+    /// <summary>The card creator should open with this.</summary>
+    [Parameter] public EventCallback<CreateCardStart> OnEdit { get; set; }
+
+    private int Copies => Workspace.Project.CopiesOf(Card.Id).Count;
+
+    // A card made in the creator has text of its own, so it goes back there and not to the real card.
+    private bool IsMadeHere => Card.Art is { Kind: ArtKind.Custom };
+
+    protected override void OnInitialized() => _remaker = Services.GetService<ICardRemaker>();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await _menu.FocusAsync(preventScroll: true);
+        if (Dropped is { } open && _remaker is not null)
+        {
+            var work = Run(() => OwnPictureAsync(open));
+            StateHasChanged();
+            await work;
+            StateHasChanged();
+        }
+    }
+
+    private Task OnKey(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+
+    private async Task Run(Func<Task> work)
+    {
+        if (_isBusy) return;
+        (_isBusy, _message) = (true, "Making the card…");
+        try
+        {
+            await work();
+        }
+        catch (OperationCanceledException) { } // the menu was closed
+        catch (Exception e)
+        {
+            _message = ArtProblem.Describe(e);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+        // The button pressed was switched off meanwhile and lost the focus, and Escape would go nowhere.
+        if (!_closing.IsCancellationRequested) await _menu.FocusAsync(preventScroll: true);
+    }
+
+    private async Task FullArtAsync()
+    {
+        if (IsMadeHere)
+            await OpenCreatorAsync(await LoadAsync(), FullArt);
+        else
+            await UseAsync(await _remaker!.FullArtAsync(Card.Name, Card.Art, _closing.Token));
+    }
+
+    private Task<Stream> Open(IBrowserFile file) => file.Size > ImageLimits.Default.MaxFileBytes
+        ? throw new ImageRejectedException(ImageRejection.FileTooLarge)
+        : Task.FromResult(file.OpenReadStream(ImageLimits.Default.MaxFileBytes, _closing.Token));
+
+    private async Task OwnPictureAsync(Func<Task<Stream>> open)
+    {
+        await using var file = await open();
+        var picture = await Library.AddAsync(file, _closing.Token);
+        if (IsMadeHere)
+            await OpenCreatorAsync(await LoadAsync(), f => f with { ArtKey = picture, Crop = ArtCrop.Automatic, Artist = "" });
+        else
+            await UseAsync(await _remaker!.WithPictureAsync(Card.Name, Card.Art, picture, _closing.Token));
+    }
+
+    private async Task EditAsync() => await OpenCreatorAsync(IsMadeHere
+        ? await LoadAsync()
+        : CustomCard.Create() with { Front = await _remaker!.FaceAsync(Card.Name, Card.Art, _closing.Token) with { Nickname = Card.Nickname } }, f => f);
+
+    private async Task UseAsync(ArtRef art)
+    {
+        var (ready, problem) = await Previews.GetAsync(art, _closing.Token);
+        _closing.Token.ThrowIfCancellationRequested();
+        if (problem is not null)
+        {
+            _message = problem;
+            return;
+        }
+        var id = Card.Id;
+        await Workspace.EditAsync(p => p.Cards.Exists(c => c.Id == id) ? p.SetArt(id, ready, _allCopies) : p);
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task<CustomCard> LoadAsync()
+    {
+        var isSecond = Card.Art!.Key.EndsWith("/2", StringComparison.Ordinal);
+        if (!Guid.TryParse(isSecond ? Card.Art.Key[..^2] : Card.Art.Key, out var id) || Services.GetService<ICustomCardStore>() is not { } store)
+            throw new Core.Cards.OutsideServiceException("This card isn't in your card library, so it can't be changed.");
+        var card = await store.LoadAsync(id, _closing.Token);
+        // A second face is a card of its own on the sheet. Copies that stay as they are keep the saved card to themselves.
+        if (isSecond && card.Back is { } back)
+            return CustomCard.Create() with { Front = back };
+        return Copies > 1 && !_allCopies ? card with { Id = Guid.NewGuid() } : card;
+    }
+
+    private CustomFace FullArt(CustomFace face) => Services.GetRequiredService<ICustomCardRenderer>().FullArtStyle(face) is { } style
+        ? face with { Style = style.Id, Crop = ArtCrop.Automatic }
+        : throw new Core.Cards.OutsideServiceException(FrameStyleIds.NoFullArt);
+
+    private Task OpenCreatorAsync(CustomCard card, Func<CustomFace, CustomFace> change)
+    {
+        _closing.Token.ThrowIfCancellationRequested();
+        return OnEdit.InvokeAsync(new CreateCardStart { Card = card with { Front = change(card.Front) }, ReplaceCardId = Card.Id, ReplaceAllCopies = _allCopies });
+    }
+
+    public void Dispose() => _closing.Cancel();
+}

@@ -11,8 +11,9 @@ namespace Playtest.Rendering.Creator;
 /// <param name="Subject">Around everything that stands out.</param>
 /// <param name="HeadX">The middle of the subject's top part, which on a person is the head.</param>
 /// <param name="PlainTop">How much of the picture, from the top, is nothing but background.</param>
+/// <param name="IsPlain">There is one plain background. Otherwise it is a full scene, where the subject is only a guess.</param>
 /// <param name="Columns">How much stands out in each column of the small copy looked at.</param>
-internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, IReadOnlyList<double> Columns)
+internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, bool IsPlain, IReadOnlyList<double> Columns)
 {
     private const int LookAt = 160;
     private const double Headroom = .07, MostZoom = 2.2;
@@ -47,7 +48,8 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, I
 
             var highest = area.Bottom - height;
             var lowest = CanGrowUp ? double.MaxValue : area.Y;
-            if (!force && y < highest - .01) return null;
+            // A full scene isn't enlarged for that: the guess is too rough, and more of the scene is better.
+            if (!force && IsPlain && y < highest - .01) return null;
             // Without spare background, cutting a little off the top is better than a much larger picture.
             if (!force && y > lowest + .12 * seen.Height) return null;
             y = Math.Max(highest, Math.Min(y, lowest));
@@ -109,10 +111,11 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, I
         double[] rows = [.. Enumerable.Range(0, height).Select(y => Enumerable.Range(0, width).Sum(x => weights[x, y]))];
         double[] columns = [.. Enumerable.Range(0, width).Select(x => Enumerable.Range(0, height).Sum(y => weights[x, y]))];
         var total = rows.Sum();
-        if (total <= 0) return new ArtFocus(new SKRect(0, 0, 1, 1), .5, 0, columns);
+        if (total <= 0) return new ArtFocus(new SKRect(0, 0, 1, 1), .5, 0, isPlain, columns);
 
         var spare = isPlain ? .004 : .12;
         var (top, bottom) = Ends(rows, spare);
+        if (!isPlain) top = Ends(rows, .03).First; // rather some spare scene above a head than a head cut off
         var (left, right) = Ends(columns, spare);
         var subject = new SKRect((float)left / width, (float)top / height, (float)(right + 1) / width, (float)(bottom + 1) / height);
 
@@ -124,7 +127,7 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, I
         if (!isPlain) headX = (headX + .5) / 2;
 
         var plain = isPlain ? rows.TakeWhile(r => r <= 0).Count() - 1 : 0; // one row is left out as it may hold the first hair
-        return new ArtFocus(subject, headX, Math.Max(0, (double)plain / height), columns);
+        return new ArtFocus(subject, headX, Math.Max(0, (double)plain / height), isPlain, columns);
 
         (int First, int Last) Ends(double[] all, double share)
         {

@@ -71,4 +71,19 @@ public class ArtFocusTests
         var placed = ArtFocus.Of(picture).Place(width, height, area, area);
         Assert.True(placed.X <= area.X + 1e-6 && placed.Y <= area.Y + 1e-6 && placed.Right >= area.Right - 1e-6 && placed.Bottom >= area.Bottom - 1e-6);
     }
+
+    [Fact]
+    public void A_full_scene_is_enlarged_only_as_far_as_a_full_art_card_needs()
+    {
+        // Busy everywhere but for a calm strip on top, as a scene with sky has.
+        using var bitmap = new SKBitmap(626, 457);
+        var random = new Random(5);
+        for (var y = 0; y < 457; y++)
+            for (var x = 0; x < 626; x++)
+                bitmap.SetPixel(x, y, y < 80 ? new SKColor((byte)(x / 3), 90, 200) : new SKColor((uint)random.Next() | 0xFF000000));
+        using var picture = SKImage.FromBitmap(bitmap);
+        var area = new RectMm(-3, -3, 69, 86);
+        var placed = ArtFocus.Of(picture).Place(626, 457, area, new RectMm(4, 10, 55, 39));
+        Assert.Equal((area.Y, area.Height), (placed.Y, placed.Height));
+    }
 }
