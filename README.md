@@ -6,6 +6,16 @@ out on 3 x 3 sheets for a die cutter, and prepare MakePlayingCards uploads. No s
 All app code is written for this project. Nothing is copied from other proxy tools. The pictures
 of real frames, their fonts and mana symbols are downloaded; see [Real frames](#real-frames).
 
+## Download
+
+For Windows 10 or 11 (64-bit). Nothing needs to be installed.
+
+1. Get `MTG-Playtest-Generator.zip` from the [latest release](https://github.com/Gregory-FR/MTG_Playtest_Generator/releases/latest).
+2. Right-click it and choose "Extract All".
+3. In the new folder, double-click "Start MTG Playtest Generator". The app opens in your browser.
+
+Windows may warn you, as the app isn't signed: choose "More info", then "Run anyway".
+
 ## Layout
 
 | Folder | What it holds |
