@@ -13,7 +13,7 @@ public sealed class RealFrameTests
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    private CustomCardRenderer Renderer(FakeFramePack? pack = null) => new(new NoArt(), pack ?? _pack);
+    private CustomCardRenderer Renderer(FakeFramePack? pack = null) => new(new FakeLibrary(), pack ?? _pack);
 
     private static CustomFace Face(string cost, string type = "Creature — Elf", string text = "{T}: Draw a card.") =>
         new() { Name = "Mossy Hollow", ManaCost = cost, TypeLine = type, RulesText = text, Style = "real-modern" };
@@ -220,11 +220,4 @@ public sealed class RealFrameTests
     [InlineData("—\"Love\"", "—“Love”")]
     [InlineData("(\"a\")", "(“a”)")]
     public void Quote_marks_are_curly_on_real_frames(string typed, string printed) => Assert.Equal(printed, TextRows.Curl(typed));
-
-    private sealed class NoArt : IImageLibrary
-    {
-        public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default) => throw new NotSupportedException();
-        public bool Contains(string key) => false;
-        public Stream OpenRead(string key) => throw new NotSupportedException();
-    }
 }

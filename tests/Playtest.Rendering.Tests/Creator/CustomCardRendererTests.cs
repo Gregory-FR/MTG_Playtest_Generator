@@ -16,7 +16,7 @@ public class CustomCardRendererTests
 
     private static readonly FrameStyles AllStyles = new(new FrameParts(new FakeFramePack()));
 
-    private readonly MemoryLibrary _library = new();
+    private readonly FakeLibrary _library = new();
     private readonly CustomCardRenderer _renderer;
 
     public CustomCardRendererTests() => _renderer = new CustomCardRenderer(_library, new FakeFramePack());
@@ -282,13 +282,5 @@ public class CustomCardRendererTests
         Assert.Equal(AlternateFrames.All, AllStyles.All.Skip(6).Take(AlternateFrames.All.Count));
         Assert.Equal(RealFrames.Plans.Select(p => p.Id), AllStyles.All.Skip(6 + AlternateFrames.All.Count).Select(s => s.Info.Id));
         Assert.Equal(AllStyles.All.Select(s => s.Info), _renderer.Styles);
-    }
-
-    private sealed class MemoryLibrary : IImageLibrary
-    {
-        public Dictionary<string, byte[]> Images { get; } = [];
-        public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default) => throw new NotSupportedException();
-        public bool Contains(string key) => Images.ContainsKey(key);
-        public Stream OpenRead(string key) => new MemoryStream(Images[key]);
     }
 }

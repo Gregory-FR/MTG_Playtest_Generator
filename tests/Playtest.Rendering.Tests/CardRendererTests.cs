@@ -139,12 +139,4 @@ public class CardRendererTests
         using var result = await Render(new ArtRef(ArtKind.Drive, "x", "x", new string('b', 64)), 1.5);
         Assert.Equal(new SKColor(0x24, 0x28, 0x2D), result.GetPixel(1, 1));
     }
-
-    private sealed class FakeLibrary : IImageLibrary
-    {
-        public Dictionary<string, byte[]> Images { get; } = [];
-        public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default) => throw new NotSupportedException();
-        public bool Contains(string key) => Images.ContainsKey(key);
-        public Stream OpenRead(string key) => new MemoryStream(Images[key]);
-    }
 }

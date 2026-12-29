@@ -7,7 +7,7 @@ namespace Playtest.Rendering.Tests;
 
 public class BuiltInBacksTests
 {
-    private static async Task<SKBitmap> Render(ArtRef art) => SKBitmap.Decode(await new CardRenderer(new NoLibrary()).RenderAsync(
+    private static async Task<SKBitmap> Render(ArtRef art) => SKBitmap.Decode(await new CardRenderer(new FakeLibrary()).RenderAsync(
         art, "Card back", CardFormat.Standard, ArtGeometry.MpcBleedMm, 254, TestContext.Current.CancellationToken));
 
     public static TheoryData<string> Keys => [.. CardBacks.BuiltIn.Select(b => b.Key)];
@@ -52,12 +52,5 @@ public class BuiltInBacksTests
     {
         using var result = await Render(new ArtRef(ArtKind.BuiltIn, "from-the-future", "?"));
         Assert.Equal(new SKColor(0x24, 0x28, 0x2D), result.GetPixel(0, 0));
-    }
-
-    private sealed class NoLibrary : IImageLibrary
-    {
-        public Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default) => throw new NotSupportedException();
-        public bool Contains(string key) => false;
-        public Stream OpenRead(string key) => throw new NotSupportedException();
     }
 }
