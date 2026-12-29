@@ -10,15 +10,14 @@ using Playtest.Services.Http;
 namespace Playtest.Services.Frames;
 
 /// <summary>
-/// Downloads real frame pictures, fonts and symbols from a public collection, the first time each is needed.
-/// Every file was checked by hand beforehand and is listed with its SHA-256 in FramePack.txt. Anything that
-/// isn't exactly that file is thrown away unopened, and pictures are redrawn by our own checker as well.
+/// Fetches real frames, fonts and symbols when first needed. Each was checked by hand and is listed with its SHA-256
+/// in FramePack.txt. Anything else is thrown away unopened, and pictures are also redrawn by the image worker.
 /// </summary>
 public sealed class FramePack : IFramePack
 {
     public const string Host = "raw.githubusercontent.com";
 
-    // One fixed version, so later changes to the collection can't reach the app.
+    // A fixed version, so later changes can't reach the app.
     private const string Source = $"https://{Host}/Investigamer/cardconjurer/2fcddba8966156d484cedf54d8214996748dd5e1/";
     private const int AtOnce = 4;
 
@@ -30,7 +29,6 @@ public sealed class FramePack : IFramePack
     private readonly FrozenDictionary<string, Entry> _files;
     private readonly SharedWork<string, string> _downloads = new(AtOnce);
 
-    /// <param name="web">May contact only <see cref="Host"/>.</param>
     public FramePack(AllowedHttp web, IImageSanitizer sanitizer, string dataFolder) : this(web, sanitizer, dataFolder, ReadList())
     {
     }
@@ -49,7 +47,7 @@ public sealed class FramePack : IFramePack
     public byte[] Read(string name)
     {
         var file = File.ReadAllBytes(PathFor(name));
-        // Pictures were redrawn by the checker. Fonts and symbols are kept as they came, so make sure they still are.
+        // Pictures were redrawn, so they don't match the list. The rest is kept as it came, so check it again.
         if (!IsPicture(name) && !IsExactly(file, _files[name]))
             throw new InvalidDataException("A file in the frame pack has been changed.");
         return file;
@@ -61,7 +59,7 @@ public sealed class FramePack : IFramePack
         if (File.Exists(path)) return;
         await _downloads.RunAsync(path, async stop =>
         {
-            if (File.Exists(path)) return path; // someone else just finished it
+            if (File.Exists(path)) return path;
             var file = await DownloadAsync(name, stop);
             if (IsPicture(name))
                 file = (await _sanitizer.SanitizeAsync(new MemoryStream(file), stop)).Png;
@@ -85,7 +83,7 @@ public sealed class FramePack : IFramePack
 
     private static bool IsPicture(string name) => name.EndsWith(".png", StringComparison.Ordinal);
 
-    // Named by fingerprint, so a file name never comes from outside.
+    // By fingerprint, so a file name never comes from outside.
     private string PathFor(string name) => _files.TryGetValue(name, out var entry)
         ? Path.Combine(_folder, entry.Sha256 + Path.GetExtension(name))
         : throw new ArgumentException("That file isn't in the frame pack.", nameof(name));

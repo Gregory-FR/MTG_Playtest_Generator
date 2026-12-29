@@ -35,7 +35,6 @@ public sealed class DriveArtFinderTests : IDisposable
 
     private static DriveFile File(string id, string name) => new(id, name, "", DriveFileKind.Image, DrivePages.Preview(id));
 
-    /// <summary>A finder as it would be after starting the app.</summary>
     private async Task<DriveArtFinder> Start(params ArtSource[] sources)
     {
         var settings = new JsonSettingsStore(_folder.Path);

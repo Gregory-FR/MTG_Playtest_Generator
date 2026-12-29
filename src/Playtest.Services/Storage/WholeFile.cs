@@ -3,10 +3,7 @@ namespace Playtest.Services.Storage;
 /// <summary>Writes files that appear complete or not at all.</summary>
 public static class WholeFile
 {
-    /// <summary>
-    /// How long to wait before each further try. Windows won't replace or rename a file while something has it
-    /// open, such as a virus scanner looking at what was just written, and that is usually over in a moment.
-    /// </summary>
+    // Windows won't replace or rename a file that something has open, such as a virus scanner, usually for a moment only.
     private static readonly int[] TryAgainAfterMs = [50, 150, 400, 1000];
 
     public static Task WriteAsync(string path, Func<Stream, CancellationToken, Task> write, CancellationToken cancel = default) =>
@@ -16,8 +13,8 @@ public static class WholeFile
         WriteAsync(path, (file, stop) => file.WriteAsync(contents, stop).AsTask(), cancel);
 
     /// <summary>
-    /// For files named after their contents. If someone else has just written the same one, it is left alone:
-    /// it may already be in use, and Windows would refuse to replace it.
+    /// For files named after their contents. One that is already there is left alone: it may be in use,
+    /// and Windows would refuse to replace it.
     /// </summary>
     internal static Task WriteOnceAsync(string path, ReadOnlyMemory<byte> contents, CancellationToken cancel = default) =>
         WriteAsync(path, (file, stop) => file.WriteAsync(contents, stop).AsTask(), isSameForever: true, (from, to) => File.Move(from, to, overwrite: false), cancel);
@@ -54,7 +51,7 @@ public static class WholeFile
         finally
         {
             try { File.Delete(temporary); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // must not hide how the writing itself went
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // must not hide how the writing went
         }
     }
 }

@@ -2,7 +2,7 @@ namespace Playtest.Services.Storage;
 
 internal static class CappedRead
 {
-    /// <summary>Reads everything into memory, or returns null as soon as it turns out longer than allowed.</summary>
+    /// <summary>Null as soon as it turns out longer than allowed.</summary>
     public static async Task<byte[]?> ReadAtMostAsync(this Stream source, long maxBytes, CancellationToken cancel)
     {
         using var copy = new MemoryStream();

@@ -4,7 +4,7 @@ using Playtest.UI;
 using Playtest.Web.Components;
 using Playtest.Web.Services;
 
-// Shows the app in a browser on this computer. It has no sign-in, so it must never listen on anything but localhost.
+// There is no sign-in, so this must never listen on anything but localhost.
 
 var source = Path.GetFullPath("../..");
 var isDownload = !File.Exists(Path.Combine(source, "PlaytestGenerator.slnx"));

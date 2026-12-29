@@ -4,7 +4,6 @@ using Playtest.Core.Storage;
 
 namespace Playtest.Desktop.Services;
 
-/// <summary>Windows' own folder window, in front of the app.</summary>
 internal sealed class WindowsFolderPicker(Window owner) : IFolderPicker
 {
     public async Task<string?> PickAsync(string title, CancellationToken cancel = default) =>

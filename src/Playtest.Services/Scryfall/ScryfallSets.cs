@@ -8,8 +8,8 @@ using Playtest.Services.Storage;
 
 namespace Playtest.Services.Scryfall;
 
-/// <param name="files">The frame pack's. A set with coloured symbols of its own there always wears those.</param>
-/// <summary>Knows whose symbol each set wears. Promos and tokens mostly wear another set's. Scryfall's list is kept for a week.</summary>
+/// <summary>Knows whose symbol each set wears, as promos and tokens mostly wear another set's.</summary>
+/// <param name="files">The frame pack's. A set with coloured symbols there always wears those.</param>
 public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> files, string cacheFile, TimeProvider? time = null) : ISetSymbols
 {
     private static readonly TimeSpan Fresh = TimeSpan.FromDays(7), AskAgain = TimeSpan.FromHours(1);
@@ -24,7 +24,7 @@ public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> f
     private DateTimeOffset _failedAt;
     private bool _isLoaded;
 
-    /// <summary>The name of the set's symbol, which is often its own code. Never fails: without an answer it is the code itself.</summary>
+    /// <summary>The name of the set's symbol. Without an answer it is the set's own code.</summary>
     public async Task<string> IconAsync(string set, CancellationToken cancel = default) =>
         _own.Contains(set) ? set : (await SetsAsync(set, cancel))?.GetValueOrDefault(set)?.Icon ?? set;
 
@@ -41,7 +41,7 @@ public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> f
     public async Task<IReadOnlyList<SetSymbolChoice>> ListAsync(CancellationToken cancel = default)
     {
         var sets = await SetsAsync(null, cancel) ?? throw new OutsideServiceException("The list of sets can't be reached. Check your internet connection and try again.");
-        // One of each symbol, named after the set it belongs to. Scryfall's "default" only means that it has none.
+        // One of each symbol, named after the set it belongs to. "default" means it has none.
         return [.. sets.GroupBy(s => _own.Contains(s.Key) ? s.Key : s.Value.Icon)
             .Where(g => g.Key != "default")
             .Select(g => (g.Key, Main: g.OrderByDescending(s => s.Key == g.Key).ThenBy(s => s.Value.Released, StringComparer.Ordinal).First().Value, All: g))
@@ -53,7 +53,7 @@ public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> f
     // These have symbols but aren't sets.
     private static readonly string[] Guilds = ["azorius", "boros", "dimir", "golgari", "gruul", "izzet", "orzhov", "rakdos", "selesnya", "simic"];
 
-    /// <summary>The list, asked for again when it is old. Null if there never was an answer.</summary>
+    /// <summary>Null if there never was an answer.</summary>
     private async Task<ImmutableDictionary<string, Entry>?> SetsAsync(string? wanted, CancellationToken cancel)
     {
         await _oneAtATime.WaitAsync(cancel);
@@ -62,7 +62,7 @@ public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> f
             if (!_isLoaded) _saved = await VersionedJson.RecallAsync<Saved>(cacheFile, cancel);
             _isLoaded = true;
             var now = _time.GetUtcNow();
-            // A set the list hasn't got is probably new, so a day is long enough to wait for that.
+            // A set that isn't listed is probably new, so ask again after a day.
             var isOld = _saved is null || now - _saved.At > (wanted is null || _saved.Sets.ContainsKey(wanted) ? Fresh : TimeSpan.FromDays(1));
             if (isOld && now - _failedAt > AskAgain)
                 await AskAsync(now, cancel);
@@ -78,7 +78,7 @@ public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> f
     {
         ImmutableDictionary<string, Entry>? sets = null;
         try { sets = await api.GetAsync("sets", ReadSets, cancel); }
-        catch (OutsideServiceException) { } // an older list, or none, still gives most sets the right symbol
+        catch (OutsideServiceException) { } // most sets are still right without it
         if (sets is null)
         {
             _failedAt = now;

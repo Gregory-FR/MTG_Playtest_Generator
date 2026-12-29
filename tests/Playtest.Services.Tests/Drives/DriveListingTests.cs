@@ -30,7 +30,7 @@ public class DriveListingTests
         [
             new("lands-00001", "Lands", DriveEntryKind.Folder),
             new("image-00001", "Salt & Pepper's <Day> (Ada).png", DriveEntryKind.File, Preview("image-00001")),
-            new("image-00002", "No preview.png", DriveEntryKind.File), // the file type icon is not a preview
+            new("image-00002", "No preview.png", DriveEntryKind.File), // the file type icon isn't one
             new("notes-00001", "Readme", DriveEntryKind.GoogleDocument),
         ], folder.Entries);
     }
@@ -156,7 +156,7 @@ public class DriveListingTests
         await new DriveSources(folder.Path, null!).SaveAsync(Index("Old", 20_000), Cancel);
         var old = await System.IO.File.ReadAllBytesAsync(Assert.Single(folder.Files), Cancel);
 
-        // Opening takes a while, and the new list has to arrive in the middle of it.
+        // The new list has to arrive while the old one is being opened.
         for (var wait = 0; wait <= 400; wait += 40)
         {
             await System.IO.File.WriteAllBytesAsync(folder.Files[0], old, Cancel);

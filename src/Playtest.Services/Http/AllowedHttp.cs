@@ -4,8 +4,8 @@ using Playtest.Core.Cards;
 namespace Playtest.Services.Http;
 
 /// <summary>
-/// The only way the app reaches the internet. Each client may contact only the hosts it names,
-/// over HTTPS, with no cookies, and every redirect is held to the same list. Clients live as long as the app, so nothing disposes them.
+/// The app's only way to the internet: HTTPS to the named hosts, redirects included, with no cookies.
+/// Lives as long as the app, so nothing disposes it.
 /// </summary>
 public sealed class AllowedHttp
 {
@@ -27,7 +27,7 @@ public sealed class AllowedHttp
         _client.DefaultRequestHeaders.Accept.ParseAdd("*/*");
     }
 
-    /// <summary>Headers arrive first, so a caller can stop part-way through a large body. The caller disposes the response.</summary>
+    /// <summary>Returns once the headers are in, so a large body can be cut short. The caller disposes the response.</summary>
     /// <exception cref="OutsideServiceException">The address isn't allowed, or the site can't be reached.</exception>
     public async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel = default)
     {

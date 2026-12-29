@@ -1,9 +1,8 @@
 using Playtest.Core.Images;
 using SkiaSharp;
 
-// Opens one untrusted image in its own process, so a malicious file cannot take the app down.
-// The image arrives on standard input and a freshly drawn PNG leaves on standard output.
-// It takes no file names, so it cannot be pointed at anything on disk.
+// Redraws one untrusted image, from standard input to a PNG on standard output, so a malicious file can't take the app down.
+// It takes no file names, so it can't be pointed at anything on disk.
 // Exit codes: 0 clean, 2 not an image, 3 too many pixels, 4 damaged.
 
 if (args is not [var maxSide, var maxPixels])
@@ -23,7 +22,7 @@ using var codec = SKCodec.Create(data);
 if (codec is null)
     return 4;
 
-// The decoder must agree with what the header claimed, or one of them is being lied to.
+// If the decoder and the header disagree, one of them is being lied to.
 var expected = header.Kind switch
 {
     ImageKind.Png => SKEncodedImageFormat.Png,
@@ -51,7 +50,7 @@ using var output = Console.OpenStandardOutput();
 png.SaveTo(output);
 return 0;
 
-// Phone photos are often stored sideways with a note saying so. The note is dropped, so apply it now.
+// Phones store photos sideways with a note saying so. The PNG has no note, so turn it here.
 static SKBitmap Upright(SKBitmap source, SKEncodedOrigin origin)
 {
     var (w, h) = (source.Width, source.Height);

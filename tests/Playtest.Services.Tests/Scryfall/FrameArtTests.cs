@@ -71,7 +71,7 @@ public sealed class FrameArtTests : IDisposable
     public async Task A_frame_never_printed_for_such_a_card_is_left_out()
     {
         var creature = (await Finder(Api()).FindAsync("Mossy Hollow", Cancel)).Select(o => o.Style).ToArray();
-        Assert.DoesNotContain("New Capenna skyscraper frame", creature); // only ever on lands
+        Assert.DoesNotContain("New Capenna skyscraper frame", creature); // only on lands
         Assert.Contains("Kaldheim frame", creature);
     }
 
@@ -119,7 +119,7 @@ public sealed class FrameArtTests : IDisposable
         Assert.Equal($"real-borderless|own:{picture}||Mossy Hollow|", (await finder.WithPictureAsync("Mossy Hollow", null, picture, Cancel)).Key);
         Assert.Equal($"real-modern|own:{picture}||Mossy Hollow|khm-m", (await finder.WithPictureAsync("Mossy Hollow", fromScryfall, picture, Cancel)).Key);
 
-        // One from before there were symbols, and one with a symbol that can't be.
+        // From before there were symbols, and with an impossible symbol.
         foreach (var saved in new[] { $"real-1997|{Crop}|Painter|Mossy Hollow", $"real-1997|{art}|Painter|Mossy Hollow|../x" })
             Assert.Equal($"real-modern|{art}|Painter|Mossy Hollow|", (await finder.FindAsync("Mossy Hollow", new ArtRef(ArtKind.Frame, saved, "1997 frame"), Cancel))[0].Art.Key);
     }
@@ -166,7 +166,7 @@ public sealed class FrameArtTests : IDisposable
         var face = await finder.FaceAsync("Mossy Hollow", retro.Art, Cancel);
         Assert.Equal(("real-1997", picture), (face.Style, face.ArtKey));
         Assert.True(face.Crop.IsAutomatic);
-        Assert.Empty(_images.Requests); // nothing was needed from Scryfall
+        Assert.Empty(_images.Requests);
 
         var elsewhere = art with { Key = art.Key.Replace(picture, new string('a', 64)) };
         await Assert.ThrowsAsync<OutsideServiceException>(() => finder.FetchPreviewAsync(elsewhere, Cancel));

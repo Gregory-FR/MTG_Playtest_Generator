@@ -5,10 +5,7 @@ using Playtest.Services.Storage;
 
 namespace Playtest.Services.Images;
 
-/// <summary>
-/// Checks an untrusted image, then has a separate process redraw it under time and memory limits.
-/// The original is held in memory only and never written to disk.
-/// </summary>
+/// <summary>Has a separate process redraw the image, under time and memory limits. The original is never written to disk.</summary>
 public sealed class WorkerImageSanitizer(ImageLimits? limits = null, string? workerPath = null) : IImageSanitizer
 {
     private static readonly TimeSpan MemoryCheckInterval = TimeSpan.FromMilliseconds(25);
@@ -100,7 +97,7 @@ public sealed class WorkerImageSanitizer(ImageLimits? limits = null, string? wor
         return result.ToArray();
     }
 
-    /// <summary>Returns true if the worker had to be stopped for using too much memory.</summary>
+    /// <returns>True if the worker was stopped for using too much memory.</returns>
     private async Task<bool> WatchMemoryAsync(Process worker, CancellationToken cancel)
     {
         try

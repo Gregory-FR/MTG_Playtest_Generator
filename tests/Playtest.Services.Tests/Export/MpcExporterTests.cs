@@ -45,7 +45,7 @@ public sealed class MpcExporterTests : IDisposable
         Assert.Equal(4, folder.CardCount);
         Assert.Equal(["001 Stomping Ground.png", "002 Stomping Ground.png", "003 Fire - Ice.png", "004 Stomping Ground.png"], Fronts(folder));
         Assert.Single(Directory.GetFiles(Path.Combine(folder.Path, "Back")));
-        Assert.Equal(6, _folder.Files.Length); // with the checklist, and nothing else
+        Assert.Equal(6, _folder.Files.Length); // with the checklist
         Assert.Equal(["My- deck MPC"], TopLevel);
     }
 

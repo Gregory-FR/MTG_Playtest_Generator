@@ -5,10 +5,7 @@ using Playtest.Services.Http;
 
 namespace Playtest.Services.Scryfall;
 
-/// <summary>
-/// Every question the app asks Scryfall goes through here, one at a time and at the pace Scryfall
-/// allows. When told to slow down, it asks nothing more until the wait is over.
-/// </summary>
+/// <summary>Asks Scryfall one question at a time, at the pace it allows, and nothing at all while it says to wait.</summary>
 public sealed class ScryfallApi(AllowedHttp http, TimeProvider? time = null)
 {
     public const string Host = "api.scryfall.com";
@@ -25,12 +22,11 @@ public sealed class ScryfallApi(AllowedHttp http, TimeProvider? time = null)
     private TimeSpan _lockedFor;
 
     /// <param name="address">Such as cards/search?q=forest, or a whole address.</param>
-    /// <inheritdoc cref="AskAsync"/>
     public Task<T?> GetAsync<T>(string address, Func<JsonElement, T?> read, CancellationToken cancel) where T : class =>
         AskAsync(new HttpRequestMessage(HttpMethod.Get, AddressOf(address)), read, cancel);
 
-    /// <summary>Asks one question. Returns null if Scryfall says there is no match.</summary>
-    /// <exception cref="OutsideServiceException">Scryfall can't be reached, asked the app to wait, or sent something that can't be read.</exception>
+    /// <summary>Null if Scryfall says there is no match.</summary>
+    /// <exception cref="OutsideServiceException">Scryfall can't be reached, says to wait, or sent something that can't be read.</exception>
     public async Task<T?> AskAsync<T>(HttpRequestMessage request, Func<JsonElement, T?> read, CancellationToken cancel) where T : class
     {
         if (await SendAsync(request, cancel) is not { } body) return null;

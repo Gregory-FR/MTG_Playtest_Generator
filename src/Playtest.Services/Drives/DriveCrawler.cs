@@ -9,11 +9,9 @@ public sealed record DriveLimits
     public int MaxFolders { get; init; } = 2_000;
     public int MaxFiles { get; init; } = 50_000;
 
-    /// <summary>Requests to Google at the same time.</summary>
     public int AtOnce { get; init; } = 4;
 }
 
-/// <summary>Lists a Drive and every folder inside it, one level at a time.</summary>
 public sealed class DriveCrawler(IDriveLister lister, DriveLimits? limits = null, TimeProvider? clock = null)
 {
     private readonly DriveLimits _limits = limits ?? new();
@@ -25,7 +23,7 @@ public sealed class DriveCrawler(IDriveLister lister, DriveLimits? limits = null
         var root = await lister.ListAsync(folderId, cancel)
             ?? throw new OutsideServiceException("Google Drive won't show that folder. It may be private or deleted. Its owner needs to share it with \"Anyone with the link\".");
 
-        // Shortcuts can point back at a folder already seen, or list one file twice.
+        // Shortcuts can point back at a folder already seen, or list a file twice.
         HashSet<string> seen = [folderId], seenFiles = [];
         List<DriveFile> files = [];
         List<string> unreadable = [];

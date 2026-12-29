@@ -4,7 +4,7 @@ using Playtest.Services.Http;
 
 namespace Playtest.Services.Tests.Http;
 
-/// <summary>Answers requests from the test itself. No test ever touches the internet.</summary>
+/// <summary>Answers from the test itself. No test ever touches the internet.</summary>
 public sealed class FakeWeb(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
 {
     public List<Uri> Requests { get; } = [];

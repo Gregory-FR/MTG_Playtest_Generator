@@ -4,7 +4,6 @@ using Playtest.Core.Cards;
 
 namespace Playtest.Services.Scryfall;
 
-/// <summary>Turns Scryfall's description of a card into ours.</summary>
 internal static class ScryfallJson
 {
     public static CardInfo ReadCard(JsonElement card)
@@ -19,29 +18,29 @@ internal static class ScryfallJson
         };
     }
 
-    /// <summary>The printing's set and rarity letter, or empty.</summary>
+    /// <summary>The set and rarity letter, or empty.</summary>
     public static string SetSymbol(JsonElement card)
     {
         var rarity = Text(card, "rarity") switch { "common" => "c", "uncommon" => "u", "rare" => "r", "mythic" => "m", _ => "s" };
-        // Until Exodus, in June 1998, every symbol was printed in black.
+        // Until Exodus, in June 1998, every symbol was black.
         if (string.CompareOrdinal(Text(card, "released_at") ?? "2", "1998-06") < 0) rarity = "c";
         return Text(card, "set") is { } set ? $"{set}-{rarity}" : "";
     }
 
-    /// <summary>The printed faces, or the card itself when it has only one.</summary>
+    /// <summary>The card itself when it has only one.</summary>
     public static IReadOnlyList<JsonElement> Faces(JsonElement card) =>
         card.TryGetProperty("card_faces", out var faces) && faces.ValueKind == JsonValueKind.Array && faces.GetArrayLength() > 0
             ? [.. faces.EnumerateArray()]
             : [card];
 
-    /// <summary>The face with this name, or else the first.</summary>
+    /// <summary>Or else the first.</summary>
     public static JsonElement FaceNamed(JsonElement card, string name)
     {
         var (asked, faces) = (CardNames.Key(name), Faces(card));
         return faces.FirstOrDefault(f => CardNames.Key(Text(f, "name") ?? "") == asked, faces[0]);
     }
 
-    /// <summary>A face's picture in every size, or null. Double-faced cards have pictures of each side. Others have them on the card itself.</summary>
+    /// <summary>Null without pictures. Double-faced cards have them on each face, others on the card.</summary>
     public static JsonElement? Images(JsonElement card, JsonElement face) =>
         (face.TryGetProperty("image_uris", out var sizes) || card.TryGetProperty("image_uris", out sizes)) && sizes.ValueKind == JsonValueKind.Object ? sizes : null;
 
@@ -59,7 +58,7 @@ internal static class ScryfallJson
         Defense = Text(face, "defense"),
     };
 
-    // Double-faced cards list colours on each face rather than on the card.
+    // Double-faced cards list colours on each face.
     private static string ReadColors(JsonElement card)
     {
         var found = Faces(card).Prepend(card)

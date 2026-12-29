@@ -5,7 +5,7 @@ using Playtest.Services.Storage;
 
 namespace Playtest.Services.Images;
 
-/// <summary>Stores checked images by the hash of their contents, so the same art is never kept twice.</summary>
+/// <summary>Names images by the hash of their contents, so the same art is never kept twice.</summary>
 public sealed partial class FileImageLibrary(string folder, IImageSanitizer sanitizer) : IImageLibrary
 {
     public async Task<string> AddAsync(Stream untrusted, CancellationToken cancel = default)
@@ -35,7 +35,7 @@ public sealed partial class FileImageLibrary(string folder, IImageSanitizer sani
         }
     }
 
-    // Keys can arrive in a project file from someone else, so only our own hash format becomes a path.
+    // Keys can come from someone else's project file, so only our own hash format becomes a path.
     private string PathFor(string key) => KeyPattern().IsMatch(key)
         ? Path.Combine(folder, key + ".png")
         : throw new ArgumentException("That is not an image key.", nameof(key));

@@ -6,10 +6,8 @@ using Playtest.Services.Storage;
 
 namespace Playtest.Services.Drives;
 
-/// <summary>Keeps each Drive's list in its own file, and ready to search while the app is open.</summary>
 public sealed class DriveSources(string folder, DriveCrawler crawler) : IDriveSources
 {
-    /// <summary>A saved list with its two ways of finding a file.</summary>
     internal sealed record Loaded(DriveIndex Index, ArtNameIndex Names, IReadOnlyDictionary<string, DriveFile> ById);
 
     private readonly ConcurrentDictionary<string, Loaded> _loaded = new();
@@ -21,7 +19,7 @@ public sealed class DriveSources(string folder, DriveCrawler crawler) : IDriveSo
     {
         var loaded = await PrepareAsync(index, cancel);
         await VersionedJson.WriteAsync(PathFor(index.FolderId), index, cancel);
-        _loaded[index.FolderId] = loaded; // not just removed, or an OpenAsync still busy with the old file could put that back
+        _loaded[index.FolderId] = loaded; // not just removed, or an OpenAsync still reading the old file could put that back
     }
 
     public async Task<DriveIndex?> LoadAsync(string folderId, CancellationToken cancel = default) =>
@@ -32,7 +30,7 @@ public sealed class DriveSources(string folder, DriveCrawler crawler) : IDriveSo
     {
         DriveIndex? before = null;
         try { before = await LoadAsync(folderId, cancel); }
-        catch (SavedFileException) { } // a damaged list is replaced by the new one
+        catch (SavedFileException) { } // a damaged list is replaced
 
         DriveIndex now;
         try

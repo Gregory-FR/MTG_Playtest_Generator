@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Playtest.Services.Tests.Drives;
 
-/// <summary>Made-up folder pages in the shape Google uses. All names are invented.</summary>
+/// <summary>In the shape Google uses. All names are invented.</summary>
 internal static class DrivePages
 {
     public static string Folder(string id, string name) =>

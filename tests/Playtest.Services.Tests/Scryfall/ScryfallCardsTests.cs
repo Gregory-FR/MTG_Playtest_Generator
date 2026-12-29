@@ -77,7 +77,7 @@ public sealed class ScryfallCardsTests : IDisposable
         Forget(old);
         await File.WriteAllTextAsync(CacheFile, old.ToJsonString(), TestContext.Current.CancellationToken);
 
-        // Without a connection the card is still known, only not its symbol.
+        // Offline the card is still known, only not its symbol.
         var offline = await Find(Database(new FakeWeb(_ => throw new HttpRequestException("offline"))), "Forest");
         Assert.Null(offline.Found["Forest"].SetSymbol);
 

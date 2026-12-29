@@ -7,9 +7,6 @@ using Playtest.Services.Http;
 
 namespace Playtest.Services.Drives;
 
-/// <summary>Fetches images from Google Drive into the library. Each kind of fetch may contact only its own hosts.</summary>
-/// <param name="previews">Allowed to contact <see cref="PreviewHosts"/>.</param>
-/// <param name="files">Allowed to contact <see cref="FileHosts"/>.</param>
 public sealed partial class DriveDownloads(AllowedHttp previews, AllowedHttp files, IImageLibrary library, FetchedImages fetched, ImageLimits? limits = null)
 {
     public static readonly string[] PreviewHosts = [DrivePage.PreviewHost];
@@ -33,7 +30,7 @@ public sealed partial class DriveDownloads(AllowedHttp previews, AllowedHttp fil
         if (file.Preview is not { } listed || !DrivePage.IsPreviewAddress(listed))
             throw new OutsideServiceException("Google Drive has no small picture of this file. You can still pull it at full size.");
 
-        // Google lists a tiny picture. A bigger one usually exists under the same address, but that isn't promised.
+        // Google lists a tiny picture. A bigger one usually has the same address, but that isn't promised.
         var bigger = SizeEnding().Replace(listed, "=s800");
         if (bigger != listed && await TryPictureAsync(bigger, cancel) is { } key)
             return key;
@@ -41,7 +38,7 @@ public sealed partial class DriveDownloads(AllowedHttp previews, AllowedHttp fil
             ?? throw new OutsideServiceException("Google Drive didn't send this picture. Choosing \"Check for new art\" in Drives may fix it.");
     }
 
-    /// <summary>Returns null if Google answers with anything but a picture.</summary>
+    /// <summary>Null if Google answers with anything but a picture.</summary>
     private async Task<string?> TryPictureAsync(string address, CancellationToken cancel)
     {
         try
@@ -75,7 +72,7 @@ public sealed partial class DriveDownloads(AllowedHttp previews, AllowedHttp fil
         }
         catch (OutsideServiceException e) when (e.WasBlocked)
         {
-            throw NotShared(); // a private file sends visitors to Google's sign-in page
+            throw NotShared(); // Google's sign-in page
         }
     }
 

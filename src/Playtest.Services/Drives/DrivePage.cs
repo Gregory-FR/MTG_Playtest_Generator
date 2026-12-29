@@ -4,16 +4,13 @@ using System.Text.RegularExpressions;
 
 namespace Playtest.Services.Drives;
 
-/// <summary>
-/// Reads Google's simple folder page. Google doesn't document it, so anything unexpected is
-/// skipped or refused, never guessed at. Nothing on the page is run or shown.
-/// </summary>
+/// <summary>Google's folder page. It isn't documented, so anything unexpected is skipped or refused, never guessed at.</summary>
 internal static partial class DrivePage
 {
     public const string PreviewHost = "lh3.googleusercontent.com";
     private const int MaxNameLength = 300;
 
-    /// <summary>Returns null if this isn't a folder page.</summary>
+    /// <summary>Null if this isn't a folder page.</summary>
     public static DriveFolder? Read(string html)
     {
         try
@@ -21,7 +18,7 @@ internal static partial class DrivePage
             if (!html.Contains("flip-entries", StringComparison.Ordinal))
                 return null;
 
-            // Each entry runs until the next one starts, so a missing part can't be borrowed from a neighbour.
+            // Each entry ends where the next starts, so a missing part can't be borrowed from a neighbour.
             var starts = EntryTag().Matches(html).ToArray();
             var entries = starts
                 .Select((tag, i) => ReadEntry(tag.Value, html[tag.Index..(i + 1 < starts.Length ? starts[i + 1].Index : html.Length)]))
@@ -55,7 +52,7 @@ internal static partial class DrivePage
             : null;
     }
 
-    // Entries also carry a small file type icon, which comes from another host.
+    // Entries also have a file type icon, from another host.
     private static string? Preview(string block) => Picture().Matches(block)
         .Select(m => WebUtility.HtmlDecode(m.Groups[1].Value))
         .FirstOrDefault(IsPreviewAddress);
@@ -63,7 +60,7 @@ internal static partial class DrivePage
     public static bool IsPreviewAddress(string address) =>
         Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.Host == PreviewHost;
 
-    /// <summary>Names are decoded, then stripped of tags' leftovers and of characters that could disguise them.</summary>
+    // Drops leftover tags and characters that could disguise a name.
     private static string Clean(string html)
     {
         var text = WebUtility.HtmlDecode(Tag().Replace(html, "")).Normalize(NormalizationForm.FormC);

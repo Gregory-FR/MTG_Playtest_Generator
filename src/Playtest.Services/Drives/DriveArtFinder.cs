@@ -6,7 +6,6 @@ using Playtest.Services.Images;
 
 namespace Playtest.Services.Drives;
 
-/// <summary>Finds art in every Drive the person added, in the order they put them.</summary>
 public sealed class DriveArtFinder(ISettingsStore settings, DriveSources drives, DriveDownloads downloads) : IArtFinder
 {
     public int Order => 100;
@@ -53,13 +52,13 @@ public sealed class DriveArtFinder(ISettingsStore settings, DriveSources drives,
     {
         AppSettings current;
         try { current = await settings.LoadAsync(cancel); }
-        catch (SavedFileException) { yield break; } // the main screen already says the settings can't be read
+        catch (SavedFileException) { yield break; } // the main screen already says so
 
         foreach (var source in current.Sources)
         {
             DriveSources.Loaded? drive = null;
             try { drive = await drives.OpenAsync(source.DriveFolderId, cancel); }
-            catch (Exception e) when (e is SavedFileException or ArgumentException) { } // the Drives window marks it as broken
+            catch (Exception e) when (e is SavedFileException or ArgumentException) { } // the Drives window already says so
             if (drive is not null)
                 yield return (source, drive);
         }

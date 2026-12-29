@@ -22,7 +22,6 @@ namespace Playtest.Services;
 
 public static class PlaytestServices
 {
-    /// <summary>Everything the app needs, in one place, so the desktop app and the web app stay the same.</summary>
     public static IServiceCollection AddPlaytest(this IServiceCollection services, string dataFolder)
     {
         string InData(string folder, string file = "") => Path.Combine(dataFolder, folder, file);

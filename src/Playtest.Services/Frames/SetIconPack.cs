@@ -9,11 +9,9 @@ using Playtest.Services.Http;
 namespace Playtest.Services.Frames;
 
 /// <summary>
-/// The frame pack, and on top of it Scryfall's plain symbols for the sets it hasn't got, new ones included.
-/// These can't be checked by hand beforehand, so they are never handed to anything but our own reader,
-/// which knows plain shapes and refuses a file with anything else in it.
+/// Adds Scryfall's plain symbols for sets the frame pack hasn't got. Nobody checked these by hand,
+/// so only our own reader opens them, which refuses anything but plain shapes.
 /// </summary>
-/// <param name="web">May contact only <see cref="Host"/>.</param>
 public sealed partial class SetIconPack(IFramePack frames, AllowedHttp web, string dataFolder) : IFramePack
 {
     public const string Host = "svgs.scryfall.io";
@@ -26,7 +24,7 @@ public sealed partial class SetIconPack(IFramePack frames, AllowedHttp web, stri
 
     public IReadOnlySet<string> Names => frames.Names;
 
-    // Scryfall's "default" only means that it has no symbol.
+    // Scryfall's "default" means it has no symbol.
     public string? IconFor(string set) => SetName().IsMatch(set) && set != "default" ? $"{Prefix}{set}.svg" : null;
 
     public async Task FetchAsync(IReadOnlyCollection<string> names, CancellationToken cancel = default)
@@ -35,7 +33,6 @@ public sealed partial class SetIconPack(IFramePack frames, AllowedHttp web, stri
         await frames.FetchAsync(icons.Length == 0 ? names : [.. names.Except(icons)], cancel);
         foreach (var icon in icons)
         {
-            // Shared by all the cards that want it. A lost connection is worth another try later.
             if (!await _fetches.GetOrAdd(icon, FetchIconAsync).WaitAsync(cancel))
                 _fetches.TryRemove(icon, out _);
         }
@@ -58,7 +55,7 @@ public sealed partial class SetIconPack(IFramePack frames, AllowedHttp web, stri
         }
         catch (Exception e) when (e is OutsideServiceException or IOException or UnauthorizedAccessException)
         {
-            return false; // the card is drawn without its symbol
+            return false;
         }
     }
 

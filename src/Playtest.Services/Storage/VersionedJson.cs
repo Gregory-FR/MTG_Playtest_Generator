@@ -4,7 +4,6 @@ using Playtest.Core.Projects;
 
 namespace Playtest.Services.Storage;
 
-/// <summary>Reads and writes our JSON files, each stamped with the format version that made it.</summary>
 internal static class VersionedJson
 {
     public const int CurrentVersion = 1;
@@ -22,14 +21,14 @@ internal static class VersionedJson
     public static Task WriteAsync<T>(string path, T content, CancellationToken cancel) =>
         WholeFile.WriteAsync(path, JsonSerializer.SerializeToUtf8Bytes(new Envelope<T>(CurrentVersion, content), Options), cancel);
 
-    /// <summary>For answers that are only remembered. Without the file, or with a damaged one, they are just asked for again.</summary>
+    /// <summary>For answers that can be asked for again: null without the file, or with a damaged one.</summary>
     public static async Task<T?> RecallAsync<T>(string path, CancellationToken cancel) where T : class
     {
         try { return File.Exists(path) ? await ReadAsync<T>(path, cancel) : null; }
         catch (SavedFileException) { return null; }
     }
 
-    /// <summary>The other half of <see cref="RecallAsync"/>. If it can't be written, the answers are still good for now.</summary>
+    /// <summary>Ignores a file that can't be written, as the answers are still good for now.</summary>
     public static async Task RememberAsync<T>(string path, T content, CancellationToken cancel) where T : class
     {
         try { await WriteAsync(path, content, cancel); }
@@ -42,7 +41,7 @@ internal static class VersionedJson
         {
             var bytes = await File.ReadAllBytesAsync(path, cancel);
 
-            // Check the version first: a newer file may not fit today's shape at all.
+            // The version first, as a newer file may not fit today's shape at all.
             using (var document = JsonDocument.Parse(bytes))
             {
                 if (document.RootElement.GetProperty("version").GetInt32() > CurrentVersion)

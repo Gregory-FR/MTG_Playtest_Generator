@@ -7,11 +7,9 @@ using Playtest.Services.Http;
 namespace Playtest.Services.Images;
 
 /// <summary>
-/// Remembers which library image each file from the internet became, so nothing is fetched again after a restart.
-/// A plain text file with one line added per fetch: rewriting a long list each time would be slow,
-/// and losing it only means fetching again.
+/// Remembers which library image each file from the internet became, one line added per fetch,
+/// as rewriting a long list each time would be slow. Losing it only means fetching again.
 /// </summary>
-/// <param name="atOnce">How many are fetched at the same time.</param>
 public sealed partial class FetchedImages(string path, IImageLibrary library, int atOnce)
 {
     public sealed record Image(string LibraryKey, int Width, int Height);
@@ -22,16 +20,14 @@ public sealed partial class FetchedImages(string path, IImageLibrary library, in
 
     public IEnumerable<string> LibraryKeys => _images.Values.Select(i => i.LibraryKey);
 
-    /// <summary>An image fetched earlier that is still in the library.</summary>
     public Image? Have(string fileId, bool fullSize) =>
         _images.GetValueOrDefault((fileId, fullSize)) is { } image && library.Contains(image.LibraryKey) ? image : null;
 
-    /// <summary>The image, fetched only if it isn't here yet. Everyone who asks for it at the same time shares one fetch.</summary>
     /// <param name="fetch">Puts the image in the library and returns its key.</param>
     public async Task<Image> GetAsync(string fileId, bool fullSize, Func<CancellationToken, Task<string>> fetch, CancellationToken cancel) =>
         Have(fileId, fullSize) ?? await _work.RunAsync((fileId, fullSize), async stop =>
         {
-            if (Have(fileId, fullSize) is { } ready) return ready; // someone else just finished it
+            if (Have(fileId, fullSize) is { } ready) return ready;
             var image = Measure(await fetch(stop));
             Add(fileId, fullSize, image);
             return image;

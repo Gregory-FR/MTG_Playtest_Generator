@@ -74,7 +74,7 @@ public sealed class WholeFileTests : IDisposable
     {
         await WholeFile.WriteAsync(Target, One, isSameForever: true, (_, to) =>
         {
-            File.WriteAllBytes(to, [1]); // the other one was quicker, and its file is already being shown
+            File.WriteAllBytes(to, [1]); // the other one was quicker, and its file is already in use
             throw new UnauthorizedAccessException("In use.");
         }, Cancel);
         Assert.Equal([Target], _folder.Files);

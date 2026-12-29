@@ -3,13 +3,13 @@ using Playtest.Core.Projects;
 
 namespace Playtest.Services.Storage;
 
-/// <summary>One JSON file per project. Files are named by ID, so any project name is safe.</summary>
+// Files are named by ID, so any project name is safe.
 public sealed class JsonProjectStore(string folder) : IProjectStore
 {
     private readonly string _projects = Path.Combine(folder, "Projects");
     private readonly string _recovery = Path.Combine(folder, "recovery.json");
 
-    // Saves and recovery copies are triggered by separate events and must not overlap.
+    // Saves and recovery copies have separate triggers and must not overlap.
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
 
     public async Task<IReadOnlyList<ProjectSummary>> ListAsync(CancellationToken cancel = default)

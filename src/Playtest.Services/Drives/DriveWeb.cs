@@ -6,12 +6,11 @@ using Playtest.Services.Storage;
 
 namespace Playtest.Services.Drives;
 
-/// <summary>Asks Google for things and turns every way that can fail into a plain message.</summary>
 internal static class DriveWeb
 {
     public const string TryLater = "Google Drive is refusing requests for now, often because of too many downloads. Try again later.";
 
-    /// <summary>Gets an answer and hands it over, allowing a set time for the whole thing.</summary>
+    /// <param name="timeAllowed">For the whole answer, body included.</param>
     public static async Task<T> GetAsync<T>(
         AllowedHttp http, Uri address, TimeSpan timeAllowed, Func<HttpResponseMessage, CancellationToken, Task<T>> use, CancellationToken cancel)
     {
@@ -38,8 +37,7 @@ internal static class DriveWeb
     public static bool IsBusy(HttpResponseMessage response) =>
         response.StatusCode is HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500;
 
-    /// <summary>Reads the whole answer, giving up on anything unreasonably long.</summary>
-    /// <returns>Null if it is longer than <paramref name="maxBytes"/>.</returns>
+    /// <summary>Null if it is longer than <paramref name="maxBytes"/>.</summary>
     public static async Task<byte[]?> ReadAsync(HttpResponseMessage response, long maxBytes, CancellationToken cancel)
     {
         await using var body = await response.Content.ReadAsStreamAsync(cancel);

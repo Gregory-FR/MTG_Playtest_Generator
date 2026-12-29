@@ -38,7 +38,7 @@ public class WorkerImageSanitizerTests
     [InlineData("")]
     public async Task Fake_images_are_never_opened(string contents)
     {
-        // A worker path that does not exist proves the file never got that far.
+        // There is no worker, which proves the file never got that far.
         var sanitizer = new WorkerImageSanitizer(workerPath: "/does/not/exist");
         var file = new MemoryStream(Encoding.Latin1.GetBytes(contents));
 

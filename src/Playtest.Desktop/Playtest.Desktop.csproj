@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <!-- Lets the project compile on Linux. It still only runs on Windows. -->
+    <!-- Lets it compile on Linux. It only runs on Windows. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>MtgPlaytestGenerator</AssemblyName>
     <RootNamespace>Playtest.Desktop</RootNamespace>

@@ -8,7 +8,7 @@ using Playtest.Services.Http;
 
 namespace Playtest.Services.Tests.Scryfall;
 
-/// <summary>Made-up answers in the shape Scryfall documents.</summary>
+/// <summary>In the shape Scryfall documents.</summary>
 internal static class FakeScryfall
 {
     public static HttpResponseMessage Json(object body, HttpStatusCode status = HttpStatusCode.OK) =>
@@ -22,7 +22,6 @@ internal static class FakeScryfall
 
     public static ScryfallApi Api(FakeWeb web, TimeProvider? time = null) => new(new AllowedHttp([ScryfallApi.Host], web), time ?? new FastClock());
 
-    /// <summary>Answers a lookup with every card it asks for, except the ones named as missing.</summary>
     public static HttpResponseMessage Collection(HttpRequestMessage request, params string[] missing)
     {
         var names = NamesIn(request);
@@ -40,7 +39,7 @@ internal static class FakeScryfall
     }
 }
 
-/// <summary>A clock on which every wait is over at once, but still counts.</summary>
+/// <summary>Every wait is over at once, but still counts.</summary>
 internal sealed class FastClock : TimeProvider
 {
     private long _ticks = 1;

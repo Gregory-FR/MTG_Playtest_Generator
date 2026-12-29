@@ -3,7 +3,7 @@ using Playtest.Services.Scryfall;
 
 namespace Playtest.Services.Images;
 
-/// <summary>Also counts previews of cards in real frames, which the app drew itself. Those aren't on any list, but their size gives them away.</summary>
+/// <summary>Includes frame previews the app drew itself. They are on no list, but their size gives them away.</summary>
 public sealed class DownloadedImages(IEnumerable<FetchedImages> lists, string libraryFolder) : IDownloadedImages
 {
     private readonly DateTime _opened = DateTime.UtcNow;
@@ -27,7 +27,7 @@ public sealed class DownloadedImages(IEnumerable<FetchedImages> lists, string li
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // The rest gets another chance the next time the app is opened.
+            // Tried again the next time the app is opened.
         }
         return found;
     }

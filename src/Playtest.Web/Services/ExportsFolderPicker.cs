@@ -2,7 +2,7 @@ using Playtest.Core.Storage;
 
 namespace Playtest.Web.Services;
 
-/// <summary>A browser can't show a folder window, so files always go into the Exports folder.</summary>
+/// <summary>A browser can't show a folder window.</summary>
 internal sealed class ExportsFolderPicker(string folder) : IFolderPicker
 {
     public Task<string?> PickAsync(string title, CancellationToken cancel = default)

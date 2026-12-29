@@ -94,7 +94,7 @@ public sealed class FramePackTests : IDisposable
             Assert.Matches(@"\A[0-9a-f]{64}\z", f.Value.Sha256);
             Assert.InRange(f.Value.Bytes, 1, 10_000_000);
         });
-        // The frames work out what they need from the list, so asking is enough to prove it's there.
+        // Frames look their files up in the list, so asking is enough.
         var pack = new FramePack(new AllowedHttp([FramePack.Host], Web([])), new WorkerImageSanitizer(), _folder.Path);
         foreach (var style in RealFrames.All(new FrameParts(pack)))
             foreach (var cost in new[] { "{W}", "{U}", "{B}", "{R}", "{G}", "{W}{U}", "{W}{U}{B}", "{X}{2/W}{G/U}{R/P}{S}{C}{E}{Q}", "" })

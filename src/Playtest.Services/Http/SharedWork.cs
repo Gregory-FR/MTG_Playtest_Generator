@@ -1,9 +1,6 @@
 namespace Playtest.Services.Http;
 
-/// <summary>
-/// Limits how much runs at once, and lets everyone who wants the same thing share one run of it.
-/// The run is only cancelled once nobody is waiting for it any more.
-/// </summary>
+/// <summary>Limits how much runs at once. Callers with the same key share one run, cancelled only when none of them is left waiting.</summary>
 public sealed class SharedWork<TKey, T>(int atOnce) where TKey : notnull
 {
     private sealed class Job
@@ -35,9 +32,9 @@ public sealed class SharedWork<TKey, T>(int atOnce) where TKey : notnull
                 if (!isStopping) job.Waiting++;
             }
 
-            if (isStopping) // everyone else gave up on it, so wait for it to end and start afresh
+            if (isStopping) // everyone else gave up on it, so start afresh once it ends
             {
-                await Task.WhenAny(job.Task.WaitAsync(cancel)); // never throws, however it ends
+                await Task.WhenAny(job.Task.WaitAsync(cancel)); // never throws
                 continue;
             }
 

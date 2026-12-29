@@ -3,7 +3,6 @@ using SkiaSharp;
 
 namespace Playtest.Services.Tests.Images;
 
-/// <summary>Images drawn here, including deliberately hostile ones. No outside files are used.</summary>
 internal static class TestImages
 {
     public static byte[] Make(SKEncodedImageFormat format, int width = 60, int height = 40)
@@ -20,7 +19,6 @@ internal static class TestImages
         return data.ToArray();
     }
 
-    /// <summary>A tiny PNG whose header claims to be enormous.</summary>
     public static byte[] PngClaiming(int width, int height)
     {
         var png = Make(SKEncodedImageFormat.Png);
@@ -30,7 +28,7 @@ internal static class TestImages
         return png;
     }
 
-    /// <summary>A JPEG carrying the note a phone adds when it was held sideways.</summary>
+    /// <summary>With the note a phone adds when held sideways.</summary>
     public static byte[] JpegWithOrientation(byte orientation)
     {
         var jpeg = Make(SKEncodedImageFormat.Jpeg);

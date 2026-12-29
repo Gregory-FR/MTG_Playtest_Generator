@@ -28,7 +28,7 @@ public partial class MainWindow : Window
         Web.BlazorWebViewInitialized += (_, e) => LockDown(e.WebView.CoreWebView2);
         Web.UrlLoading += (_, e) =>
         {
-            // The window shows our own pages and nothing else.
+            // Only our own pages may open.
             if (e.UrlLoadingStrategy != UrlLoadingStrategy.OpenInWebView)
                 e.UrlLoadingStrategy = UrlLoadingStrategy.CancelLoad;
         };
@@ -41,7 +41,7 @@ public partial class MainWindow : Window
         browser.Settings.IsGeneralAutofillEnabled = false;
         browser.NewWindowRequested += (_, e) => e.Handled = true;
         browser.DownloadStarting += (_, e) => e.Cancel = true;
-        // Only Ctrl+I asks for anything: the text that was copied.
+        // Ctrl+I reads the copied text. Nothing else may ask for anything.
         browser.PermissionRequested += (_, e) => e.State = e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead && e.IsUserInitiated
             ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
     }

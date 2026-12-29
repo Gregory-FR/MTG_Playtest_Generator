@@ -6,14 +6,14 @@ using Playtest.Core.Projects;
 
 namespace Playtest.Services.Scryfall;
 
-/// <summary>Offers every printing Scryfall knows of a card. Images are used whole, artist and copyright line included.</summary>
+/// <summary>Offers every printing of a card. Images are used whole, artist and copyright line included.</summary>
 public sealed class ScryfallArt(ScryfallApi api, ScryfallPictures pictures, IImageLibrary library) : IArtFinder
 {
     public const string ImageHost = "cards.scryfall.io";
 
-    private const int MaxPages = 20; // 175 printings each, far more than any card has
+    private const int MaxPages = 20; // of 175 printings, far more than any card has
 
-    // Best first. Widths are listed only where Scryfall documents them.
+    // Best first. Widths are only given where Scryfall documents them.
     private static readonly string[] PreviewSizes = ["grid", "display", "normal"];
     private static readonly (string Name, int? Width)[] FullSizes = [("png", 744), ("display", null), ("large", 672)];
 
@@ -36,8 +36,7 @@ public sealed class ScryfallArt(ScryfallApi api, ScryfallPictures pictures, IIma
             next = page.Next;
         }
 
-        // Scryfall also finds cards that only have this name on their second half. "Swords to Plowshares" is on
-        // "Emeritus of Truce" too. Those are left out unless they are all there is.
+        // Scryfall also finds cards with this name on their second half only, such as "Emeritus of Truce // Swords to Plowshares".
         return [.. found.Where(p => p.IsNamed || !found.Exists(q => q.IsNamed)).Select(p => p.Option)];
     }
 
@@ -97,7 +96,7 @@ public sealed class ScryfallArt(ScryfallApi api, ScryfallPictures pictures, IIma
         };
     }
 
-    /// <summary>What is special about a printing's frame, or null for the usual one.</summary>
+    /// <summary>Null for the usual frame.</summary>
     private static string? FrameName(JsonElement card)
     {
         var effects = card.TryGetProperty("frame_effects", out var list) && list.ValueKind == JsonValueKind.Array
@@ -116,19 +115,15 @@ public sealed class ScryfallArt(ScryfallApi api, ScryfallPictures pictures, IIma
         bool IsTrue(string name) => card.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
     }
 
-    /// <summary>Scryfall's ID for the printing some art came from, or null.</summary>
     internal static Guid? PrintingOf(ArtRef art) =>
         art.Kind == ArtKind.Scryfall && ReadKey(art.Key) is { } addresses &&
         Guid.TryParse(Path.GetFileNameWithoutExtension(addresses.Full.AbsolutePath), out var id) ? id : null;
 
-    // The key holds both addresses. It can come from someone else's project file, so it is checked every time.
+    // Can come from someone else's project file, so it is checked every time.
     private static (Uri Preview, Uri Full)? ReadKey(string key) =>
         key.Split(' ') is [var preview, var full] && ImageAddress(preview) is { } p && ImageAddress(full) is { } f ? (p, f) : null;
 
-    /// <summary>
-    /// The address of art without its frame. Scryfall takes its older ones away after 1 January 2027.
-    /// The newer ones differ only in this.
-    /// </summary>
+    /// <summary>Scryfall drops its older art addresses after 1 January 2027. The newer ones differ only in this.</summary>
     internal static Uri? ArtAddress(string? text) =>
         ImageAddress(text?.Contains("/art_crop/") == true ? text.Replace("/art_crop/", "/art/").Replace(".jpg", ".webp") : text);
 

@@ -7,7 +7,7 @@ internal static class WebBody
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
-    /// <summary>Reads a whole answer into memory, or returns null as soon as it is longer than allowed.</summary>
+    /// <summary>Null if it is longer than allowed.</summary>
     /// <exception cref="OutsideServiceException">The site refused, or the connection was lost part-way.</exception>
     public static async Task<byte[]?> ReadAsync(HttpResponseMessage response, string site, long maxBytes, CancellationToken cancel)
     {

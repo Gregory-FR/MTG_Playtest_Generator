@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <!-- Part of the SDK. It has the service container that PlaytestServicesTests builds. -->
+    <!-- Part of the SDK, for the service container in PlaytestServicesTests. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../src/Playtest.Services/Playtest.Services.csproj" />
     <PackageReference Include="SkiaSharp" />

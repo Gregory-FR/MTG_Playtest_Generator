@@ -25,7 +25,7 @@ public class SharedWorkTests
         var wasStopped = false;
         async Task<int> Fetch(CancellationToken stop)
         {
-            var end = finish.Task.WaitAsync(stop); // before saying so, or the test could be over before the waiting starts
+            var end = finish.Task.WaitAsync(stop); // before saying so, or the test could end before the waiting starts
             started.TrySetResult();
             try { await end; return 1; }
             catch (OperationCanceledException) { wasStopped = true; throw; }
@@ -41,7 +41,6 @@ public class SharedWorkTests
         await second.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => b);
 
-        // Asking again starts afresh, once the stopped one has ended.
         finish.SetResult();
         Assert.Equal(1, await work.RunAsync("a", Fetch, Cancel));
         Assert.True(wasStopped);

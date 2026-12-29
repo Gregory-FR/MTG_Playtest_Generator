@@ -9,10 +9,9 @@ namespace Playtest.Services.Export;
 
 public sealed class MpcExporter(ICardRenderer renderer, IImageLibrary library) : IMpcExporter
 {
-    // Each picture in progress can need a few hundred megabytes, so only two at once.
+    // Each can need a few hundred megabytes.
     private const int PicturesAtOnce = 2;
 
-    /// <summary>One distinct picture and every file that needs it.</summary>
     private sealed record Picture(ArtRef? Art, string Name, bool IsBack, List<string> Files);
 
     private sealed record Part(string TemporaryFolder, IReadOnlyList<CardEntry> Cards);
@@ -36,7 +35,7 @@ public sealed class MpcExporter(ICardRenderer renderer, IImageLibrary library) :
     private async Task<IReadOnlyList<MpcFolder>> RunAsync(
         MpcExportRequest request, IProgress<MpcProgress>? progress, CancellationToken cancel)
     {
-        // Work in the same place as the result, so putting it in place at the end is instant.
+        // On the same disk as the result, so putting it in place is instant.
         var temporary = Path.Combine(request.ParentFolder, $".mpc-export-{Guid.NewGuid():N}.tmp");
         try
         {
@@ -76,7 +75,7 @@ public sealed class MpcExporter(ICardRenderer renderer, IImageLibrary library) :
             for (var i = 0; i < part.Cards.Count; i++)
             {
                 var card = part.Cards[i];
-                var key = DrawnKey(card.Art) ?? $"name:{card.Name}"; // art that can't be drawn becomes the name
+                var key = DrawnKey(card.Art) ?? $"name:{card.Name}"; // drawn as its name
                 if (!pictures.TryGetValue(key, out var picture))
                     pictures.Add(key, picture = new Picture(card.Art, card.Name, IsBack: false, []));
                 var name = $"{(i + 1).ToString("000", CultureInfo.InvariantCulture)} {SafeFileName.From(card.Name, "Card")}.png";
@@ -106,7 +105,7 @@ public sealed class MpcExporter(ICardRenderer renderer, IImageLibrary library) :
                     await File.WriteAllBytesAsync(file, png, stop);
                     if (picture.IsBack)
                         continue;
-                    lock (counting) // so the count never appears to go backwards
+                    lock (counting) // so the count never goes backwards
                         progress?.Report(new MpcProgress(++done, total));
                 }
             });
@@ -125,7 +124,7 @@ public sealed class MpcExporter(ICardRenderer renderer, IImageLibrary library) :
 
     private static async Task<IReadOnlyList<MpcFolder>> PutInPlaceAsync(MpcExportRequest request, Part[] parts)
     {
-        // On Windows a virus scanner can hold a new file for a moment, which blocks moving its folder.
+        // A virus scanner can hold a new file for a moment, and Windows then won't move its folder.
         const int attempts = 6;
         for (var attempt = 1; ; attempt++)
         {
@@ -139,7 +138,7 @@ public sealed class MpcExporter(ICardRenderer renderer, IImageLibrary library) :
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // All of the parts or none of them.
+                // All of the parts or none.
                 while (moved-- > 0)
                     Directory.Move(targets[moved], parts[moved].TemporaryFolder);
                 if (attempt == attempts)
@@ -149,7 +148,6 @@ public sealed class MpcExporter(ICardRenderer renderer, IImageLibrary library) :
         }
     }
 
-    /// <summary>The first set of names where none is taken, so nothing is ever overwritten.</summary>
     private static string[] ChooseTargets(MpcExportRequest request, int parts)
     {
         var name = SafeFileName.From(request.Project.Name, "Project") + " MPC";
@@ -180,7 +178,7 @@ public sealed class MpcExporter(ICardRenderer renderer, IImageLibrary library) :
         : art.IsReadyToPrint ? null
         : MpcProblemKind.PreviewOnly;
 
-    /// <summary>Identifies what the renderer will draw, or null when all it can draw is the name.</summary>
+    /// <summary>The same for cards that look the same. Null when only the name can be drawn.</summary>
     private string? DrawnKey(ArtRef? art) =>
         art?.BestKey is { } key && library.Contains(key) ? $"image:{key}"
         : art is not null && CardBacks.IsBuiltIn(art) ? $"built-in:{art.Key}"
@@ -195,7 +193,7 @@ public sealed class MpcExporter(ICardRenderer renderer, IImageLibrary library) :
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // The reason the export stopped matters more than a leftover temporary folder.
+            // Why the export stopped matters more than a leftover folder.
         }
     }
 }

@@ -25,7 +25,7 @@ public partial class App : Application
 
         base.OnStartup(e);
 
-        // Two copies running at once would overwrite each other's unsaved work.
+        // Two copies would overwrite each other's unsaved work.
         _onlyOne = new Mutex(initiallyOwned: true, @"Local\MtgPlaytestGenerator", out var isFirst);
         if (!isFirst)
         {

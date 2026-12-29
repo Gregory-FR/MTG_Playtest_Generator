@@ -7,15 +7,12 @@ using Playtest.Core.Projects;
 
 namespace Playtest.Services.Scryfall;
 
-/// <summary>
-/// Offers a card in every real frame that suits it, around the art the card has now. The art comes from
-/// Scryfall and the frame from the frame pack; the card is put together here.
-/// </summary>
+/// <summary>Offers a card in every real frame that suits it, around the art it has now.</summary>
 public sealed class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDatabase cards, ICustomCardRenderer renderer, IImageLibrary library, ScryfallSets sets) : IArtFinder, ICardRemaker
 {
     private const double PreviewDpi = 220;
 
-    /// <summary>The size of a drawn preview in pixels, which nothing else in the library has.</summary>
+    /// <summary>In pixels. Nothing else in the library has this size, so leftover previews can be told by it.</summary>
     internal static (int Width, int Height) PreviewSize { get; } = CardFormat.Standard.PixelSize(ArtGeometry.MpcBleedMm, PreviewDpi);
 
     public int Order => 200;
@@ -68,14 +65,13 @@ public sealed class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDa
         Artist = art.Artist,
         SetSymbol = art.SetSymbol,
         ArtKey = await FetchArtAsync(art, cancel),
-        // Scryfall's art was already cut to suit an ordinary frame. Anything else has to be fitted.
+        // Scryfall's art is already cut to suit an ordinary frame.
         Crop = art.OwnPicture is not null || renderer.Styles.Any(s => s.Id == style && s.IsFullArt) ? ArtCrop.Automatic : ArtCrop.Default,
     };
 
     private static ArtRef RefFor(FrameStyleInfo style, Artwork art, string cardName) =>
         new(ArtKind.Frame, new FrameKey(style.Id, art, cardName).ToString(), $"{style.Name} frame");
 
-    /// <summary>The real frame the card was given earlier, if any.</summary>
     private FrameStyleInfo? StyleNow(CustomFace face, ArtRef? current) =>
         FrameKey.Read(current) is { } key ? renderer.RealStylesFor(face).FirstOrDefault(s => s.Id == key.Style) : null;
 
@@ -108,7 +104,7 @@ public sealed class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDa
     private async Task<Artwork?> ArtOfAsync(string cardName, ArtRef? current, CancellationToken cancel) =>
         FrameKey.Read(current)?.Art ?? await FindArtAsync(cardName, current, cancel);
 
-    /// <summary>The art without its frame, from the printing the card uses now or else from the usual one.</summary>
+    /// <summary>From the printing the card uses, or else from the usual one.</summary>
     private async Task<Artwork?> FindArtAsync(string cardName, ArtRef? current, CancellationToken cancel)
     {
         var page = current is not null && ScryfallArt.PrintingOf(current) is { } id ? $"cards/{id:D}" : $"cards/named?exact={Uri.EscapeDataString(cardName)}";
@@ -127,7 +123,7 @@ public sealed class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDa
     private async Task<string> FetchArtAsync(Artwork art, CancellationToken cancel)
     {
         if (art.OwnPicture is not { } picture)
-            return await pictures.GetAsync(new Uri(art.Address), cancel); // all the frames of a card share one picture
+            return await pictures.GetAsync(new Uri(art.Address), cancel);
         return library.Contains(picture) ? picture : throw new OutsideServiceException("The picture on this card isn't on this PC. Choose it again.");
     }
 

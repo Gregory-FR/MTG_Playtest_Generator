@@ -168,7 +168,7 @@ public sealed class ScryfallArtTests : IDisposable
 
         await finder.FetchPreviewAsync(art, Cancel);
         await finder.PullFullSizeAsync(art, Cancel);
-        Assert.Equal(2, images.Requests.Count); // already here, so not fetched again
+        Assert.Equal(2, images.Requests.Count);
     }
 
     [Fact]

@@ -4,7 +4,7 @@ using Playtest.Services.Http;
 
 namespace Playtest.Services.Drives;
 
-/// <summary>Lists public folders from the page Google makes for embedding them in websites. It needs no sign-in.</summary>
+/// <summary>Uses the page Google makes for embedding a folder in a website, which needs no sign-in.</summary>
 public sealed class PageDriveLister(AllowedHttp http, TimeSpan? pauseBeforeRetry = null) : IDriveLister
 {
     public const string Host = "drive.google.com";
@@ -45,7 +45,7 @@ public sealed class PageDriveLister(AllowedHttp http, TimeSpan? pauseBeforeRetry
         }
         catch (OutsideServiceException e) when (e.WasBlocked)
         {
-            return (Outcome.Gone, null); // a private folder sends visitors to Google's sign-in page
+            return (Outcome.Gone, null); // Google's sign-in page
         }
     }
 }

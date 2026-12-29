@@ -3,7 +3,7 @@ using Playtest.Core.Projects;
 
 namespace Playtest.Services.Storage;
 
-/// <summary>One JSON file per card made in the app. Files are named by ID, so any card name is safe.</summary>
+// Files are named by ID, so any card name is safe.
 public sealed class JsonCustomCardStore(string folder) : ICustomCardStore
 {
     private readonly string _cards = Path.Combine(folder, "Cards");
@@ -33,7 +33,7 @@ public sealed class JsonCustomCardStore(string folder) : ICustomCardStore
     }
 
     public async Task<CustomCard> LoadAsync(Guid id, CancellationToken cancel = default) =>
-        // A file that was copied and renamed by hand is a separate card, so its name decides which one it is.
+        // A file copied and renamed by hand is a separate card, so its name decides.
         await VersionedJson.ReadAsync<CustomCard>(PathFor(id), cancel) with { Id = id };
 
     public Task SaveAsync(CustomCard card, CancellationToken cancel = default) =>

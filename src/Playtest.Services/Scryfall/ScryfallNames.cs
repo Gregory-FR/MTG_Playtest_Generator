@@ -5,10 +5,7 @@ using Playtest.Services.Storage;
 
 namespace Playtest.Services.Scryfall;
 
-/// <summary>
-/// Scryfall's list of every card name, fetched once and kept for a few days. Searching it here is instant,
-/// works offline and asks Scryfall nothing while someone types.
-/// </summary>
+/// <summary>Keeps Scryfall's whole list of names, so typing asks it nothing and works offline.</summary>
 public sealed class ScryfallNames(ScryfallApi api, string cacheFile, TimeProvider? time = null) : ICardNames
 {
     private static readonly TimeSpan Fresh = TimeSpan.FromDays(3), AskAgain = TimeSpan.FromMinutes(2);

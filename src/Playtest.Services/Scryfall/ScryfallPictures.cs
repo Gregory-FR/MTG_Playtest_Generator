@@ -6,12 +6,6 @@ using Playtest.Services.Http;
 
 namespace Playtest.Services.Scryfall;
 
-/// <summary>
-/// Fetches Scryfall's pictures into the library, a few at a time. Each address is only ever fetched once,
-/// even after a restart, for as long as its picture is still in the library.
-/// </summary>
-/// <param name="web">May contact only <see cref="ScryfallArt.ImageHost"/>.</param>
-/// <param name="fetched">A file of its own, not shared with the Drives.</param>
 public sealed class ScryfallPictures(AllowedHttp web, IImageLibrary library, FetchedImages fetched)
 {
     private const long MaxBytes = 30 * 1024 * 1024;

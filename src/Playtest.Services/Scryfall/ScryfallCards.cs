@@ -5,7 +5,7 @@ using Playtest.Services.Storage;
 
 namespace Playtest.Services.Scryfall;
 
-/// <summary>Looks up card text on Scryfall and remembers every answer on disk, so a card is only ever asked about once.</summary>
+/// <summary>Remembers every answer on disk, so a card is only asked about once.</summary>
 public sealed class ScryfallCards(ScryfallApi api, string cacheFile) : ICardDatabase
 {
     private const int NamesPerRequest = 75;
@@ -23,7 +23,7 @@ public sealed class ScryfallCards(ScryfallApi api, string cacheFile) : ICardData
             await LoadCacheAsync(cancel);
 
             var unknown = names
-                .Where(n => !string.IsNullOrWhiteSpace(n) && Known(n)?.SetSymbol is null) // cards remembered before symbols were are asked for once more
+                .Where(n => !string.IsNullOrWhiteSpace(n) && Known(n)?.SetSymbol is null) // files from before symbols lack them
                 .SelectMany(n => Askable(n.Trim()))
                 .DistinctBy(CardNames.Key);
             try
@@ -31,12 +31,12 @@ public sealed class ScryfallCards(ScryfallApi api, string cacheFile) : ICardData
                 foreach (var batch in unknown.Chunk(NamesPerRequest))
                 {
                     await AskAsync(batch, cancel);
-                    await VersionedJson.RememberAsync(cacheFile, _byFullName.Values.ToImmutableList(), cancel); // after each batch, so a failure later on loses nothing
+                    await VersionedJson.RememberAsync(cacheFile, _byFullName.Values.ToImmutableList(), cancel); // after each batch, so a later failure loses nothing
                 }
             }
             catch (OutsideServiceException) when (names.All(n => string.IsNullOrWhiteSpace(n) || Known(n) is not null))
             {
-                // Everything is known but for some symbols, which can wait.
+                // Only some symbols are missing, which can wait.
             }
 
             var found = new Dictionary<string, CardInfo>(StringComparer.OrdinalIgnoreCase);
@@ -64,8 +64,8 @@ public sealed class ScryfallCards(ScryfallApi api, string cacheFile) : ICardData
             Remember(card);
     }
 
-    // Scryfall's list lookup knows a card with two names only by its first one. "SP//dr" is one name though, so
-    // when the slashes have no spaces around them it is asked about both ways.
+    // Scryfall's list lookup knows a card with two names only by the first. "SP//dr" is one name though,
+    // so without spaces around the slashes it is asked about both ways.
     private static IEnumerable<string> Askable(string name)
     {
         if (name.IndexOf(" // ", StringComparison.Ordinal) is > 0 and var spaced)
@@ -73,7 +73,7 @@ public sealed class ScryfallCards(ScryfallApi api, string cacheFile) : ICardData
         return name.IndexOf('/') is > 0 and var slash ? [name, name[..slash].TrimEnd()] : [name];
     }
 
-    // A whole name wins over a front face, in case one card's name is another's front face.
+    // Whole names win, in case one card's name is another's front face.
     private CardInfo? Known(string name)
     {
         var key = CardNames.Key(name);
