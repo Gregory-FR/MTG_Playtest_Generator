@@ -127,4 +127,13 @@ public class CustomCardTests
         Assert.Equal(project.Cards.Select(c => c.Id), changed.Cards.Select(c => c.Id));
         Assert.Same(project, project.ReplaceWithFinished(Guid.NewGuid(), finished));
     }
+
+    [Fact]
+    public void Finished_art_tells_which_face_of_which_card_it_is()
+    {
+        var id = Guid.NewGuid();
+        Assert.Equal((id, false), FinishedFace.SourceOf(new FinishedFace(id, new(), "picture").Art));
+        Assert.Equal((id, true), FinishedFace.SourceOf(new FinishedFace(id, new(), "picture", IsSecondFace: true).Art));
+        Assert.Null(FinishedFace.SourceOf(new ArtRef(ArtKind.Custom, "no card/2", "")));
+    }
 }

@@ -6,7 +6,16 @@ namespace Playtest.Core.Creator;
 /// <param name="LibraryKey">The finished picture in the image library.</param>
 public sealed record FinishedFace(Guid CardId, CustomFace Face, string LibraryKey, bool IsSecondFace = false)
 {
-    public ArtRef Art => new(ArtKind.Custom, IsSecondFace ? $"{CardId:D}/2" : $"{CardId:D}", $"Made here: {Face.Title}", LibraryKey);
+    private const string SecondFace = "/2";
+
+    public ArtRef Art => new(ArtKind.Custom, $"{CardId:D}{(IsSecondFace ? SecondFace : "")}", $"Made here: {Face.Title}", LibraryKey);
+
+    /// <summary>The saved card that this art was made from, or null if its key names none.</summary>
+    public static (Guid CardId, bool IsSecondFace)? SourceOf(ArtRef art)
+    {
+        var isSecond = art.Key.EndsWith(SecondFace, StringComparison.Ordinal);
+        return Guid.TryParse(isSecond ? art.Key[..^SecondFace.Length] : art.Key, out var id) ? (id, isSecond) : null;
+    }
 
     internal CardEntry ApplyTo(CardEntry entry) => entry with
     {

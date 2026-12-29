@@ -130,8 +130,7 @@
 
     private async Task<CustomCard> LoadAsync()
     {
-        var isSecond = Card.Art!.Key.EndsWith("/2", StringComparison.Ordinal);
-        if (!Guid.TryParse(isSecond ? Card.Art.Key[..^2] : Card.Art.Key, out var id))
+        if (FinishedFace.SourceOf(Card.Art!) is not var (id, isSecond))
             throw new Core.Cards.OutsideServiceException("This card isn't in your card library, so it can't be changed.");
         var card = await Store.LoadAsync(id, _closing.Token);
         // A second face is a card of its own on the sheet. Copies that stay as they are keep the saved card to themselves.
