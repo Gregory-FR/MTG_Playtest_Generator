@@ -3,7 +3,3 @@
 .stack .actions { margin-top: .2rem; }
 
 
-.problems { padding: .7rem .9rem; border: 1px solid var(--warning); border-radius: 6px; }
-.problems ul { margin: .4rem 0 .6rem; padding-left: 1.2rem; max-height: 11rem; overflow: auto; }
-.path { display: block; margin-top: .2rem; padding: .4rem .6rem; background: var(--ground); border-radius: 6px; overflow-wrap: anywhere; user-select: all; }
-.steps { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: .4rem; }
