@@ -34,6 +34,9 @@ internal sealed record RealPlan(string Id, string Name, Func<string, string> Fra
 
     public TwoColours TwoColours { get; init; }
 
+    /// <summary>For a frame with a place made for the set symbol. Otherwise it ends the type line.</summary>
+    public RectMm? SymbolSpot { get; init; }
+
     /// <summary>A different picture for legendary cards.</summary>
     public Func<string, string>? LegendFrame { get; init; }
 
@@ -81,8 +84,18 @@ internal sealed record RealPlan(string Id, string Name, Func<string, string> Fra
 internal sealed record RowDrawing(SKCanvas Canvas, FrameParts Parts, FrameLayout Layout, int Index, bool IsLast, TextRow Row, RectMm Area);
 
 /// <summary>What the writing needs from a picture frame.</summary>
-internal sealed record RealDetails(RealPlan Plan, FrameParts Parts, RealLook Look)
+/// <param name="SetSymbol">The file of the symbol at the end of the type line.</param>
+internal sealed record RealDetails(RealPlan Plan, FrameParts Parts, RealLook Look, string? SetSymbol)
 {
+    /// <summary>What the type line has to leave free for the symbol.</summary>
+    public double SetSymbolRoom => SetSymbol is null || Plan.SymbolSpot is not null ? 0 : Parts.Sets.WidthOf(SetSymbol) + 1;
+
+    public void DrawSetSymbol(SKCanvas canvas, FrameLayout layout)
+    {
+        if (SetSymbol is not null)
+            Parts.Sets.Draw(canvas, SetSymbol, Plan.SymbolSpot ?? layout.Type with { Width = layout.Type.Width - .8 }, isCentred: Plan.SymbolSpot is not null);
+    }
+
     public void DrawCorner(SKCanvas canvas)
     {
         if (RealFrame.CornerFor(Plan, Parts, Look) is { } corner)
@@ -129,7 +142,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
         var symbols = ManaText.Cost(face.ManaCost).Concat(RealLook.Symbols(face.RulesText)).Concat(RealLook.Symbols(face.FlavorText)).Select(parts.Symbols.FileFor);
         return [.. Layers(look).SelectMany(l => new[] { l.Picture, l.Mask })
             .Append(CornerFor(plan, parts, look)).Concat(Crowns(look)).Append(MarginFor(look))
-            .Append(plan.RowsMask).Concat(plan.Extras).Concat(FrameParts.FontNames).Concat(symbols).OfType<string>().Distinct()];
+            .Append(plan.RowsMask).Append(parts.Sets.FileFor(face.SetSymbol)).Concat(plan.Extras).Concat(FrameParts.FontNames).Concat(symbols).OfType<string>().Distinct()];
     }
 
     public FrameLayout Layout(CustomFace face, FramePalette colours)
@@ -139,7 +152,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
         return plan.Layout with
         {
             Letters = plan.Layout.Letters with { Symbols = parts.Symbols },
-            Real = new RealDetails(plan, parts, look),
+            Real = new RealDetails(plan, parts, look, parts.Sets.FileFor(face.SetSymbol)),
             TitleInk = isWhite ? SKColors.White : plan.Layout.TitleInk,
             StatsBox = isWhite ? (SKColors.White, SKColors.White, SKColors.White) : plan.Layout.StatsBox,
             SmallPrintInk = plan.HasDarkSides(Single(look, isPart: true)) ? SKColors.White : plan.Layout.SmallPrintInk,

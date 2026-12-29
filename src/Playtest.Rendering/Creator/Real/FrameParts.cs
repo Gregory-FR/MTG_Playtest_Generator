@@ -26,6 +26,7 @@ public sealed class FrameParts(IFramePack pack)
     private long _openBytes;
 
     internal static IEnumerable<string> FontNames => Fonts.Keys;
+    internal SetSymbols Sets => field ??= new SetSymbols(pack, this);
     internal SymbolSheet Symbols => field ??= new SymbolSheet(pack);
 
     internal bool Has(string name) => pack.Names.Contains(name);

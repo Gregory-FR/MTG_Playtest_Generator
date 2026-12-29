@@ -80,6 +80,14 @@ public sealed class FrameArtTests : IDisposable
     }
 
     [Fact]
+    public async Task Frames_chosen_before_Scryfall_changed_its_pictures_use_the_new_ones()
+    {
+        var finder = Finder(Api());
+        await finder.FetchPreviewAsync(new ArtRef(ArtKind.Frame, $"real-modern|{Crop}|Painter|Mossy Hollow", "Modern"), Cancel);
+        Assert.Equal(Crop.Replace("art_crop", "art").Replace(".jpg", ".webp"), Assert.Single(_images.Requests).AbsoluteUri);
+    }
+
+    [Fact]
     public async Task The_art_the_card_has_now_is_used_and_kept_from_frame_to_frame()
     {
         var api = Api();

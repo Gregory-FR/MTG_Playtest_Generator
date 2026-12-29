@@ -91,7 +91,7 @@ public sealed class FramePackTests : IDisposable
         var list = FramePack.ReadList();
         Assert.All(list, f =>
         {
-            Assert.Matches(@"\A(img/(frames|manaSymbols)/[\w/-]+\.(png|svg)|fonts/[\w -]+\.(ttf|otf))\z", f.Key);
+            Assert.Matches(@"\A(img/(frames|manaSymbols|setSymbols/official)/[\w/-]+\.(png|svg)|fonts/[\w -]+\.(ttf|otf))\z", f.Key);
             Assert.Matches(@"\A[0-9a-f]{64}\z", f.Value.Sha256);
             Assert.InRange(f.Value.Bytes, 1, 10_000_000);
         });

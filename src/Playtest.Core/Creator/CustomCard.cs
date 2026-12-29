@@ -25,6 +25,9 @@ public sealed record CustomFace
     public string Defense { get; init; } = "";
     public string Artist { get; init; } = "";
 
+    /// <summary>The set's code and a rarity letter, such as khm-m. Only real frames print it.</summary>
+    public string SetSymbol { get; init; } = "";
+
     /// <summary>Null follows the mana cost and type.</summary>
     public CardColour? Colour { get; init; }
 

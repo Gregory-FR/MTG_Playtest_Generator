@@ -58,4 +58,19 @@ public class ArtCropTests
         Assert.True(double.IsFinite(placed.X) && double.IsFinite(placed.Y) && placed.Width > 0);
         Assert.Equal(Area.Y, placed.Y, 6);
     }
+
+    [Fact]
+    public void An_automatic_crop_carries_on_by_hand_from_where_it_was()
+    {
+        var byHand = new ArtCrop(1.7, .4, .55);
+        var placed = byHand.Place(900, 700, Area);
+
+        var taken = ArtCrop.Automatic.ByHand(Area, placed);
+        Assert.False(taken.IsAutomatic);
+        var again = taken.Place(900, 700, Area);
+        Assert.Equal(placed.X, again.X, 6);
+        Assert.Equal(placed.Y, again.Y, 6);
+        Assert.Equal(placed.Width, again.Width, 6);
+        Assert.Same(byHand, byHand.ByHand(Area, placed));
+    }
 }

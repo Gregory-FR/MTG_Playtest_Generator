@@ -44,6 +44,9 @@ public sealed record FrameLayout
     /// <summary>Art carries on down to here, in millimetres, behind boxes that are see-through.</summary>
     public double? ArtRunsTo { get; init; }
 
+    /// <summary>The small print has nothing but art behind it, so it needs a dark edge to be read.</summary>
+    public bool HasPrintOnArt { get; init; }
+
     /// <summary>How much of each corner of the art is cut off.</summary>
     public double ArtCorner { get; init; }
 

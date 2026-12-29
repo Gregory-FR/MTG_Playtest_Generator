@@ -28,6 +28,7 @@ internal sealed class FaceText
     private readonly record struct Line(TextRole Role, string Text, double X, double Baseline, double Size, double Squeeze, SKColor? Ink)
     {
         public bool IsShadowed { get; init; }
+        public bool IsEdged { get; init; }
     }
 
     public IReadOnlyList<CardRegion> Regions => _regions;
@@ -53,7 +54,7 @@ internal sealed class FaceText
         _regions.Add(new(CardPart.Art, layout.Art));
         _costWidth = PrepareTitle();
         _realName = PrepareRealName();
-        AddLine(CardPart.TypeLine, "type line", layout.Letters.Type, face.TypeLine.Trim(), layout.Type, layout.Letters.TypeSize, false, layout.TypeInk ?? layout.TitleInk);
+        AddLine(CardPart.TypeLine, "type line", layout.Letters.Type, face.TypeLine.Trim(), layout.Type with { Width = layout.Type.Width - (layout.Real?.SetSymbolRoom ?? 0) }, layout.Letters.TypeSize, false, layout.TypeInk ?? layout.TitleInk);
         _regions.Add(new(CardPart.TypeLine, layout.Type));
 
         var box = layout.Text;
@@ -83,8 +84,13 @@ internal sealed class FaceText
         DrawRows(canvas, colours);
         DrawStatsBox(canvas, colours);
         foreach (var line in _lines)
+        {
+            for (var i = 0; line.IsEdged && i < 8; i++)
+                Pen.Text(canvas, line.Role, line.Text, line.X + .13 * Math.Cos(i * Math.PI / 4), line.Baseline + .13 * Math.Sin(i * Math.PI / 4), line.Size, SKColors.Black.WithAlpha(170), line.Squeeze, null);
             Pen.Text(canvas, line.Role, line.Text, line.X, line.Baseline, line.Size, line.Ink ?? _layout.BoxInk, line.Squeeze, line.IsShadowed ? _layout.Letters.Shadow : null);
+        }
         DrawCost(canvas);
+        _layout.Real?.DrawSetSymbol(canvas, _layout);
         if (_layout.Emblem is { } emblem)
         {
             using var ring = Pen.Fill(colours.Deep);
@@ -158,8 +164,8 @@ internal sealed class FaceText
         var ink = _layout.SmallPrintInk;
         var width = area.Width;
         if (artist.Length > 0)
-            _lines.Add(FitLine(_layout.Letters.SmallPrint, $"{_layout.Letters.ArtistBefore}{artist}", area.X, area.Y + 1.75, width, size, size * .8, ink) with { IsShadowed = true });
-        _lines.Add(FitLine(_layout.Letters.SmallPrint, SmallPrintLine, area.X, area.Y + 4.1, width, size, size * .8, ink) with { IsShadowed = true });
+            _lines.Add(FitLine(_layout.Letters.SmallPrint, $"{_layout.Letters.ArtistBefore}{artist}", area.X, area.Y + 1.75, width, size, size * .8, ink) with { IsShadowed = true, IsEdged = _layout.HasPrintOnArt });
+        _lines.Add(FitLine(_layout.Letters.SmallPrint, SmallPrintLine, area.X, area.Y + 4.1, width, size, size * .8, ink) with { IsShadowed = true, IsEdged = _layout.HasPrintOnArt });
     }
 
     private void AddLine(CardPart part, string what, TextRole role, string text, RectMm box, double size, bool isCentred, SKColor? ink = null, double smallest = 2)

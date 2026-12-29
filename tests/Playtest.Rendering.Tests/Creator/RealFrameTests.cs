@@ -93,6 +93,21 @@ public sealed class RealFrameTests
         Assert.InRange(RealFrames.Plans.Count(p => p.IsShowcase), 30, 60);
     }
 
+    [Theory]
+    [InlineData("khm-m", "khm-m.svg")]
+    [InlineData("khm-s", "khm-r.svg")] // no such colour, so the nearest there is
+    [InlineData("pkhm-m", "khm-m.svg")]
+    [InlineData("cmm-u", "cmm-u.png")]
+    [InlineData("zzz-r", null)]
+    [InlineData("pmic-m", null)]
+    [InlineData("", null)]
+    [InlineData("../x-r", null)]
+    public void A_set_symbol_is_found_by_set_and_rarity(string symbol, string? file)
+    {
+        var pack = new FakeFramePack(new[] { "khm-r.svg", "khm-m.svg", "cmm-u.png", "mic-m.svg" }.Select(n => "img/setSymbols/official/" + n).ToHashSet());
+        Assert.Equal(file is null ? null : "img/setSymbols/official/" + file, new FrameParts(pack).Sets.FileFor(symbol));
+    }
+
     [Fact]
     public async Task Only_the_files_a_card_needs_are_fetched()
     {

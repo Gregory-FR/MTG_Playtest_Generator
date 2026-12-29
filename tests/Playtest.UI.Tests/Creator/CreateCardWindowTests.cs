@@ -242,8 +242,8 @@ public sealed class CreateCardWindowTests : BunitContext
 
         Do(window, () => Settled(window).Find(".cc-zoom input"), e => e.Input("250"));
         Assert.Equal(2.5, Now().Crop.Zoom);
-        Do(window, () => Button(window, "Centre"), e => e.Click());
-        Assert.Equal(ArtCrop.Default, Now().Crop);
+        Do(window, () => Button(window, "Fit for me"), e => e.Click());
+        Assert.Equal(ArtCrop.Automatic, Now().Crop);
     }
 
     [Fact]

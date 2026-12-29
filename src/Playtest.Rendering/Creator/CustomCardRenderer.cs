@@ -77,12 +77,24 @@ public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles
 
     private static PlacedArt DrawArt(SKCanvas canvas, ArtCrop crop, OpenedArt art, FrameLayout layout)
     {
-        var picture = crop.Place(art.Width, art.Height, layout.Art);
+        var focus = crop.IsAutomatic ? ArtFocus.Of(art.Image) : null;
+        var picture = focus?.Place(art.Width, art.Height, layout.Art, Seen(layout)) ?? crop.Place(art.Width, art.Height, layout.Art);
         canvas.Save();
         using (var clip = Pen.Facet(layout.Art, layout.ArtCorner))
             canvas.ClipPath(clip, SKClipOperation.Intersect, antialias: true);
         var isShrinking = picture.Width * canvas.TotalMatrix.ScaleX < art.Image.Width;
         canvas.DrawImage(art.Image, picture.ToSkia(), isShrinking ? Shrinking : Enlarging);
+        var isCarriedUp = focus is { CanGrowUp: true } && picture.Y > layout.Art.Y;
+        if (isCarriedUp)
+        {
+            // The clear strip at the top of the picture, back and forth, up to the top of the card.
+            using var strip = art.Image.Subset(new SKRectI(0, 0, art.Image.Width, Math.Max(1, (int)(focus!.PlainTop * art.Image.Height))));
+            var toCard = SKMatrix.CreateScale((float)(picture.Width / art.Image.Width), (float)(picture.Height / art.Image.Height))
+                .PostConcat(SKMatrix.CreateTranslation((float)picture.X, (float)picture.Y));
+            using var more = strip.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Mirror, isShrinking ? Shrinking : Enlarging, toCard);
+            using var paint = new SKPaint { Shader = more };
+            canvas.DrawRect(new RectMm(layout.Art.X, layout.Art.Y, layout.Art.Width, picture.Y - layout.Art.Y + .05).ToSkia(), paint);
+        }
         canvas.Restore();
         if (layout.ArtRunsTo is { } bottom && bottom > layout.Art.Bottom)
         {
@@ -93,7 +105,22 @@ public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles
             using var paint = new SKPaint { Shader = more };
             canvas.DrawRect(new RectMm(layout.Art.X, layout.Art.Bottom - .1, layout.Art.Width, bottom - layout.Art.Bottom + .1).ToSkia(), paint);
         }
-        return new PlacedArt(layout.Art, picture);
+        return new PlacedArt(layout.Art, picture) { IsCarriedUp = isCarriedUp };
+    }
+
+    /// <summary>The part of the art between the boxes, where it can be seen.</summary>
+    private static RectMm Seen(FrameLayout layout)
+    {
+        var art = layout.Art;
+        var (top, bottom) = (Math.Max(art.Y, 0), Math.Min(art.Bottom, CardFormat.Standard.HeightMm));
+        foreach (var box in new[] { layout.Title, layout.Type, layout.HasText ? layout.Text : layout.Type })
+        {
+            if (box.Right <= art.X + 1 || box.X >= art.Right - 1 || box.Bottom <= top || box.Y >= bottom) continue;
+            if (box.CentreY < art.CentreY) top = box.Bottom;
+            else bottom = box.Y;
+        }
+        var (left, right) = (Math.Max(art.X, 0), Math.Min(art.Right, CardFormat.Standard.WidthMm));
+        return bottom - top < 10 ? art : new RectMm(left, top, right - left, bottom - top);
     }
 
     private static IEnumerable<CardWarning> CheckArt(OpenedArt art, PlacedArt placed)
@@ -104,7 +131,7 @@ public sealed class CustomCardRenderer(IImageLibrary library, FrameStyles styles
 
         const double hair = .05;
         var (area, picture) = (placed.Area, placed.Picture);
-        if (picture.X <= area.X + hair && picture.Y <= area.Y + hair && picture.Right >= area.Right - hair && picture.Bottom >= area.Bottom - hair)
+        if (picture.X <= area.X + hair && (placed.IsCarriedUp || picture.Y <= area.Y + hair) && picture.Right >= area.Right - hair && picture.Bottom >= area.Bottom - hair)
             yield break;
         var card = CardFormat.Standard;
         yield return new(CardPart.Art, area.X < 0 || area.Y < 0 || area.Right > card.WidthMm || area.Bottom > card.HeightMm

@@ -27,7 +27,11 @@ public sealed record CardRegion(CardPart Part, RectMm Area);
 public sealed record CardWarning(CardPart Part, string Message);
 
 /// <summary>Where the art went: the area it fills and the whole picture behind that area.</summary>
-public sealed record PlacedArt(RectMm Area, RectMm Picture);
+public sealed record PlacedArt(RectMm Area, RectMm Picture)
+{
+    /// <summary>The picture's plain background was carried on above it, so there is no gap there.</summary>
+    public bool IsCarriedUp { get; init; }
+}
 
 public sealed record DrawnCard(byte[] Png, IReadOnlyList<CardRegion> Regions, IReadOnlyList<CardWarning> Warnings)
 {

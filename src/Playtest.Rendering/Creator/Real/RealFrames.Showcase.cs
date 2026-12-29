@@ -51,7 +51,7 @@ public static partial class RealFrames
             Letters = Modern with { Title = TextRole.Matrix, Type = TextRole.Matrix, Stats = TextRole.Matrix, SmallPrint = TextRole.Matrix, TitleSize = 3.9, TypeSize = 3.2, StatsSize = 4.1, HasCostShadow = false, Inset = 1.1, CostSize = 3.8 },
         })
         {
-            Corner = c => $"{Folder}future/regular/futurePT{Up(c)}.png", CornerArea = new(47.7, 78.2, 10.9, 6.8),
+            Corner = c => $"{Folder}future/regular/futurePT{Up(c)}.png", CornerArea = new(47.7, 78.2, 10.9, 6.8), SymbolSpot = new(55.4, 50.1, 3.6, 3.6),
         };
         yield return new("real-fourth", "Fourth Edition (white border)", c => $"{Folder}old/fourth/{c}.png", OnGround with
         {
@@ -228,7 +228,7 @@ public static partial class RealFrames
         }) with
         {
             Corner = _ => Folder + "tardis/pt.png", CornerArea = new(47.7, 77.8, 12.56, 7.27),
-            Crown = c => $"{Folder}tardis/crowns/{c}.png", CrownArea = Crown(1.95, 53.34, 18.9),
+            Crown = c => $"{Folder}tardis/crowns/{c}.png", CrownArea = Crown(1.95, 53.34, 18.9), SymbolSpot = new(54.6, 50.35, 3.6, 3.6),
         };
         yield return Showcase("real-coin", "Ixalan coin", "ixalanCoin/", InWhite(Standard) with { TitleInk = Ink }) with
         {
@@ -254,13 +254,14 @@ public static partial class RealFrames
             Id = "real-planeswalker-borderless", Name = "Borderless planeswalker", Frame = c => $"{Folder}planeswalker/borderless/{c}.png",
             Layout = walker.Layout with { Art = BehindTitle, ArtRunsTo = 83 },
         };
-        yield return walker with
+        var tall = walker with
         {
             Id = "real-planeswalker-tall", Name = "Tall planeswalker", Frame = c => $"{Folder}planeswalker/tall/planeswalkerTall{Up(c)}.png",
             Layout = walker.Layout with { Type = new(4.25, 43.4, 54.6, 5.2), Text = new(3, 49.4, 55.2, 31), Art = new(4, 8.3, 55, 35.5) },
             RowsMask = Folder + "planeswalker/tall/planeswalkerTallMaskRules.png",
         };
-        yield return walker with
+        yield return tall;
+        yield return tall with
         {
             Id = "real-planeswalker-compleated", Name = "Compleated planeswalker", Frame = c => $"{Folder}planeswalker/compleated/planeswalkerCompleated{Up(c)}.png",
         };
@@ -278,7 +279,7 @@ public static partial class RealFrames
         yield return token with
         {
             Id = "real-token-art", Name = "Full-art token", Frame = c => $"{Folder}token/textless-borderless/tokenFrame{Up(c)}Textless.png",
-            Layout = token.Layout with { Art = new(-Bleed, -Bleed, 63 + 2 * Bleed, 76 + Bleed), ArtRunsTo = 88 + Bleed, TitleInk = Ink, Type = new(4.25, 72, 54.6, 5.2), HasText = false },
+            Layout = token.Layout with { Art = new(-Bleed, -Bleed, 63 + 2 * Bleed, 76 + Bleed), ArtRunsTo = 88 + Bleed, HasPrintOnArt = true, TitleInk = Ink, Type = new(4.25, 72, 54.6, 5.2), HasText = false },
             IsFor = f => f.RulesText.Length == 0,
         };
         yield return token with

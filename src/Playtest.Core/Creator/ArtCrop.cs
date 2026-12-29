@@ -15,6 +15,17 @@ public sealed record ArtCrop(double Zoom = 1, double X = .5, double Y = .5)
 
     public static ArtCrop Default { get; } = new();
 
+    /// <summary>The app finds the subject and fits it to whichever frame the card has. The other numbers aren't used.</summary>
+    public static ArtCrop Automatic { get; } = new() { IsAutomatic = true };
+
+    public bool IsAutomatic { get; init; }
+
+    /// <summary>The same place by hand, to carry on from. An automatic crop turns into this once it is changed.</summary>
+    public ArtCrop ByHand(RectMm area, RectMm placed) => !IsAutomatic ? this : new(
+        1 / Math.Max(area.Width / placed.Width, area.Height / placed.Height),
+        (area.CentreX - placed.X) / placed.Width,
+        (area.CentreY - placed.Y) / placed.Height);
+
     /// <summary>Where the whole picture goes, in the same units as the area. Most of it may fall outside.</summary>
     public RectMm Place(double pictureWidth, double pictureHeight, RectMm area)
     {

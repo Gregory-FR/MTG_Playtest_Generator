@@ -102,9 +102,9 @@
                         @if (Face.ArtKey is not null)
                         {
                             <label class="cc-zoom grow">Zoom
-                                <input type="range" min="@Percent(ArtCrop.MinZoom)" max="@Percent(ArtCrop.MaxZoom)" step="2" value="@Percent(Face.Crop.Zoom)" @oninput="ZoomArt" />
+                                <input type="range" min="@Percent(ArtCrop.MinZoom)" max="@Percent(ArtCrop.MaxZoom)" step="2" value="@Percent((_drawn?.Art is { } placed ? Face.Crop.ByHand(placed.Area, placed.Picture) : Face.Crop).Zoom)" @oninput="ZoomArt" />
                             </label>
-                            <button type="button" @onclick="() => Edit(Face with { Crop = ArtCrop.Default })">Centre</button>
+                            <button type="button" disabled="@Face.Crop.IsAutomatic" @onclick="() => Edit(Face with { Crop = ArtCrop.Automatic })">Fit for me</button>
                         }
                     </div>
                     @if (NeedsFullArt && SmallArtFinder is not null)
@@ -516,11 +516,11 @@
 
             // The card may have been flipped while the picture was being checked.
             if (isBack == _isBack)
-                Edit(Face with { ArtKey = key, Crop = ArtCrop.Default });
+                Edit(Face with { ArtKey = key, Crop = ArtCrop.Automatic });
             else if (isBack)
-                _card = _card with { Back = _card.Back is { } back ? back with { ArtKey = key, Crop = ArtCrop.Default } : null };
+                _card = _card with { Back = _card.Back is { } back ? back with { ArtKey = key, Crop = ArtCrop.Automatic } : null };
             else
-                _card = _card with { Front = _card.Front with { ArtKey = key, Crop = ArtCrop.Default } };
+                _card = _card with { Front = _card.Front with { ArtKey = key, Crop = ArtCrop.Automatic } };
         }
         catch (OperationCanceledException) { }
         catch (ImageRejectedException rejected)
@@ -586,7 +586,7 @@
     private void ZoomArt(ChangeEventArgs e)
     {
         if (double.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var percent))
-            Edit(Face with { Crop = Face.Crop with { Zoom = percent / 100 } });
+            Edit(Face with { Crop = (_drawn?.Art is { } art ? Face.Crop.ByHand(art.Area, art.Picture) : Face.Crop) with { Zoom = percent / 100, IsAutomatic = false } });
     }
 
     // Library
