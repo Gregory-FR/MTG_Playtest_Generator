@@ -10,7 +10,7 @@ of real frames, their fonts and mana symbols are downloaded; see [Real frames](#
 
 For Windows 10 or 11 (64-bit). Nothing needs to be installed.
 
-1. Get `MTG-Playtest-Generator.zip` from the [latest release](https://github.com/Gregory-FR/MTG_Playtest_Generator/releases/latest).
+1. Get `MTG-Playtest-Generator.zip` from the [`publish` folder](https://github.com/Gregory-FR/MTG_Playtest_Generator/raw/main/publish/MTG-Playtest-Generator.zip).
 2. Right-click it and choose "Extract All".
 3. In the new folder, double-click "Start MTG Playtest Generator". The app opens in your browser.
 
@@ -28,6 +28,7 @@ Windows may warn you, as the app isn't signed: choose "More info", then "Run any
 | `src/Playtest.Web` | The app as people run it: those screens in a browser on this computer |
 | `src/Playtest.Desktop` | The same screens in a Windows window of their own |
 | `tests` | Unit tests, one project per source project, in the same folders |
+| `publish` | The download, ready to run on Windows |
 | `scripts` | Starts the app, and makes and tries the download |
 
 ## Build and test
