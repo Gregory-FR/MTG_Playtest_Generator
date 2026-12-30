@@ -4,11 +4,11 @@ namespace Playtest.Core.Creator;
 
 public static class RealCards
 {
-    /// <summary>Art, artist and any nickname are kept.</summary>
+    /// <summary>Art, artist and a title of the person's own are kept.</summary>
     public static CustomCard StartFrom(this CustomCard card, CardInfo real)
     {
         if (real.Faces.IsEmpty)
-            return card with { Front = card.Front with { Name = real.Name } };
+            return card with { Front = card.Front with { Name = real.Name, Nickname = Title(card.Front, real.Name) } };
 
         // A split card or an adventure has two faces printed on one side, so both go on the front.
         var others = real.IsDoubleFaced ? [] : real.Faces.Skip(1).ToArray();
@@ -16,6 +16,7 @@ public static class RealCards
         {
             Name = others.Length > 0 ? real.Name : real.Faces[0].Name,
         };
+        front = front with { Nickname = Title(card.Front, front.Name) };
         foreach (var other in others)
             front = front with { RulesText = $"{front.RulesText}\n{other.Name} {other.ManaCost} ({other.TypeLine})\n{other.RulesText}".Trim() };
 
@@ -27,11 +28,16 @@ public static class RealCards
         };
     }
 
+    // Above the original name, a title that was never changed follows it.
+    private static string? Title(CustomFace before, string name) =>
+        before.Nickname is null || before.HasNickname && before.Nickname != before.Name ? before.Nickname : name;
+
     private static CustomFace Fill(CustomFace face, CardFace real, string? colours)
     {
         var filled = face with
         {
             Name = real.Name,
+            Nickname = Title(face, real.Name),
             ManaCost = real.ManaCost,
             TypeLine = real.TypeLine,
             RulesText = real.RulesText,

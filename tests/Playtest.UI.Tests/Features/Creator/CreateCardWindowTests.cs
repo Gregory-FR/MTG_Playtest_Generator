@@ -187,20 +187,38 @@ public sealed class CreateCardWindowTests : AppTests
         Assert.Equal("Granny", Assert.Single(Made.Saved.Values).Front.Name);
     }
 
+    private static IElement Box(IRenderedComponent<CreateCardWindow> window, string label) =>
+        Settled(window).FindAll(".cc-options label").Single(l => l.TextContent.Trim().StartsWith(label, StringComparison.Ordinal)).QuerySelector("input")!;
+
     [Fact]
-    public void A_nickname_becomes_the_title_and_the_real_name_stays()
+    public void The_original_name_gets_a_box_of_its_own_below_the_card_name()
     {
         var window = Open();
-        Type(window, "Card name", "Forest");
-        Do(window, () => Settled(window).Find(".cc-side .tick input"), e => e.Change(true));
-        Do(window, () => window.Find(".cc-edit input[aria-label=Nickname]"), e => e.Input("Home"));
-        Do(window, () => Settled(window).Find(".cc-edit"), e => e.KeyDown("Enter"));
+        Do(window, () => Box(window, "Card name"), e => e.Input("Forest"));
+        Do(window, () => Button(window, "Add original card name frame"), e => e.Click());
+        Assert.Equal(("Forest", "Forest"), (Box(window, "Card name").GetAttribute("value"), Box(window, "Original card name").GetAttribute("value")));
+        Do(window, () => Box(window, "Card name"), e => e.Input("Home"));
         ShowsPicture(window, "Home");
-        Assert.Contains("Forest", Part(window, "Real card name").GetAttribute("aria-label"));
+        Assert.Contains("Forest", Part(window, "Original card name").GetAttribute("aria-label"));
 
         Do(window, () => Settled(window).Find(".cc-foot form"), e => e.Submit());
         window.WaitForAssertion(() => Assert.Equal(1, _closed));
         Assert.Equal(("Forest", "Home"), (Workspace.Project.Cards[0].Name, Workspace.Project.Cards[0].Nickname));
+
+        Do(window, () => Button(window, "Remove"), e => e.Click());
+        Assert.Equal(("Home", null), (FaceIn(window).Name, FaceIn(window).Nickname));
+    }
+
+    [Fact]
+    public void A_real_card_fills_in_every_box()
+    {
+        AddTerra();
+        var window = Open();
+        Do(window, () => Button(window, "Add original card name frame"), e => e.Click());
+        FillInTerra(window);
+        window.WaitForAssertion(() => Assert.Equal("Terra", Box(window, "Original card name").GetAttribute("value")));
+        Assert.Equal("Terra", Box(window, "Card name").GetAttribute("value"));
+        Assert.Equal("Trance", Settled(window).Find(".cc-rules textarea").GetAttribute("value"));
     }
 
     [Fact]
@@ -577,8 +595,9 @@ public sealed class CreateCardWindowTests : AppTests
         var all = SymbolGlossary.Groups.Sum(g => g.Symbols.Count);
         window.WaitForAssertion(() => Assert.Equal(all, Settled(window).FindAll(".glossary img").Count));
         Assert.Contains("{W/U}White or blue", string.Concat(Settled(window).FindAll(".glossary dt, .glossary dd").Select(e => e.TextContent)));
-        Do(window, () => Settled(window).Find("[aria-label='Close the glossary']"), e => e.Click());
+        Do(window, () => Settled(window).Find("[aria-label='Symbol glossary'] [aria-label=Close]"), e => e.Click());
         Assert.Empty(Settled(window).FindAll(".glossary"));
+        Assert.Equal(0, _closed); // the editor stays
     }
 
     [Fact]

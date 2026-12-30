@@ -158,8 +158,8 @@
 
     private string Label(CardPart part) => part switch
     {
-        CardPart.Title => Face.Nickname is null ? "Card name" : "Nickname",
-        CardPart.RealName => "Real card name",
+        CardPart.Title => "Card name",
+        CardPart.RealName => "Original card name",
         CardPart.ManaCost => "Mana cost",
         CardPart.TypeLine => "Type line",
         CardPart.Text => "Rules and flavour text",
@@ -171,7 +171,7 @@
     {
         CardPart.ManaCost => "Cost",
         CardPart.Stats => Face.StatsKind switch { StatsKind.Loyalty => "Loyalty", StatsKind.Defense => "Defense", _ => "0/0" },
-        CardPart.RealName => "Real name",
+        CardPart.RealName => "Original name",
         CardPart.Text => "Rules text",
         _ => Label(part),
     };

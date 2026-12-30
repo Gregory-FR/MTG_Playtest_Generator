@@ -32,7 +32,7 @@
                 </span>
             </div>
             <div class="cc-under">
-                <button type="button" aria-expanded="@Pressed(_showsGlossary)" title="What to type for every symbol" @onmousedown:preventDefault @onclick="() => _showsGlossary = !_showsGlossary">Glossary</button>
+                <button type="button" title="What to type for every symbol" @onclick="() => _showsGlossary = true">Glossary</button>
                 @if (_card.Back is null)
                 {
                     <span class="hint">Click any part of the card to change it.</span>
@@ -54,10 +54,37 @@
                 <SavedCards OnOpen="OpenSaved" OnDeleted="id => { if (id == _card.Id) _saved = null; }" />
             }
             <div class="cc-options" hidden="@_isLibraryOpen">
-                @if (_showsGlossary)
-                {
-                    <GlossaryPanel OnClose="() => _showsGlossary = false" />
-                }
+                <form class="cc-group" @onsubmit="LookUp">
+                    <h3>Start from a real card</h3>
+                    <div class="row">
+                        <input class="grow" aria-label="Real card name" placeholder="Card name" maxlength="@CustomFace.MaxLineLength" @bind="_realName" @bind:event="oninput" />
+                        <button type="submit">Fill in</button>
+                    </div>
+                    @if (_lookUpMessage is not null)
+                    {
+                        <p class="hint" role="status">@_lookUpMessage</p>
+                    }
+                </form>
+
+                <div class="cc-group">
+                    <label>Card name
+                        <input maxlength="@CustomFace.MaxLineLength" value="@(Face.Nickname ?? Face.Name)" @oninput="e => Edit(Rename(e.Value as string ?? string.Empty))" />
+                    </label>
+                    @if (Face.Nickname is null)
+                    {
+                        <button type="button" class="cc-add-name" title="A smaller frame below the title, for the name of the real card" @onclick="AddOriginalName">Add original card name frame</button>
+                    }
+                    else
+                    {
+                        <label>Original card name
+                            <span class="row">
+                                <input class="grow" maxlength="@CustomFace.MaxLineLength" @ref="_originalName" value="@Face.Name" @oninput="e => Edit(Face with { Name = e.Value as string ?? string.Empty })" />
+                                <button type="button" title="Remove the original card name frame" @onclick="RemoveOriginalName">Remove</button>
+                            </span>
+                        </label>
+                    }
+                </div>
+
                 <div class="cc-group">
                     <div class="cc-now">
                         <span class="hint">Current art:</span>
@@ -99,29 +126,12 @@
                     }
                 </div>
 
-                <form class="cc-group @(Start.Card is null ? "first" : "")" @onsubmit="LookUp">
-                    <h3>Start from a real card</h3>
-                    <div class="row">
-                        <input class="grow" aria-label="Real card name" placeholder="Card name" maxlength="@CustomFace.MaxLineLength" @bind="_realName" @bind:event="oninput" />
-                        <button type="submit">Fill in</button>
-                    </div>
-                    @if (_lookUpMessage is not null)
-                    {
-                        <p class="hint" role="status">@_lookUpMessage</p>
-                    }
-                </form>
-
                 @if (Start.Card is null)
                 {
                     <label class="cc-rules">Rules text
                         <textarea maxlength="@CustomFace.MaxTextLength" value="@Face.RulesText" @oninput="e => Edit(Face with { RulesText = e.Value as string ?? string.Empty })"></textarea>
                     </label>
                 }
-
-                <label class="tick">
-                    <input type="checkbox" checked="@(Face.Nickname is not null)" @onchange="SwitchNickname" />
-                    Nickname as the title, real name below it
-                </label>
 
                 <SymbolPicker Symbol="@Face.SetSymbol" SymbolChanged="ChooseSymbol" Own="@_ownSymbol" IsShown="@(Renderer.Styles.FirstOrDefault(s => s.Id == Face.Style)?.IsReal == true)" />
 
@@ -180,6 +190,11 @@
     </div>
 </Dialog>
 
+@if (_showsGlossary)
+{
+    <Glossary OnClose="CloseGlossary" />
+}
+
 @code {
     private sealed record Answer(string Label, Func<Task> Then, string Look = "");
     private sealed record Question(string Text, params Answer[] Answers);
@@ -204,7 +219,8 @@
 
     // Where the art was put in frames the person has since left.
     private readonly Dictionary<(bool IsBack, string Style), ArtCrop> _moved = [];
-    private bool _showsFrames, _showsGlossary;
+    private bool _showsFrames, _showsGlossary, _focusOriginalName;
+    private ElementReference _originalName;
 
     // The saved card behind this one, which other copies may still use. Null if there is none.
     private (Guid Saved, Guid Editing)? _shared;
@@ -345,6 +361,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_focusOriginalName)
+        {
+            _focusOriginalName = false;
+            await _originalName.FocusAsync();
+        }
         if (!_focusQuestion) return;
         _focusQuestion = false;
         try
@@ -455,11 +476,25 @@
             _card = _card with { Back = null };
         }), "danger"));
 
-    private async Task SwitchNickname(ChangeEventArgs e)
+    private CustomFace Rename(string name) => Face.Nickname is null ? Face with { Name = name } : Face with { Nickname = name };
+
+    private void AddOriginalName()
     {
-        var isOn = e.Value is true;
-        Edit(Face with { Nickname = isOn ? "" : null });
-        if (isOn) await StartTyping(CardPart.Title);
+        Edit(Face with { Nickname = Face.Name });
+        _focusOriginalName = true;
+    }
+
+    // The title stays as it was.
+    private Task RemoveOriginalName()
+    {
+        Edit(Face with { Name = Face.HasNickname ? Face.Nickname! : Face.Name, Nickname = null });
+        return _window.FocusAsync().AsTask();
+    }
+
+    private Task CloseGlossary()
+    {
+        _showsGlossary = false;
+        return _window.FocusAsync().AsTask();
     }
 
     // Both faces of a card are from the same set.

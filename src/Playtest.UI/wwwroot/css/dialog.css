@@ -17,6 +17,7 @@
 .dialog > p[role=status] { margin-bottom: .8rem; }
 
 .dialog.wide:has(.drives) { width: min(54rem, calc(100vw - 2rem)); }
+.dialog:has(> .glossary) { width: min(44rem, calc(100vw - 2rem)); height: min(40rem, calc(100vh - 4rem)); display: flex; flex-direction: column; overflow: hidden; }
 .dialog:has(> .cc) { width: min(74rem, calc(100vw - 2rem)); height: calc(100vh - 2rem); display: flex; flex-direction: column; overflow: hidden; }
 @media (max-width: 60rem) {
     .dialog:has(> .cc) { overflow: auto; }
