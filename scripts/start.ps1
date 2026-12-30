@@ -18,24 +18,32 @@ if (Test-App) {
     }
 }
 
-if (-not $Updated) {
-    Write-Host 'Getting the latest version...'
-    $before = git rev-parse HEAD
-    # Older copies follow a branch that is no longer used.
-    if ((git branch --show-current) -eq 'features') {
-        git fetch origin '+refs/heads/main:refs/remotes/origin/main'
-        git switch main
+Write-Host 'Getting the latest version...'
+$before = git rev-parse HEAD
+git fetch --quiet --prune origin '+refs/heads/*:refs/remotes/origin/*'
+$isLatest = $LASTEXITCODE -eq 0
+if ($isLatest) {
+    # What is being worked on now, or main if everything has been merged.
+    $branch = git for-each-ref --sort=-committerdate --count=1 --no-merged=origin/main '--format=%(refname:lstrip=3)' refs/remotes/origin
+    if (-not $branch) { $branch = 'main' }
+    if ((git branch --show-current) -ne $branch) {
+        if (git branch --list $branch) { git switch --quiet $branch } else { git switch --quiet --no-track -c $branch "origin/$branch" }
+        $isLatest = $LASTEXITCODE -eq 0
     }
-    git pull --ff-only
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host 'Could not get the latest version, so this starts the one you already have.' -ForegroundColor Yellow
-    }
-    elseif ((git rev-parse HEAD) -ne $before) {
-        # This script may have changed too.
-        & (Join-Path (Get-Location) 'Start.cmd') -Updated
-        exit
+    if ($isLatest) {
+        git merge --quiet --ff-only "origin/$branch"
+        $isLatest = $LASTEXITCODE -eq 0
     }
 }
+if (-not $isLatest) {
+    Write-Host 'Could not get the latest version, so this starts the one you already have.' -ForegroundColor Yellow
+}
+elseif (-not $Updated -and (git rev-parse HEAD) -ne $before) {
+    # This script may have changed too.
+    & (Join-Path (Get-Location) 'Start.cmd') -Updated
+    exit
+}
+Write-Host "Branch: $(git branch --show-current)"
 Write-Host "Version: $(git log -1 --abbrev=7 --format='%h, %cd, %s' --date=short)"
 
 $opener = Start-Job -ArgumentList $address {
