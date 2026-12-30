@@ -8,18 +8,12 @@ public class MpcOrderTests
     [Fact]
     public void Pictures_include_an_eighth_of_an_inch_of_bleed() => Assert.Equal((2184, 2972), MpcOrder.PixelSize);
 
-    [Theory]
-    [InlineData(1, 18)]
-    [InlineData(18, 18)]
-    [InlineData(19, 36)]
-    [InlineData(100, 108)]
-    [InlineData(235, 396)]
-    [InlineData(612, 612)]
-    public void The_smallest_deck_size_that_fits_is_named(int cards, int size)
+    [Fact]
+    public void The_steps_give_the_number_of_cards_and_how_many_an_order_can_hold()
     {
-        Assert.Equal(size, MpcOrder.DeckSizeFor(cards));
-        Assert.Contains(MpcOrder.Steps(cards), s => s.Contains($"\"Up to {size} cards\""));
-        Assert.Contains(MpcOrder.Steps(cards), s => s.Contains($"Type in {cards} as"));
+        Assert.Contains(MpcOrder.Steps(300), s => s.Contains("Type in 300 as"));
+        Assert.Contains(MpcOrder.Steps(300), s => s.Contains("up to 612"));
+        Assert.All(MpcOrder.Links, l => Assert.Contains(MpcOrder.Steps(0), s => s.Contains(l.Name)));
     }
 
     [Theory]

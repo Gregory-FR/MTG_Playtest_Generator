@@ -53,7 +53,7 @@ public sealed class MpcFeatureTests : AppTests
         Assert.Contains("/chosen/Deck MPC", screen.Find(".path").TextContent);
         Assert.Contains("Type in 60 as the number", screen.Find(".dialog > .stack .mpc-steps").TextContent);
         Assert.False(_exporter.Request!.SplitLargeOrder);
-        Assert.Equal(MpcOrder.Address, screen.Find(".dialog a").GetAttribute("href"));
+        Assert.Equal(MpcOrder.Links.Select(l => (l.Name, l.Address)), screen.FindAll(".dialog > .stack .mpc-steps a").Select(a => (a.TextContent, a.GetAttribute("href")!)));
     }
 
     [Fact]

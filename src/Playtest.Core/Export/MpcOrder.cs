@@ -12,16 +12,19 @@ public static class MpcOrder
     /// <summary>The website asks for 300 or more. This is as sharp as our art gets.</summary>
     public const int Dpi = 800;
 
-    /// <summary>The deck sizes on the website, which the price goes by. Checked in December 2026.</summary>
-    public static ImmutableArray<int> DeckSizes { get; } = [18, 36, 55, 72, 90, 108, 126, 144, 162, 180, 198, 216, 234, 396, 504, MaxCards];
+    private const string Product = "Custom Game Cards (63 x 88mm)", Superior = "(S33) Superior Smooth", Standard = "(S30) Standard Smooth";
 
-    public const string Address = "https://www.makeplayingcards.com/design/custom-blank-card.html";
+    /// <summary>What the steps name, and its page.</summary>
+    public static ImmutableArray<(string Name, string Address)> Links { get; } =
+    [
+        (Product, "https://www.makeplayingcards.com/design/custom-blank-card.html"),
+        (Superior, "https://www.makeplayingcards.com/s33-card-stock.aspx"),
+        (Standard, "https://www.makeplayingcards.com/s30-card-stock.aspx"),
+    ];
 
     public static CardFormat Card => CardFormat.Standard;
 
     public static int OrdersNeeded(int cards) => (cards + MaxCards - 1) / MaxCards;
-
-    public static int DeckSizeFor(int cards) => DeckSizes.First(size => size >= cards);
 
     public static (int Width, int Height) PixelSize => Card.PixelSize(ArtGeometry.MpcBleedMm, Dpi);
 
@@ -29,10 +32,10 @@ public static class MpcOrder
     /// <param name="cards">In one order, or 0 to speak of any number.</param>
     public static ImmutableArray<string> Steps(int cards) =>
     [
-        "Open the page Custom Game Cards (63 x 88mm).",
-        "Card stock: \"(S33) Superior Smooth\".",
-        (cards == 0 ? "Size of deck: the smallest \"Up to\" size that holds all your cards." : Invariant($"Size of deck: \"Up to {DeckSizeFor(cards)} cards\"."))
-            + " Leave the rest as it is and press \"Start your design\".",
+        $"Open {Product}.",
+        $"Card stock: choose {Superior}. It is extra smooth, with more vivid colours and a black core that blocks light. {Standard} is their ordinary stock: smooth too, with a blue core that lets a little more light through.",
+        (cards == 0 ? "Size of deck: choose the size your cards fit in." : Invariant($"Size of deck: choose the size your {cards} cards fit in."))
+            + Invariant($" One order can hold up to {MaxCards}. Leave the rest as it is and press \"Start your design\"."),
         (cards == 0 ? "Type in your exact number of cards" : Invariant($"Type in {cards} as the number of cards")) + ". Under \"Image & Text\", choose \"Different for all fronts\".",
         "Press \"Upload images\", open the Fronts folder, press Ctrl+A to pick every picture, and open them. Wait until they are all listed on the right.",
         "Press \"[Help me autofill images!]\". It puts every card in its place, in order. Wait until every card on the left shows its picture.",
@@ -61,11 +64,14 @@ public static class MpcOrder
         Line(Invariant($"Pictures: {width} x {height} pixels at {Dpi} DPI, with 1/8 inch of bleed on every side"));
         Line();
         Line("STEPS");
-        Line(Address);
         var steps = Steps(cards);
         for (var i = 0; i < steps.Length; i++)
             Line(Invariant($"{i + 1}. {steps[i]}"));
         Line(WordingNote);
+        Line();
+        Line("PAGES");
+        foreach (var (name, address) in Links)
+            Line($"{name}: {address}");
         Line();
         Line("CARDS TO CHECK");
         if (problems.Count == 0)

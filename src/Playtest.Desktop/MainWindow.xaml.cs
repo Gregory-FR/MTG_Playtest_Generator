@@ -29,8 +29,8 @@ public partial class MainWindow : Window
         Web.BlazorWebViewInitialized += (_, e) => LockDown(e.WebView.CoreWebView2);
         Web.UrlLoading += (_, e) =>
         {
-            // Only our own pages may open. The one page we link to goes to the person's own browser.
-            if (e.Url.AbsoluteUri == MpcOrder.Address)
+            // Only our own pages may open. The pages we link to go to the person's own browser.
+            if (MpcOrder.Links.Any(l => l.Address == e.Url.AbsoluteUri))
                 e.UrlLoadingStrategy = UrlLoadingStrategy.OpenExternally;
             else if (e.UrlLoadingStrategy != UrlLoadingStrategy.OpenInWebView)
                 e.UrlLoadingStrategy = UrlLoadingStrategy.CancelLoad;

@@ -64,10 +64,6 @@
                     This makes a new folder with <strong>@(Count == 1 ? "1 front" : $"{Count} fronts")</strong>, one shared back
                     (@Workspace.Project.Back.Label) and a checklist. You then upload them on the MakePlayingCards website yourself.
                 </p>
-                @if (Orders == 1)
-                {
-                    <p class="hint">@Room()</p>
-                }
                 @if (_willPull)
                 {
                     <p class="hint">Full-size art that isn't here yet is downloaded first.</p>
@@ -118,13 +114,6 @@
         _willPull = Pull.IsNeeded;
         // Small previews are put right on the way, so they are only a problem if that fails.
         _problems = [.. Exporter.Check(Workspace.Project).Where(p => !_willPull || p.Kind != MpcProblemKind.PreviewOnly)];
-    }
-
-    private string Room()
-    {
-        var size = MpcOrder.DeckSizeFor(Count);
-        var free = size - Count;
-        return $"MakePlayingCards charges by deck size, here \"Up to {size} cards\". " + (free == 0 ? "Your deck fills it exactly." : $"{free} more {(free == 1 ? "card" : "cards")} would fit for the same price.");
     }
 
     private async Task Export()

@@ -1,11 +1,10 @@
 @using Playtest.Core.Export
 
 <div class="mpc-steps">
-    <p><a href="@MpcOrder.Address" target="_blank" rel="noopener noreferrer">Open the MakePlayingCards page</a></p>
     <ol>
         @foreach (var step in MpcOrder.Steps(Cards))
         {
-            <li>@step</li>
+            <li>@foreach (var (text, address) in WithLinks(step)) { if (address is null) { @text } else { <a href="@address" target="_blank" rel="noopener noreferrer">@text</a> } }</li>
         }
     </ol>
     <p class="hint">@MpcOrder.WordingNote</p>
@@ -14,4 +13,15 @@
 @code {
     /// <summary>In one order, or 0 to speak of any number.</summary>
     [Parameter] public int Cards { get; set; }
+
+    private static IEnumerable<(string Text, string? Address)> WithLinks(string step)
+    {
+        while (MpcOrder.Links.Select(l => (l.Name, l.Address, At: step.IndexOf(l.Name, StringComparison.Ordinal))).Where(l => l.At >= 0).OrderBy(l => l.At).ToArray() is [var next, ..])
+        {
+            yield return (step[..next.At], null);
+            yield return (next.Name, next.Address);
+            step = step[(next.At + next.Name.Length)..];
+        }
+        yield return (step, null);
+    }
 }
