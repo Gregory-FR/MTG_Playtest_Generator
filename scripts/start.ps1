@@ -21,6 +21,11 @@ if (Test-App) {
 if (-not $Updated) {
     Write-Host 'Getting the latest version...'
     $before = git rev-parse HEAD
+    # Older copies follow a branch that is no longer used.
+    if ((git branch --show-current) -eq 'features') {
+        git fetch origin '+refs/heads/main:refs/remotes/origin/main'
+        git switch main
+    }
     git pull --ff-only
     if ($LASTEXITCODE -ne 0) {
         Write-Host 'Could not get the latest version, so this starts the one you already have.' -ForegroundColor Yellow

@@ -2,7 +2,7 @@
 name: Build
 on:
   push:
-    branches: [features]
+    branches: [main, 'feature/**']
     tags: ['v*']
 
 permissions:
