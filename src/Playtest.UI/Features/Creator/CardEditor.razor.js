@@ -17,8 +17,3 @@ export function insert(editor, text) {
     field.setRangeText(text, field.selectionStart, field.selectionEnd, "end");
     field.dispatchEvent(new Event("input", { bubbles: true }));
 }
-
-export function startDrag(art, card, pointer) {
-    try { art.setPointerCapture(pointer); } catch { /* the button was already let go */ }
-    return card.getBoundingClientRect().width;
-}

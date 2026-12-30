@@ -60,6 +60,25 @@ public class ArtCropTests
     }
 
     [Fact]
+    public void Art_with_filled_gaps_goes_past_the_edges_but_never_out_of_reach()
+    {
+        var free = new ArtCrop { FillsGaps = true };
+        var start = free.Place(1000, 1000, Area);
+        Assert.Equal(ArtCrop.Default.Place(1000, 1000, Area), start);
+
+        var moved = free.Drag(20, -30, new(Area, start)).Place(1000, 1000, Area);
+        Assert.Equal((start.X + 20, start.Y - 30), (Math.Round(moved.X, 6), Math.Round(moved.Y, 6)));
+
+        foreach (var (dx, dy) in new[] { (9999, 9999), (-9999, -9999) })
+            foreach (var zoom in new[] { .25, 1, 5 })
+            {
+                var far = (free with { Zoom = zoom }).Drag(dx, dy, new(Area, start)).Place(1000, 1000, Area);
+                Assert.True(Math.Min(far.Right, Area.Right) - Math.Max(far.X, Area.X) > 2 && Math.Min(far.Bottom, Area.Bottom) - Math.Max(far.Y, Area.Y) > 2);
+            }
+        Assert.Equal(ArtCrop.MinFilledZoom, free.ZoomBy(.0001).Zoom);
+    }
+
+    [Fact]
     public void An_automatic_crop_carries_on_by_hand_from_where_it_was()
     {
         var byHand = new ArtCrop(1.7, .4, .55);

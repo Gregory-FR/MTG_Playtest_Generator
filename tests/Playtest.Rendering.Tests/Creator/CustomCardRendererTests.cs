@@ -204,6 +204,24 @@ public class CustomCardRendererTests
     }
 
     [Fact]
+    public async Task Gaps_beside_moved_art_are_filled_the_same_on_screen_and_in_print()
+    {
+        AddArt("art", 1200, 1600);
+        var face = Full with { Style = FrameStyleIds.Borderless, ArtKey = "art", Crop = new ArtCrop(.6, .5, .8) { FillsGaps = true } };
+        var (card, screen) = await DrawPixels(face);
+        using var _ = screen;
+        Assert.DoesNotContain(card.Warnings, w => w.Message.Contains("cut edge") || w.Message.Contains("fill its space"));
+
+        using var print = (await DrawPixels(face, 508)).Pixels;
+        var area = card.Art!.Area;
+        foreach (var (x, y) in new[] { (area.X + 1, area.CentreY), (area.Right - 1, area.CentreY) })
+        {
+            Assert.True(Difference(At(screen, x, y), x < area.CentreX ? SKColors.Red : SKColors.Blue) < 40);
+            Assert.True(Difference(At(screen, x, y), print.GetPixel((int)((x + Bleed) * PerMm * 2), (int)((y + Bleed) * PerMm * 2))) < 20);
+        }
+    }
+
+    [Fact]
     public async Task Text_shrinks_to_fit_and_says_when_it_is_too_small_or_too_long()
     {
         AddArt("art", 2400, 3200);

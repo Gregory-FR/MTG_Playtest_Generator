@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Playtest.Core.Layout;
 
 namespace Playtest.Core.Creator;
@@ -7,7 +8,7 @@ namespace Playtest.Core.Creator;
 /// <param name="X">The point across the picture, from 0 to 1, in the middle of the art area.</param>
 public sealed record ArtCrop(double Zoom = 1, double X = .5, double Y = .5)
 {
-    public const double MinZoom = .5, MaxZoom = 5;
+    public const double MinZoom = .5, MaxZoom = 5, MinFilledZoom = .25;
 
     public static ArtCrop Default { get; } = new();
 
@@ -15,6 +16,12 @@ public sealed record ArtCrop(double Zoom = 1, double X = .5, double Y = .5)
     public static ArtCrop Automatic { get; } = new() { IsAutomatic = true };
 
     public bool IsAutomatic { get; init; }
+
+    /// <summary>The picture may be moved off the area's edges. The gap gets the colours of the picture's own edge.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FillsGaps { get; init; }
+
+    private double LeastZoom => FillsGaps ? MinFilledZoom : MinZoom;
 
     /// <summary>The same place as plain numbers, ready to be changed.</summary>
     /// <param name="art">Where it is now. If null, an automatic crop stays as it is.</param>
@@ -26,7 +33,7 @@ public sealed record ArtCrop(double Zoom = 1, double X = .5, double Y = .5)
     /// <summary>The whole picture, in the area's units. Most of it may fall outside.</summary>
     public RectMm Place(double pictureWidth, double pictureHeight, RectMm area)
     {
-        var scale = Math.Max(area.Width / pictureWidth, area.Height / pictureHeight) * Limit(Zoom, MinZoom, MaxZoom, 1);
+        var scale = Math.Max(area.Width / pictureWidth, area.Height / pictureHeight) * Limit(Zoom, LeastZoom, MaxZoom, 1);
         var (width, height) = (pictureWidth * scale, pictureHeight * scale);
         return new RectMm(
             area.CentreX - Hold(X, area.Width / width) * width,
@@ -44,13 +51,18 @@ public sealed record ArtCrop(double Zoom = 1, double X = .5, double Y = .5)
         };
     }
 
-    public ArtCrop ZoomBy(double factor) => this with { Zoom = Limit(Zoom * factor, MinZoom, MaxZoom, 1) };
+    public ArtCrop ZoomBy(double factor) => this with { Zoom = Limit(Zoom * factor, LeastZoom, MaxZoom, 1) };
 
     // Keeps a large picture covering the area, and a small one from getting lost outside it.
     // shown: the area's size as a share of the picture, above 1 when the picture is smaller.
-    private static double Hold(double centre, double shown)
+    private double Hold(double centre, double shown)
     {
         var (low, high) = (shown / 2, 1 - shown / 2);
+        if (FillsGaps)
+        {
+            var inView = .25 * Math.Min(1, shown); // enough to take hold of again
+            (low, high) = (inView - low, 1 - inView + shown / 2);
+        }
         return Limit(centre, Math.Min(low, high), Math.Max(low, high), .5);
     }
 

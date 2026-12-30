@@ -1,0 +1,20 @@
+@* A drawn card as it is once cut, as large as fits its parent. The content is placed on it in millimetres. *@
+<div class="cc-card" @ref="Element">
+    @if (Picture is not null)
+    {
+        <img class="cc-picture" src="@Picture" alt="" draggable="false" />
+    }
+    @ChildContent
+</div>
+
+@code {
+    public const double Width = 63, Height = 88;
+
+    public ElementReference Element;
+
+    [Parameter, EditorRequired] public string? Picture { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    public static string Place(RectMm a) =>
+        $"left:{Text.Svg(a.X / Width * 100)}%;top:{Text.Svg(a.Y / Height * 100)}%;width:{Text.Svg(a.Width / Width * 100)}%;height:{Text.Svg(a.Height / Height * 100)}%";
+}

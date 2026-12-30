@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Playtest.Core.Cards;
+using Playtest.Core.Creator;
 using Playtest.Core.Projects;
 using Playtest.Rendering.Creator;
 using Playtest.Rendering.Tests.Creator;
@@ -122,6 +123,34 @@ public sealed class FrameArtTests : IDisposable
         // From before there were symbols, and with an impossible symbol.
         foreach (var saved in new[] { $"real-1997|{Crop}|Painter|Mossy Hollow", $"real-1997|{art}|Painter|Mossy Hollow|../x" })
             Assert.Equal($"real-modern|{art}|Painter|Mossy Hollow|", (await finder.FindAsync("Mossy Hollow", new ArtRef(ArtKind.Frame, saved, "1997 frame"), Cancel))[0].Art.Key);
+    }
+
+    [Fact]
+    public async Task Moved_art_is_remembered_for_its_own_frame_only()
+    {
+        var finder = Finder(Api());
+        var before = await finder.FindAsync("Mossy Hollow", Cancel);
+        var crop = new ArtCrop(.5, .25, 1.123456) { FillsGaps = true };
+        var moved = finder.WithCrop(before[2].Art, crop);
+        Assert.Equal(before[2].Art.Key + "|0.5,0.25,1.1235", moved.Key); // in saved projects, so this may never change
+
+        var after = await finder.FindAsync("Mossy Hollow", moved, Cancel);
+        Assert.Equal(before.Select((o, i) => i == 2 ? moved.Key : o.Art.Key), after.Select(o => o.Art.Key));
+        Assert.True(after[2].Dpi > before[2].Dpi);
+        Assert.Equal(crop with { Y = 1.1235 }, (await finder.FaceAsync("Mossy Hollow", moved, Cancel)).Crop);
+        Assert.Equal(before[2].Art.Key, finder.WithCrop(moved, null).Key);
+        Assert.NotEqual((await finder.FetchPreviewAsync(before[2].Art, Cancel)).PreviewKey, (await finder.FetchPreviewAsync(moved, Cancel)).PreviewKey);
+    }
+
+    [Theory]
+    [InlineData("1,2")]
+    [InlineData("NaN,.5,.5")]
+    [InlineData("x")]
+    public async Task A_damaged_position_is_left_out(string crop)
+    {
+        var finder = Finder(Api());
+        var frame = (await finder.FindAsync("Mossy Hollow", Cancel))[0].Art;
+        Assert.Equal(ArtCrop.Default, (await finder.FaceAsync("Mossy Hollow", frame with { Key = $"{frame.Key}|{crop}" }, Cancel)).Crop);
     }
 
     [Fact]

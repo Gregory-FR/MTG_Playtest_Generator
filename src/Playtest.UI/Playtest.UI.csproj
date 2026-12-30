@@ -4,4 +4,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
     <ProjectReference Include="../Playtest.Core/Playtest.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Playtest.UI.Tests" />
+  </ItemGroup>
 </Project>

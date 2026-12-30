@@ -20,12 +20,23 @@
                 {
                     <h3 class="art-group">Other frames for this art</h3>
                 }
-                <ArtTile @key="option.Art.Id" Option="option" Name="@Card.Name" IsVisible="_visible.Contains(IdOf(option))"
-                         Id="@IdOf(option)" IsChosen="option.Art.IsSameArt(Card.Art)" OnChoose="Choose" />
+                <div class="art-choice" @key="option.Art.Id">
+                    <ArtTile Option="option" Name="@Card.Name" IsVisible="_visible.Contains(IdOf(option))"
+                             Id="@IdOf(option)" IsChosen="option.Art.IsSameArt(Card.Art)" OnChoose="Choose" />
+                    @if (option.Art.Kind == ArtKind.Frame)
+                    {
+                        <button type="button" class="art-move" aria-label="Move the art in the @option.Style" @onclick="() => _moving = option">Move the art…</button>
+                    }
+                </div>
             }
         </div>
     </Dialog>
 </div>
+
+@if (_moving is { } moving)
+{
+    <ArtMover @ref="_mover" CardName="@Card.Name" Art="moving.Art" OnSave="art => Choose(moving with { Art = art })" OnClose="CloseFront" />
+}
 
 @if (_asking is { } asked)
 {
@@ -46,7 +57,8 @@
 @code {
     private ElementReference _grid;
     private HashSet<string> _visible = [];
-    private ArtOption? _asking;
+    private ArtOption? _moving, _asking;
+    private ArtMover? _mover;
     private IJSObjectReference? _script;
     private DotNetObjectReference<ArtGallery>? _self;
     private int _watched;
@@ -67,13 +79,19 @@
         return Task.CompletedTask;
     }
 
-    // A quick Escape can arrive before the question has taken the focus.
-    private Task CloseFront() => _asking is null ? OnClose.InvokeAsync() : KeepLooking();
+    // A quick Escape can arrive before the front window has taken the focus.
+    private Task CloseFront() => _asking is null && _moving is null ? OnClose.InvokeAsync() : KeepLooking();
 
     private async Task KeepLooking()
     {
-        var id = _asking is { } asked ? IdOf(asked) : "";
-        _asking = null;
+        if (_asking is not null && _moving is not null)
+        {
+            _asking = null;
+            if (_mover is not null) await _mover.FocusAsync();
+            return;
+        }
+        var id = (_asking ?? _moving) is { } left ? IdOf(left) : "";
+        (_asking, _moving) = (null, null);
         if (_script is not null) await _script.InvokeVoidAsync("focusTile", _grid, id);
     }
 

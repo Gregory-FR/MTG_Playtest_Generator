@@ -92,7 +92,7 @@ public sealed class ArtChooserTests : AppTests
 
         screen.Find(".art-count").Click();
         Assert.Equal("Other frames for this art", Assert.Single(screen.FindAll(".art-group")).TextContent);
-        Assert.Equal("Frame:f", screen.Find(".art-group").NextElementSibling!.GetAttribute("data-art"));
+        Assert.Equal("Frame:f", screen.Find(".art-group").NextElementSibling!.QuerySelector("[data-art]")!.GetAttribute("data-art"));
     }
 
     [Fact]

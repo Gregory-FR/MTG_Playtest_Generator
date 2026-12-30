@@ -7,12 +7,11 @@ namespace Playtest.Rendering.Creator;
 /// <summary>A picture's subject, judged by what stands out from the background. All numbers are shares of the picture.</summary>
 /// <param name="HeadX">The middle of the subject's top part, which on a person is the head.</param>
 /// <param name="PlainTop">How much, from the top, is nothing but background.</param>
-/// <param name="IsPlain">There is one plain background. In a full scene the subject is only a guess.</param>
 /// <param name="Columns">How much stands out in each column of the small copy.</param>
-internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, bool IsPlain, IReadOnlyList<double> Columns)
+internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, IReadOnlyList<double> Columns)
 {
     private const int LookAt = 160;
-    private const double Headroom = .07, MostZoom = 2.2;
+    private const double Headroom = .07;
     private static readonly ConditionalWeakTable<SKImage, ArtFocus> Known = [];
 
     // More of the same background can be added on top.
@@ -20,38 +19,23 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, b
 
     public static ArtFocus Of(SKImage picture) => Known.GetValue(picture, Find);
 
+    // Never larger than fills the area, as zooming in is up to the person.
     // seen: the part of the area that no box is in front of.
     public RectMm Place(double pictureWidth, double pictureHeight, RectMm area, RectMm seen)
     {
-        var least = Math.Max(area.Width / pictureWidth, area.Height / pictureHeight);
-        // Rather a little larger than a head behind the title, but no larger than needed, as that makes it soft.
-        for (var zoom = 1.0; zoom <= MostZoom; zoom += .02)
-            if (Try(least * zoom) is { } fits)
-                return fits;
-        return Try(least, force: true)!.Value;
+        var scale = Math.Max(area.Width / pictureWidth, area.Height / pictureHeight);
+        var (width, height) = (pictureWidth * scale, pictureHeight * scale);
+        var (top, bottom) = (Subject.Top * height, Subject.Bottom * height);
+        var room = Headroom * seen.Height;
+        // What fits is centred. Of anything taller, the top matters most.
+        var y = bottom - top <= seen.Height - 2 * room
+            ? seen.CentreY - (top + bottom) / 2
+            : seen.Y + room - top;
+        y = Math.Max(area.Bottom - height, Math.Min(y, CanGrowUp ? double.MaxValue : area.Y));
 
-        RectMm? Try(double scale, bool force = false)
-        {
-            var (width, height) = (pictureWidth * scale, pictureHeight * scale);
-            var (top, bottom) = (Subject.Top * height, Subject.Bottom * height);
-            var room = Headroom * seen.Height;
-            // What fits is centred. Of anything taller, the top matters most.
-            var y = bottom - top <= seen.Height - 2 * room
-                ? seen.CentreY - (top + bottom) / 2
-                : seen.Y + room - top;
-
-            var highest = area.Bottom - height;
-            var lowest = CanGrowUp ? double.MaxValue : area.Y;
-            // A full scene isn't enlarged for that, as the guess is too rough.
-            if (!force && IsPlain && y < highest - .01) return null;
-            // Cutting a little off the top is better than a much larger picture.
-            if (!force && y > lowest + .12 * seen.Height) return null;
-            y = Math.Max(highest, Math.Min(y, lowest));
-
-            var x = seen.CentreX - MiddleFor(seen.Width / width) * width;
-            x = Math.Clamp(x, Math.Min(area.X, area.Right - width), Math.Max(area.X, area.Right - width));
-            return new RectMm(x, y, width, height);
-        }
+        var x = seen.CentreX - MiddleFor(seen.Width / width) * width;
+        x = Math.Clamp(x, Math.Min(area.X, area.Right - width), Math.Max(area.X, area.Right - width));
+        return new RectMm(x, y, width, height);
     }
 
     // The middle of the strip this wide that shows most of the subject and keeps the head in it.
@@ -105,7 +89,7 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, b
         double[] rows = [.. Enumerable.Range(0, height).Select(y => Enumerable.Range(0, width).Sum(x => weights[x, y]))];
         double[] columns = [.. Enumerable.Range(0, width).Select(x => Enumerable.Range(0, height).Sum(y => weights[x, y]))];
         var total = rows.Sum();
-        if (total <= 0) return new ArtFocus(new SKRect(0, 0, 1, 1), .5, 0, isPlain, columns);
+        if (total <= 0) return new ArtFocus(new SKRect(0, 0, 1, 1), .5, 0, columns);
 
         var spare = isPlain ? .004 : .12;
         var (top, bottom) = Ends(rows, spare);
@@ -121,7 +105,7 @@ internal sealed record ArtFocus(SKRect Subject, double HeadX, double PlainTop, b
         if (!isPlain) headX = (headX + .5) / 2;
 
         var plain = isPlain ? rows.TakeWhile(r => r <= 0).Count() - 1 : 0; // one row less, as it may hold the first hair
-        return new ArtFocus(subject, headX, Math.Max(0, (double)plain / height), isPlain, columns);
+        return new ArtFocus(subject, headX, Math.Max(0, (double)plain / height), columns);
 
         (int First, int Last) Ends(double[] all, double share)
         {

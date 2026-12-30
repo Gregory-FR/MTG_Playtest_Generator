@@ -21,9 +21,7 @@ public sealed class CreateCardWindowTests : AppTests
     public CreateCardWindowTests()
     {
         DefaultWaitTimeout = TimeSpan.FromSeconds(10);
-        var script = JSInterop.SetupModule("./_content/Playtest.UI/Features/Creator/CardEditor.razor.js");
-        script.Mode = JSRuntimeMode.Loose;
-        script.Setup<double>("startDrag", _ => true).SetResult(630); // 10 pixels per mm
+        JSInterop.SetupModule("./_content/Playtest.UI/Features/Creator/ArtHandle.razor.js").Setup<double>("startDrag", _ => true).SetResult(500); // 10 pixels per mm of the fake's art
     }
 
     private IRenderedComponent<CreateCardWindow> Open(CreateCardStart? start = null)

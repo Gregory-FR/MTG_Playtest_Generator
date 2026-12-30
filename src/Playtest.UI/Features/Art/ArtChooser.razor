@@ -12,7 +12,11 @@
 }
 else if (_search is not null && Card is { } card)
 {
-    if (IsGalleryOpen)
+    if (_moving is { } moving)
+    {
+        <ArtMover @key="_opening" CardName="@card.Name" Art="moving" OnSave="KeepMovedAsync" OnClose="CloseGalleryAsync" />
+    }
+    else if (IsGalleryOpen)
     {
         <ArtGallery @key="_opening" Card="card" Search="_search" Copies="Copies" CopiesDiffer="Workspace.Project.CopiesHaveDifferentArt(card.Id)"
                     OnChoose="ChooseAsync" OnClose="CloseGalleryAsync" />
@@ -20,7 +24,7 @@ else if (_search is not null && Card is { } card)
     else
     {
         <ArtPopup @key="_opening" @ref="_popup" Card="card" Search="_search" Copies="Copies" AllCopies="_allCopies" AllCopiesChanged="SetAllCopiesAsync"
-                  OnStep="Step" OnGallery="OpenGallery" OnTryFrames="@(Finders.Any(f => f.Handles(AnyFrame)) ? EventCallback.Factory.Create(this, TryFramesAsync) : default)" OnLeaveFrames="LeaveFramesAsync"
+                  OnStep="Step" OnGallery="OpenGallery" OnTryFrames="@(Finders.Any(f => f.Handles(AnyFrame)) ? EventCallback.Factory.Create(this, TryFramesAsync) : default)" OnLeaveFrames="LeaveFramesAsync" OnMove="MoveArt"
                   OnPicture="Workspace.KeepFetchedAsync"
                   OnFrame="@(OnNeedsFrame.HasDelegate ? EventCallback.Factory.Create<ArtOption>(this, FrameAsync) : default)" />
     }
@@ -36,6 +40,7 @@ else if (_search is not null && Card is { } card)
     private Guid _cardId;
     private Guid _opening;
     private bool _allCopies;
+    private ArtRef? _moving;
 
     // Until the popup has been placed.
     private (double X, double Y, bool ByKeyboard)? _place;
@@ -55,6 +60,7 @@ else if (_search is not null && Card is { } card)
 
     [Parameter] public EventCallback<Creator.CreateCardStart> OnEdit { get; set; }
 
+    /// <summary>Or the window to move the art, opened from the popup.</summary>
     public bool IsGalleryOpen { get; private set; }
 
     private bool IsPopupOpen => _search is not null && !IsGalleryOpen && Card is not null;
@@ -202,6 +208,14 @@ else if (_search is not null && Card is { } card)
             await SearchAsync(card);
     }
 
+    private void MoveArt() => (_moving, IsGalleryOpen) = (Card?.Art, Card?.Art is not null);
+
+    private async Task KeepMovedAsync(ArtRef art)
+    {
+        await UseAsync(art, _allCopies, mergeKey: null);
+        await CloseGalleryAsync();
+    }
+
     private async Task CloseGalleryAsync()
     {
         Forget();
@@ -233,7 +247,7 @@ else if (_search is not null && Card is { } card)
     private void Forget()
     {
         _search?.Dispose();
-        (_search, IsGalleryOpen, _place, _menu) = (null, false, null, null);
+        (_search, IsGalleryOpen, _moving, _place, _menu) = (null, false, null, null, null);
         Cleanup.IsChoosing = false;
     }
 

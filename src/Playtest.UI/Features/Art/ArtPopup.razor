@@ -37,9 +37,10 @@
     }
     @if (OnTryFrames.HasDelegate)
     {
-        // Always there, as a popup that shrinks slips out from under the pointer and closes.
+        // Both always there, as a popup that shrinks slips out from under the pointer and closes.
         <button type="button" title="@(IsFrame ? "Goes back to art from printed cards" : "Puts this card's art in other frames")"
                 @onclick="IsFrame ? OnLeaveFrames : OnTryFrames">@(IsFrame ? "Back to printings" : "Try other frames")</button>
+        <button type="button" disabled="@(!IsFrame)" title="@(IsFrame ? "Moves the picture inside the frame" : "Choose another frame first")" @onclick="OnMove">Move the art…</button>
     }
     @foreach (var notice in Search.Notices)
     {
@@ -71,6 +72,7 @@
     [Parameter] public EventCallback OnTryFrames { get; set; }
 
     [Parameter] public EventCallback OnLeaveFrames { get; set; }
+    [Parameter] public EventCallback OnMove { get; set; }
 
     private bool IsFrame => Card.Art is { Kind: ArtKind.Frame };
     private int Place => Search.IndexOf(Card.Art);

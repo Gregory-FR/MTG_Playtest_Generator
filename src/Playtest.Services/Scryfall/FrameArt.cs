@@ -27,12 +27,13 @@ public sealed class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDa
         if (await ArtOfAsync(cardName, current, cancel) is not { } art) return [];
 
         var (width, height) = SizeOf(await FetchArtAsync(art, cancel));
+        var now = FrameKey.Read(current);
         return [.. renderer.RealStylesFor(face)
             .Select(s => new ArtOption(
-                RefFor(s, art, cardName), $"{s.Name} frame",
+                RefFor(s, art, cardName, CropFor(s.Id, now)), $"{s.Name} frame",
                 art.OwnPicture is not null ? "Your own picture" : art.Artist.Length == 0 ? "Real frame" : $"Art by {art.Artist}")
             {
-                Dpi = renderer.ArtDpi(face with { Style = s.Id }, width, height),
+                Dpi = renderer.ArtDpi(face with { Style = s.Id, Crop = CropFor(s.Id, now) ?? ArtCrop.Default }, width, height),
             })];
     }
 
@@ -56,21 +57,29 @@ public sealed class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDa
     {
         var face = await NeededFaceAsync(cardName, cancel);
         var art = await NeededArtAsync(cardName, current, cancel);
-        return await DressAsync(face, (StyleNow(face, current) ?? renderer.RealStylesFor(face).FirstOrDefault())?.Id ?? face.Style, art, cancel);
+        var style = (StyleNow(face, current) ?? renderer.RealStylesFor(face).FirstOrDefault())?.Id ?? face.Style;
+        return await DressAsync(face, style, art, CropFor(style, FrameKey.Read(current)), cancel);
     }
 
-    private async Task<CustomFace> DressAsync(CustomFace face, string style, Artwork art, CancellationToken cancel) => face with
+    public ArtRef WithCrop(ArtRef frame, ArtCrop? crop) => FrameKey.Read(frame) is { } key
+        ? new ArtRef(frame.Kind, (key with { Crop = crop }).ToString(), frame.Label)
+        : throw new OutsideServiceException("The art can only be moved in a real frame.");
+
+    // Every frame has a window of its own shape, so a move only suits the frame it was made in.
+    private static ArtCrop? CropFor(string style, FrameKey? now) => now?.Style == style ? now.Crop : null;
+
+    private async Task<CustomFace> DressAsync(CustomFace face, string style, Artwork art, ArtCrop? crop, CancellationToken cancel) => face with
     {
         Style = style,
         Artist = art.Artist,
         SetSymbol = art.SetSymbol,
         ArtKey = await FetchArtAsync(art, cancel),
         // Scryfall's art is already cut to suit an ordinary frame.
-        Crop = art.OwnPicture is not null || renderer.Styles.Any(s => s.Id == style && s.IsFullArt) ? ArtCrop.Automatic : ArtCrop.Default,
+        Crop = crop ?? (art.OwnPicture is not null || renderer.Styles.Any(s => s.Id == style && s.IsFullArt) ? ArtCrop.Automatic : ArtCrop.Default),
     };
 
-    private static ArtRef RefFor(FrameStyleInfo style, Artwork art, string cardName) =>
-        new(ArtKind.Frame, new FrameKey(style.Id, art, cardName).ToString(), $"{style.Name} frame");
+    private static ArtRef RefFor(FrameStyleInfo style, Artwork art, string cardName, ArtCrop? crop = null) =>
+        new(ArtKind.Frame, new FrameKey(style.Id, art, cardName, crop).ToString(), $"{style.Name} frame");
 
     private FrameStyleInfo? StyleNow(CustomFace face, ArtRef? current) =>
         FrameKey.Read(current) is { } key ? renderer.RealStylesFor(face).FirstOrDefault(s => s.Id == key.Style) : null;
@@ -91,7 +100,7 @@ public sealed class FrameArt(ScryfallApi api, ScryfallPictures pictures, ICardDa
     {
         if (FrameKey.Read(art) is not { } key || await FaceAsync(key.CardName, cancel) is not { } face)
             throw new OutsideServiceException("This frame can't be drawn any more. Choose the art again.");
-        face = await DressAsync(face, key.Style, key.Art, cancel);
+        face = await DressAsync(face, key.Style, key.Art, key.Crop, cancel);
         var drawn = await renderer.DrawAsync(face, dpi, cancel);
         if (!library.Contains(face.ArtKey!)) // tidied away just before it was needed, so the card may have been drawn without it
             drawn = await renderer.DrawAsync(face with { ArtKey = await FetchArtAsync(key.Art, cancel) }, dpi, cancel);

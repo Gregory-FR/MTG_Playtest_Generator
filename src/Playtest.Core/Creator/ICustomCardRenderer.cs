@@ -59,7 +59,8 @@ public interface ICustomCardRenderer
     Task<byte[]?> DrawSymbolAsync(string symbol, CancellationToken cancel = default);
 
     /// <summary>A PNG with <see cref="ArtGeometry.MpcBleedMm"/> of bleed on all sides.</summary>
-    Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default);
+    /// <param name="isQuick">Gaps beside moved art are only roughly filled.</param>
+    Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default, bool isQuick = false);
 }
 
 public static class RealStyles

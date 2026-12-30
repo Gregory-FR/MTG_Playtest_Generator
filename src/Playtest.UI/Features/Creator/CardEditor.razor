@@ -2,28 +2,19 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<div class="cc-card" @ref="_card">
-    @if (Picture is not null)
-    {
-        <img class="cc-picture" src="@Picture" alt="" draggable="false" />
-    }
+<CardCanvas Picture="@Picture" @ref="_card">
     @if (Drawn?.AreaOf(CardPart.Art) is { } art)
     {
         @if (Face.ArtKey is null)
         {
-            <label class="cc-part cc-art empty" style="@Place(art)">
+            <label class="cc-part cc-art empty" style="@CardCanvas.Place(art)">
                 <span>Add art<small>Click, or drop a picture here</small></span>
                 <InputFile OnChange="OnArtFile" accept="image/png,image/jpeg,image/webp" aria-label="Add art" />
             </label>
         }
         else
         {
-            <div class="cc-part cc-art" style="@Place(art)" tabindex="0" role="group" @ref="_art"
-                 aria-label="Art. Drag it or use the arrow keys to move it. Use the wheel, plus or minus to zoom."
-                 @onpointerdown="StartDrag" @onpointermove="WhileDragging" @onpointerup="EndDrag" @onpointercancel="EndDrag"
-                 @onwheel="Wheel" @onkeydown="ArtKey">
-                <span class="cc-tip">Drag to move, wheel to zoom</span>
-            </div>
+            <ArtHandle Area="art" Art="Drawn.Art" Crop="Face.Crop" CropChanged="crop => FaceChanged.InvokeAsync(Face with { Crop = crop })" />
         }
     }
     @foreach (var region in Regions)
@@ -31,7 +22,7 @@
         var part = region.Part;
         @if (_editing == part)
         {
-            <div class="cc-edit cc-@part.ToString().ToLowerInvariant()" @key="part" @ref="_editor" style="@Place(Roomy(region))"
+            <div class="cc-edit cc-@part.ToString().ToLowerInvariant()" @key="part" @ref="_editor" style="@CardCanvas.Place(Roomy(region))"
                  @onkeydown="EditKey" @onkeydown:stopPropagation @onfocusin="() => _focusChange++" @onfocusout="LostFocus">
                 @if (part == CardPart.Text)
                 {
@@ -51,7 +42,7 @@
         }
         else
         {
-            <button type="button" class="cc-part cc-on-@part.ToString().ToLowerInvariant() @(IsEmpty(part) ? "empty" : "")" @key="part" style="@Place(region.Area)"
+            <button type="button" class="cc-part cc-on-@part.ToString().ToLowerInvariant() @(IsEmpty(part) ? "empty" : "")" @key="part" style="@CardCanvas.Place(region.Area)"
                     aria-label="@Label(part): @(IsEmpty(part) ? "empty" : Value(part))" @onclick="() => Edit(part)">
                 @if (IsEmpty(part))
                 {
@@ -60,14 +51,14 @@
             </button>
         }
     }
-</div>
+</CardCanvas>
 
 @code {
-    private const double Width = 63, Height = 88;
     private static readonly CardPart[] TabOrder =
         [CardPart.Title, CardPart.RealName, CardPart.ManaCost, CardPart.TypeLine, CardPart.Text, CardPart.Stats, CardPart.Artist];
 
-    private ElementReference _card, _art, _editor;
+    private CardCanvas _card = null!;
+    private ElementReference _editor;
     private IJSObjectReference? _script;
 
     private CardPart? _editing, _focusNext;
@@ -80,9 +71,6 @@
     // Symbols go wherever they were last being typed.
     private CardPart _symbolPart = CardPart.Text;
     private string? _insert;
-
-    private (double X, double Y, ArtCrop Crop, PlacedArt Art)? _drag;
-    private double _millimetresPerPixel;
 
     [Parameter, EditorRequired] public CustomFace Face { get; set; } = null!;
     [Parameter] public EventCallback<CustomFace> FaceChanged { get; set; }
@@ -125,7 +113,7 @@
         if (_focusInput)
         {
             _focusInput = false;
-            await _script.InvokeVoidAsync("focus", _card, ".cc-edit input, .cc-edit textarea");
+            await _script.InvokeVoidAsync("focus", _card.Element, ".cc-edit input, .cc-edit textarea");
         }
         if (_insert is { } symbol)
         {
@@ -135,7 +123,7 @@
         if (_focusNext is { } part)
         {
             _focusNext = null;
-            await _script.InvokeVoidAsync("focus", _card, $".cc-on-{part.ToString().ToLowerInvariant()}");
+            await _script.InvokeVoidAsync("focus", _card.Element, $".cc-on-{part.ToString().ToLowerInvariant()}");
         }
     }
 
@@ -224,55 +212,7 @@
             _ => (a.Width, a.Height),
         };
         width = Math.Max(width, a.Width);
-        return new RectMm(Math.Clamp(a.X, 1, Width - 1 - width), Math.Min(a.Y, a.Bottom - height), width, height);
-    }
-
-    private static string Place(RectMm a) =>
-        $"left:{Text.Svg(a.X / Width * 100)}%;top:{Text.Svg(a.Y / Height * 100)}%;width:{Text.Svg(a.Width / Width * 100)}%;height:{Text.Svg(a.Height / Height * 100)}%";
-
-    // Only during a drag, or every movement over the art would redraw the window.
-    private EventCallback<PointerEventArgs> WhileDragging =>
-        _drag is null ? default : EventCallback.Factory.Create<PointerEventArgs>(this, Move);
-
-    private async Task StartDrag(PointerEventArgs e)
-    {
-        if (e.Button != 0 || Drawn?.Art is not { } art || _script is null) return;
-        _millimetresPerPixel = 0;
-        _drag = (e.ClientX, e.ClientY, Face.Crop.ByHand(art), art);
-        var width = await _script.InvokeAsync<double>("startDrag", _art, _card, e.PointerId);
-        _millimetresPerPixel = width > 0 ? Width / width : 0;
-    }
-
-    private Task Move(PointerEventArgs e)
-    {
-        if (_drag is not { } d || _millimetresPerPixel == 0) return Task.CompletedTask;
-        var crop = d.Crop.Drag((e.ClientX - d.X) * _millimetresPerPixel, (e.ClientY - d.Y) * _millimetresPerPixel, d.Art);
-        return FaceChanged.InvokeAsync(Face with { Crop = crop });
-    }
-
-    private void EndDrag() => _drag = null;
-
-    private Task Wheel(WheelEventArgs e) => e.DeltaY == 0 ? Task.CompletedTask : Zoom(e.DeltaY < 0 ? 1.08 : 1 / 1.08);
-
-    private Task Zoom(double factor) => FaceChanged.InvokeAsync(Face with { Crop = Face.Crop.ByHand(Drawn?.Art).ZoomBy(factor) });
-
-    private Task ArtKey(KeyboardEventArgs e)
-    {
-        var step = e.ShiftKey ? 5 : 1;
-        return e.Key switch
-        {
-            "ArrowLeft" => Nudge(-step, 0),
-            "ArrowRight" => Nudge(step, 0),
-            "ArrowUp" => Nudge(0, -step),
-            "ArrowDown" => Nudge(0, step),
-            "+" or "=" => Zoom(1.08),
-            "-" or "_" => Zoom(1 / 1.08),
-            _ => Task.CompletedTask,
-        };
-
-        Task Nudge(double x, double y) => Drawn?.Art is { } art
-            ? FaceChanged.InvokeAsync(Face with { Crop = Face.Crop.ByHand(art).Drag(x, y, art) })
-            : Task.CompletedTask;
+        return new RectMm(Math.Clamp(a.X, 1, CardCanvas.Width - 1 - width), Math.Min(a.Y, a.Bottom - height), width, height);
     }
 
     public async ValueTask DisposeAsync()

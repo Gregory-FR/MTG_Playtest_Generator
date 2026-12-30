@@ -92,6 +92,9 @@ Dropping a picture file on a card does the same as "Use my own picture". `ICardR
 then like any other real frame: "Try other frames" keeps the picture. A picture added in the card creator is cropped to suit whichever frame is chosen
 (`ArtFocus.cs`), until it is moved by hand.
 
+"Move the art…" moves and zooms the picture inside its frame, for that frame only. `EdgeSketch` and `GapPainter`
+in `Playtest.Rendering/Creator` fill any gap that leaves, going by the picture's own edge.
+
 They are kept in the `frames` folder of the app's data. The artwork belongs to Wizards of the Coast,
 and is for private playtest cards only.
 

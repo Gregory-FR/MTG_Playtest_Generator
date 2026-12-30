@@ -13,5 +13,8 @@ public interface ICardRemaker
     /// <param name="picture">Its key in the image library.</param>
     Task<ArtRef> WithPictureAsync(string cardName, ArtRef? current, string picture, CancellationToken cancel = default);
 
+    /// <summary>The same frame with its art moved. Null puts the art where the app would.</summary>
+    ArtRef WithCrop(ArtRef frame, ArtCrop? crop);
+
     Task<CustomFace> FaceAsync(string cardName, ArtRef? current, CancellationToken cancel = default);
 }

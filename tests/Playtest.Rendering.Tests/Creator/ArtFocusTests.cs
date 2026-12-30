@@ -50,6 +50,7 @@ public class ArtFocusTests
         Assert.InRange(Y(65), seen.Y, seen.Y + seen.Height * .2);
         Assert.InRange(X(205), seen.X, seen.Right);
         Assert.InRange(X(275), seen.X, seen.Right);
+        Assert.Equal(1, Math.Max(area.Width / placed.Width, area.Height / placed.Height), 6); // never zoomed in
         // It reaches the other three sides, and isn't stretched.
         Assert.True(placed.X <= area.X + 1e-6 && placed.Right >= area.Right - 1e-6 && placed.Bottom >= area.Bottom - 1e-6);
         Assert.Equal(700.0 / 760, placed.Width / placed.Height, 6);
@@ -73,7 +74,7 @@ public class ArtFocusTests
     }
 
     [Fact]
-    public void A_full_scene_is_enlarged_only_as_far_as_a_full_art_card_needs()
+    public void A_full_scene_just_fills_a_full_art_card()
     {
         // Busy but for a calm strip on top, as a scene with sky has.
         using var bitmap = new SKBitmap(626, 457);
