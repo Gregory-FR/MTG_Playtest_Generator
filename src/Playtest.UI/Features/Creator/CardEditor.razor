@@ -2,27 +2,21 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<CardCanvas Picture="@Picture" @ref="_card">
-    @if (Drawn?.AreaOf(CardPart.Art) is { } art)
+<ArtLayer @ref="_card" Pictures="Pictures" Words="@Words" Picture="@ArtPicture" Art="@(Face.ArtKey is null ? null : Drawn?.Art)" Crop="Face.Crop" CropChanged="crop => FaceChanged.InvokeAsync(Face with { Crop = crop })"
+          Boxes="Regions.Where(r => r.Part is CardPart.Title or CardPart.TypeLine or CardPart.Text).Select(r => r.Area)">
+    @if (Face.ArtKey is null && Drawn?.AreaOf(CardPart.Art) is { } art)
     {
-        @if (Face.ArtKey is null)
-        {
-            <label class="cc-part cc-art empty" style="@CardCanvas.Place(art)">
-                <span>Add art<small>Click, or drop a picture here</small></span>
-                <InputFile OnChange="OnArtFile" accept="image/png,image/jpeg,image/webp" aria-label="Add art" />
-            </label>
-        }
-        else
-        {
-            <ArtHandle Area="art" Art="Drawn.Art" Crop="Face.Crop" CropChanged="crop => FaceChanged.InvokeAsync(Face with { Crop = crop })" />
-        }
+        <label class="cc-part cc-no-art" style="@ArtLayer.Place(art)">
+            <span>Add art<small>Click, or drop a picture here</small></span>
+            <InputFile OnChange="OnArtFile" accept="image/png,image/jpeg,image/webp" aria-label="Add art" />
+        </label>
     }
     @foreach (var region in Regions)
     {
         var part = region.Part;
         @if (_editing == part)
         {
-            <div class="cc-edit cc-@part.ToString().ToLowerInvariant()" @key="part" @ref="_editor" style="@CardCanvas.Place(Roomy(region))"
+            <div class="cc-edit cc-@part.ToString().ToLowerInvariant()" @key="part" style="@ArtLayer.Place(Roomy(region))"
                  @onkeydown="EditKey" @onkeydown:stopPropagation @onfocusin="() => _focusChange++" @onfocusout="LostFocus">
                 @if (part == CardPart.Text)
                 {
@@ -42,7 +36,7 @@
         }
         else
         {
-            <button type="button" class="cc-part cc-on-@part.ToString().ToLowerInvariant() @(IsEmpty(part) ? "empty" : "")" @key="part" style="@CardCanvas.Place(region.Area)"
+            <button type="button" class="cc-part cc-on-@part.ToString().ToLowerInvariant() @(IsEmpty(part) ? "empty" : "")" @key="part" style="@ArtLayer.Place(region.Area)"
                     aria-label="@Label(part): @(IsEmpty(part) ? "empty" : Value(part))" @onclick="() => Edit(part)">
                 @if (IsEmpty(part))
                 {
@@ -51,14 +45,13 @@
             </button>
         }
     }
-</CardCanvas>
+</ArtLayer>
 
 @code {
     private static readonly CardPart[] TabOrder =
         [CardPart.Title, CardPart.RealName, CardPart.ManaCost, CardPart.TypeLine, CardPart.Text, CardPart.Stats, CardPart.Artist];
 
-    private CardCanvas _card = null!;
-    private ElementReference _editor;
+    private ArtLayer _card = null!;
     private IJSObjectReference? _script;
 
     private CardPart? _editing, _focusNext;
@@ -68,14 +61,14 @@
     private bool _focusInput;
     private int _focusChange;
 
-    // Symbols go wherever they were last being typed.
-    private CardPart _symbolPart = CardPart.Text;
-    private string? _insert;
-
     [Parameter, EditorRequired] public CustomFace Face { get; set; } = null!;
     [Parameter] public EventCallback<CustomFace> FaceChanged { get; set; }
     [Parameter] public DrawnCard? Drawn { get; set; }
-    [Parameter] public string? Picture { get; set; }
+    [Parameter] public IEnumerable<string> Pictures { get; set; } = [];
+    [Parameter] public string? Words { get; set; }
+
+    /// <summary>The whole art by itself.</summary>
+    [Parameter] public string? ArtPicture { get; set; }
     [Parameter] public EventCallback<InputFileChangeEventArgs> OnArtFile { get; set; }
 
     private IEnumerable<CardRegion> Regions =>
@@ -87,21 +80,11 @@
         (_draft, _flavor) = (Value(part), Face.FlavorText);
         _focusInput = true;
         _focusChange++;
-        if (part is CardPart.Text or CardPart.ManaCost)
-            _symbolPart = part;
         StateHasChanged();
     }
 
     // For when the window moves on to a different face.
     public void Stop() => _editing = null;
-
-    public void InsertSymbol(string code)
-    {
-        if (_editing is not (CardPart.Text or CardPart.ManaCost))
-            Edit(_symbolPart);
-        _insert = $"{{{code}}}";
-        StateHasChanged();
-    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -114,11 +97,6 @@
         {
             _focusInput = false;
             await _script.InvokeVoidAsync("focus", _card.Element, ".cc-edit input, .cc-edit textarea");
-        }
-        if (_insert is { } symbol)
-        {
-            _insert = null;
-            await _script.InvokeVoidAsync("insert", _editor, symbol);
         }
         if (_focusNext is { } part)
         {
@@ -212,7 +190,7 @@
             _ => (a.Width, a.Height),
         };
         width = Math.Max(width, a.Width);
-        return new RectMm(Math.Clamp(a.X, 1, CardCanvas.Width - 1 - width), Math.Min(a.Y, a.Bottom - height), width, height);
+        return new RectMm(Math.Clamp(a.X, 1, ArtLayer.Width - 1 - width), Math.Min(a.Y, a.Bottom - height), width, height);
     }
 
     public async ValueTask DisposeAsync()

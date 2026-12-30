@@ -106,7 +106,7 @@ internal sealed class FaceText
     {
         var bar = _layout.Title;
         var codes = ManaText.Cost(_face.ManaCost);
-        var width = codes.Sum(c => ManaSymbols.Width(c) * CostSize + CostGap);
+        var width = codes.Sum(c => ManaSymbols.Width(c, _layout.Letters.Symbols) * CostSize + CostGap);
         width = Math.Min(width, bar.Width * .6);
         if (_layout.CostSpots is { } spots)
         {
@@ -239,7 +239,7 @@ internal sealed class FaceText
             }
             return;
         }
-        var natural = codes.Sum(c => ManaSymbols.Width(c) * CostSize + CostGap);
+        var natural = codes.Sum(c => ManaSymbols.Width(c, _layout.Letters.Symbols) * CostSize + CostGap);
         var scale = _costWidth / natural; // a very long cost is drawn smaller
         var x = _layout.Title.Right - _layout.Letters.CostInset - _costWidth;
         foreach (var code in codes)
@@ -250,7 +250,7 @@ internal sealed class FaceText
                 DrawShadow(x + radius, _layout.Title.CentreY, radius);
             }
             ManaSymbols.Draw(canvas, code, x, _layout.Title.CentreY, CostSize * scale, _layout.Letters.Symbols);
-            x += (ManaSymbols.Width(code) * CostSize + CostGap) * scale;
+            x += (ManaSymbols.Width(code, _layout.Letters.Symbols) * CostSize + CostGap) * scale;
         }
 
         void DrawShadow(double centreX, double centreY, double radius)

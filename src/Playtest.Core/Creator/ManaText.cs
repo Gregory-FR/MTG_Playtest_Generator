@@ -13,7 +13,7 @@ public static class ManaText
         if (start >= text.Length || text[start] != '{')
             return null;
         var end = text.IndexOf('}', start);
-        if (end < start + 2 || end - start > 12)
+        if (end < start + 2 || end - start > 13)
             return null;
         var code = text[(start + 1)..end];
         return code.Any(c => char.IsWhiteSpace(c) || c == '{') ? null : (code.ToUpperInvariant(), end + 1);

@@ -1,4 +1,4 @@
-.art-tile { display: flex; flex-direction: column; gap: .25rem; padding: .5rem; text-align: left; white-space: normal; min-width: 0; background: none; border-color: transparent; }
+.art-tile { display: flex; flex-direction: column; align-items: stretch; gap: .25rem; padding: .5rem; text-align: left; white-space: normal; min-width: 0; background: none; border-color: transparent; }
 .art-tile strong, .art-tile .hint { overflow-wrap: anywhere; max-width: 100%; }
 .art-tile .art-badge { align-self: start; }
 .art-tile.chosen { outline: 3px solid var(--accent); outline-offset: -1px; background: var(--raised); }

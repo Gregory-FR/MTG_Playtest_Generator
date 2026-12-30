@@ -4,16 +4,3 @@ export function focus(card, selector, tries = 20) {
     if (part) part.focus();
     else if (card?.isConnected && tries > 0) setTimeout(() => focus(card, selector, tries - 1), 25);
 }
-
-export function insert(editor, text) {
-    if (!editor) return;
-    const active = editor.contains(document.activeElement) ? document.activeElement : null;
-    const field = active ?? editor.querySelector("textarea, input");
-    if (!field) return;
-    if (!active) {
-        field.focus();
-        field.setSelectionRange(field.value.length, field.value.length);
-    }
-    field.setRangeText(text, field.selectionStart, field.selectionEnd, "end");
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-}

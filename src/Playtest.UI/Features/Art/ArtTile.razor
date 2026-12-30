@@ -10,7 +10,8 @@
         }
     </span>
     <strong>@Option.Style</strong>
-    <span class="hint">@Option.Source@(Option.Dpi is { } dpi ? $" · {dpi} DPI" : "")</span>
+    <span class="hint">@Option.Details</span>
+    <span class="hint">@(Option.Dpi is { } dpi ? $"{dpi} DPI" : "")</span>
     @if (Option.NeedsFrame)
     {
         <span class="art-badge">Needs a frame</span>

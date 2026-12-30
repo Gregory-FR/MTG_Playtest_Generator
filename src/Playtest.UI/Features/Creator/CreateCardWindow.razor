@@ -5,17 +5,34 @@
 @inject IImageLibrary Library
 @inject ICardDatabase Database
 @inject ISetSymbols SetSymbols
+@inject ICardRemaker Remaker
 @inject IEnumerable<IArtFinder> Finders
 @inject ArtPreviews Previews
 @implements IDisposable
 
-<Dialog Title="@(Start.ReplaceCardId is null ? "Create a card" : "Make this card")" OnClose="AskToClose">
+<Dialog Title="@(Start.Card is null ? "Create a card" : "Edit card")" OnClose="AskToClose">
     <div class="cc" tabindex="-1" @ref="_window">
         <section class="cc-left" aria-label="The card">
             <div class="cc-stage">
-                <CardEditor @ref="_editor" Face="Face" FaceChanged="Edit" Drawn="_drawn" Picture="@_picture" OnArtFile="AddArt" />
+                <CardEditor @ref="_editor" Face="Face" FaceChanged="Edit" Drawn="_drawn" Pictures="Shown" Words="@(_hidesText ? null : _words)" ArtPicture="@(_hidesArt ? null : _artPicture)" OnArtFile="AddArt" />
+                @if (_isLoading)
+                {
+                    <p class="cc-loading" role="status">Getting the card…</p>
+                }
             </div>
             <div class="cc-under">
+                <label class="cc-zoom grow">Zoom
+                    <input type="range" min="@Percent(ArtCrop.MinZoom)" max="@Percent(ArtCrop.MaxZoom)" step="1" disabled="@(_drawn?.Art is null)" value="@Percent(Face.Crop.ByHand(_drawn?.Art).Zoom)" @oninput="ZoomArt" />
+                </label>
+                <button type="button" title="Puts the art back as it was, not moved, zoomed or cropped" disabled="@(Face.Crop == Usual)" @onclick="() => Edit(Face with { Crop = Usual })">Start over</button>
+                <span class="cc-layers" role="group" aria-label="Layers to show">
+                    <button type="button" aria-pressed="@Pressed(!_hidesArt)" title="Show or hide the art. It is always printed." @onclick="() => _hidesArt = !_hidesArt">Art</button>
+                    <button type="button" aria-pressed="@Pressed(!_hidesFrame)" title="Show or hide the frame. It is always printed." @onclick="() => _hidesFrame = !_hidesFrame">Frame</button>
+                    <button type="button" aria-pressed="@Pressed(!_hidesText)" title="Show or hide the text. It is always printed." @onclick="() => _hidesText = !_hidesText">Text</button>
+                </span>
+            </div>
+            <div class="cc-under">
+                <button type="button" aria-expanded="@Pressed(_showsGlossary)" title="What to type for every symbol" @onmousedown:preventDefault @onclick="() => _showsGlossary = !_showsGlossary">Glossary</button>
                 @if (_card.Back is null)
                 {
                     <span class="hint">Click any part of the card to change it.</span>
@@ -37,51 +54,17 @@
                 <SavedCards OnOpen="OpenSaved" OnDeleted="id => { if (id == _card.Id) _saved = null; }" />
             }
             <div class="cc-options" hidden="@_isLibraryOpen">
-                <form class="cc-group" @onsubmit="LookUp">
-                    <h3>Start from a real card</h3>
-                    <div class="row">
-                        <input class="grow" aria-label="Real card name" placeholder="Card name" maxlength="@CustomFace.MaxLineLength" @bind="_realName" @bind:event="oninput" />
-                        <button type="submit">Fill in</button>
-                    </div>
-                    @if (_lookUpMessage is not null)
-                    {
-                        <p class="hint" role="status">@_lookUpMessage</p>
-                    }
-                </form>
-
-                <fieldset class="cc-group">
-                    <legend>Frame</legend>
-                    <FramePicker Face="Face" FaceChanged="Edit" />
-                    <div class="cc-colours" role="group" aria-label="Frame colour">
-                        <button type="button" class="auto @(Face.Colour is null ? "on" : "")" aria-pressed="@Pressed(Face.Colour is null)"
-                                @onclick="() => Edit(Face with { Colour = null })">Match mana cost</button>
-                        @foreach (var colour in Enum.GetValues<CardColour>())
-                        {
-                            <button type="button" class="swatch @colour.ToString().ToLowerInvariant() @(Face.Colour == colour ? "on" : "")" title="@colour"
-                                    aria-label="@colour" aria-pressed="@Pressed(Face.Colour == colour)" @onclick="() => Edit(Face with { Colour = colour })"></button>
-                        }
-                    </div>
-                    <label class="tick">
-                        <input type="checkbox" checked="@(Face.Nickname is not null)" @onchange="SwitchNickname" />
-                        Nickname as the title, real name below it
-                    </label>
-                </fieldset>
-
-                <SymbolPicker Symbol="@Face.SetSymbol" SymbolChanged="ChooseSymbol" Own="@_ownSymbol" IsShown="@(Renderer.Styles.FirstOrDefault(s => s.Id == Face.Style)?.IsReal == true)" />
-
+                @if (_showsGlossary)
+                {
+                    <GlossaryPanel OnClose="() => _showsGlossary = false" />
+                }
                 <div class="cc-group">
-                    <h3>Art</h3>
-                    <div class="row">
-                        <label class="cc-file">@(Face.ArtKey is null ? "Choose a picture" : "Change picture")
+                    <div class="cc-now">
+                        <span class="hint">Current art:</span>
+                        <strong>@(Face.ArtKey is null ? "None yet" : Face.ArtName ?? "Your own picture")</strong>
+                        <label class="cc-file">Set custom art
                             <InputFile OnChange="AddArt" accept="image/png,image/jpeg,image/webp" />
                         </label>
-                        @if (Face.ArtKey is not null)
-                        {
-                            <label class="cc-zoom grow">Zoom
-                                <input type="range" min="@Percent(ArtCrop.MinZoom)" max="@Percent(ArtCrop.MaxZoom)" step="2" value="@Percent(Face.Crop.ByHand(_drawn?.Art).Zoom)" @oninput="ZoomArt" />
-                            </label>
-                            <button type="button" disabled="@Face.Crop.IsAutomatic" @onclick="() => Edit(Face with { Crop = ArtCrop.Automatic })">Fit for me</button>
-                        }
                     </div>
                     @if (NeedsFullArt && SmallArtFinder is not null)
                     {
@@ -94,16 +77,53 @@
                 </div>
 
                 <div class="cc-group">
-                    <h3>Symbols</h3>
-                    <div class="cc-symbols" role="group" aria-label="Add a symbol to the text or mana cost">
-                        @foreach (var (code, name) in Symbols)
-                        {
-                            @* Keeps the cursor where it was on the card. *@
-                            <button type="button" title="@name" aria-label="@name" @onmousedown:preventDefault @onclick="() => _editor?.InsertSymbol(code)">@($"{{{code}}}")</button>
-                        }
+                    <div class="cc-now">
+                        <span class="hint">Current Treatment:</span>
+                        <strong>@Treatment</strong>
+                        <button type="button" aria-expanded="@Pressed(_showsFrames)" @onclick="() => _showsFrames = !_showsFrames">Edit frame<Icon Name="down" /></button>
                     </div>
-                    <p class="hint">Adds to the box you're typing in. You can also type them, such as {2} or {W/U}.</p>
+                    @if (_showsFrames)
+                    {
+                        <div class="cc-frames">
+                            <FramePicker Face="Face" FaceChanged="ChooseFrame" />
+                        </div>
+                        <div class="cc-colours" role="group" aria-label="Frame colour">
+                            <button type="button" class="auto @(Face.Colour is null ? "on" : "")" aria-pressed="@Pressed(Face.Colour is null)"
+                                    @onclick="() => Edit(Face with { Colour = null })">Match mana cost</button>
+                            @foreach (var colour in Enum.GetValues<CardColour>())
+                            {
+                                <button type="button" class="swatch @colour.ToString().ToLowerInvariant() @(Face.Colour == colour ? "on" : "")" title="@colour"
+                                        aria-label="@colour" aria-pressed="@Pressed(Face.Colour == colour)" @onclick="() => Edit(Face with { Colour = colour })"></button>
+                            }
+                        </div>
+                    }
                 </div>
+
+                <form class="cc-group @(Start.Card is null ? "first" : "")" @onsubmit="LookUp">
+                    <h3>Start from a real card</h3>
+                    <div class="row">
+                        <input class="grow" aria-label="Real card name" placeholder="Card name" maxlength="@CustomFace.MaxLineLength" @bind="_realName" @bind:event="oninput" />
+                        <button type="submit">Fill in</button>
+                    </div>
+                    @if (_lookUpMessage is not null)
+                    {
+                        <p class="hint" role="status">@_lookUpMessage</p>
+                    }
+                </form>
+
+                @if (Start.Card is null)
+                {
+                    <label class="cc-rules">Rules text
+                        <textarea maxlength="@CustomFace.MaxTextLength" value="@Face.RulesText" @oninput="e => Edit(Face with { RulesText = e.Value as string ?? string.Empty })"></textarea>
+                    </label>
+                }
+
+                <label class="tick">
+                    <input type="checkbox" checked="@(Face.Nickname is not null)" @onchange="SwitchNickname" />
+                    Nickname as the title, real name below it
+                </label>
+
+                <SymbolPicker Symbol="@Face.SetSymbol" SymbolChanged="ChooseSymbol" Own="@_ownSymbol" IsShown="@(Renderer.Styles.FirstOrDefault(s => s.Id == Face.Style)?.IsReal == true)" />
 
                 <div class="cc-group" role="status">
                     <h3>Print check</h3>
@@ -145,11 +165,15 @@
                 <button type="button" aria-pressed="@Pressed(_isLibraryOpen)" @onclick="() => _isLibraryOpen = !_isLibraryOpen">Open from library</button>
                 <span class="grow @(_failed ? "warning" : "hint")" role="status">@_message</span>
                 <form @onsubmit="AskToAdd">
-                    @if (Start.ReplaceCardId is null)
+                    @if (Start.Card is null)
                     {
                         <label>Copies <input type="number" class="short" min="1" max="@Project.MaxCopiesPerAdd" @bind="_copies" @bind:event="oninput" /></label>
                     }
-                    <button type="submit" class="primary">@(Start.ReplaceCardId is null ? "Add to sheet" : "Use this card")</button>
+                    else if (Copies > 1)
+                    {
+                        <label class="tick"><input type="checkbox" @bind="_allCopies" /> Change all @Copies copies</label>
+                    }
+                    <button type="submit" class="primary" disabled="@_isLoading">@(Start.Card is null ? "Add to sheet" : "Use this card")</button>
                 </form>
             }
         </footer>
@@ -157,13 +181,6 @@
 </Dialog>
 
 @code {
-    private static readonly (string Code, string Name)[] Symbols =
-    [
-        ("W", "White mana"), ("U", "Blue mana"), ("B", "Black mana"), ("R", "Red mana"), ("G", "Green mana"), ("C", "Colourless mana"),
-        ("1", "One mana of any kind"), ("2", "Two mana of any kind"), ("3", "Three mana of any kind"), ("X", "X mana"), ("T", "Tap"), ("Q", "Untap"),
-        ("W/U", "White or blue mana"), ("G/P", "Green mana or 2 life"), ("S", "Snow mana"), ("E", "Energy"),
-    ];
-
     private sealed record Answer(string Label, Func<Task> Then, string Look = "");
     private sealed record Question(string Text, params Answer[] Answers);
 
@@ -176,7 +193,22 @@
     private bool _isBack;
 
     private DrawnCard? _drawn;
-    private string? _picture;
+    private string? _below, _frame, _words;
+    private bool _hidesArt, _hidesFrame, _hidesText;
+
+    // The whole art by itself, and which art that is.
+    private string? _artPicture, _artPictureOf;
+
+    // Art that shows a whole card, and how to crop it to that card's own art.
+    private (string Key, ArtCrop Crop)? _wholeCard;
+
+    // Where the art was put in frames the person has since left.
+    private readonly Dictionary<(bool IsBack, string Style), ArtCrop> _moved = [];
+    private bool _showsFrames, _showsGlossary;
+
+    // The saved card behind this one, which other copies may still use. Null if there is none.
+    private (Guid Saved, Guid Editing)? _shared;
+    private bool _isLoading, _allCopies;
     private bool _previewFailed;
 
     // Art with only a small copy so far, which is fine on screen but not in print.
@@ -199,6 +231,10 @@
     [Parameter] public EventCallback OnClose { get; set; }
 
     private CustomFace Face => _isBack ? _card.Back! : _card.Front;
+    private int Copies => Start.Card is { } card ? Workspace.Project.CopiesOf(card.Id).Count : 0;
+    private ArtCrop Usual => _wholeCard is var (key, crop) && Face.ArtKey == key ? crop : ArtCrop.Automatic;
+    private string Treatment => Renderer.Styles.FirstOrDefault(s => s.Id == Face.Style) is { } style ? FramePicker.NameOf(style, Renderer) : "Standard";
+    private IEnumerable<string> Shown => new[] { _hidesArt ? null : _below, _hidesFrame ? null : _frame }.OfType<string>();
     private bool HasUnsavedEdits => _card != _saved;
 
     private IReadOnlyList<string> Warnings =>
@@ -214,26 +250,97 @@
     protected override async Task OnInitializedAsync()
     {
         _preview = new CardPreview(Renderer, ShowPreview);
-        _saved = _card = Start.Card ?? NewCard();
-        _ownSymbol = Start.Card?.Front.SetSymbol ?? "";
-        _realName = Start.RealCardName ?? "";
-        if (Start.Art is { LibraryKey: null } art)
-            (_artToPull, _smallArtKey) = (art, art.PreviewKey);
-        Redraw();
-        if (_artToPull is { PreviewKey: null } unseen)
-            _ = ShowPreviewOf(unseen);
-        if (_realName.Length > 0)
+        _allCopies = Start.AllCopies;
+        var blank = CustomCard.Create();
+        _saved = _card = blank with { Front = InRealFrame(blank.Front, null) };
+        if (Start.Card is { } card)
         {
-            await FillIn();
+            _isLoading = true;
+            await LoadAsync(card);
+            _isLoading = false;
+            if (_closing.IsCancellationRequested) return;
             _saved = _card; // nothing of the person's own is lost by closing now
+        }
+        Redraw();
+        if (Start.Picture is { } picture)
+            await AddArt(picture, Start.PictureName ?? "");
+    }
+
+    private async Task LoadAsync(CardEntry card)
+    {
+        // The app can't tell from these what the card says, so that comes from the real card.
+        var picture = card.Art is { Kind: ArtKind.Drive or ArtKind.Upload } own ? own : null;
+        try
+        {
+            if (card.Art is { Kind: ArtKind.Custom } made && await LoadMadeAsync(made)) return;
+            var face = await Remaker.FaceAsync(card.Name, picture is null ? card.Art : null, _closing.Token) with { Nickname = card.Nickname };
+            if (card.Art is { Kind: ArtKind.Scryfall } printing) face = face with { ArtName = $"{printing.Label} (Scryfall)" };
+            _card = _card with { Front = face };
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception e)
+        {
+            Say(ArtProblem.Describe(e), failed: true);
+            _card = _card with { Front = _card.Front with { Name = card.Name, Nickname = card.Nickname } };
+        }
+        _ownSymbol = _card.Front.SetSymbol;
+        if (picture is not null) await UsePictureAsync(picture);
+    }
+
+    private async Task<bool> LoadMadeAsync(ArtRef art)
+    {
+        if (FinishedFace.SourceOf(art) is not var (id, isSecond)) return false;
+        try
+        {
+            var card = await Store.LoadAsync(id, _closing.Token);
+            // A second face is a card of its own on the sheet. Copies left as they are keep the saved card.
+            if (isSecond && card.Back is { } back)
+                card = CustomCard.Create() with { Front = back };
+            else if (Copies > 1)
+                _shared = (id, (card = card with { Id = Guid.NewGuid() }).Id);
+            _card = card;
+            _ownSymbol = card.Front.SetSymbol;
+            return true;
+        }
+        catch (SavedFileException)
+        {
+            Say("This card isn't in your card library any more, so this starts from the real card.", failed: true);
+            return false;
         }
     }
 
-    private CustomCard NewCard()
+    private async Task UsePictureAsync(ArtRef art)
     {
-        var card = CustomCard.Create();
-        var front = card.Front with { Name = Start.CardName ?? "", Nickname = Start.Nickname, ArtKey = Start.Art?.BestKey };
-        return card with { Front = InRealFrame(front, null) };
+        try
+        {
+            var about = Finders.FirstOrDefault(f => f.Handles(art)) is { } finder ? await finder.DescribeAsync(art, _closing.Token) : null;
+            var (ready, problem) = await Previews.GetAsync(art, _closing.Token);
+            if (problem is not null) (_artMessage, _artFailed) = (problem, true);
+            if (ready.LibraryKey is null) (_artToPull, _smallArtKey) = (ready, ready.PreviewKey);
+            if (about?.NeedsFrame != true && ready.BestKey is { } key && SizeOf(key) is var (width, height))
+                _wholeCard = (key, ArtCrop.OfWholeCard(width, height));
+            _card = _card with
+            {
+                Front = _card.Front with { ArtKey = ready.BestKey, ArtName = about is { Details: { } file } ? $"{about.Source}/{file}" : art.Label, Artist = "", Crop = _wholeCard?.Crop ?? ArtCrop.Automatic },
+            };
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private (int Width, int Height)? SizeOf(string key)
+    {
+        try
+        {
+            using var stream = Library.OpenRead(key);
+            return ImageHeader.TryReadPng(stream) is { } image ? (image.Width, image.Height) : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -269,13 +376,43 @@
         _editor?.Edit(part);
     }
 
-    private void Redraw() => _ = _preview.DrawAsync(Face);
+    private void Redraw()
+    {
+        _ = _preview.DrawAsync(Face);
+        if (Face.ArtKey != _artPictureOf) _ = ShowArtAsync(Face.ArtKey);
+    }
+
+    private async Task ShowArtAsync(string? key)
+    {
+        (_artPictureOf, _artPicture) = (key, null);
+        if (key is null) return;
+        try
+        {
+            var jpeg = await Renderer.DrawArtAsync(key, _closing.Token);
+            if (_artPictureOf != key || jpeg is null) return; // changed again meanwhile
+            _artPicture = $"data:image/jpeg;base64,{Convert.ToBase64String(jpeg)}";
+            StateHasChanged();
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or InvalidDataException or UnauthorizedAccessException) { } // the card shows it anyway
+    }
+
+    private void ChooseFrame(CustomFace face)
+    {
+        if (face.Style == Face.Style) return;
+        if (!Face.Crop.IsAutomatic) _moved[(_isBack, Face.Style)] = Face.Crop;
+        // Every frame has a window of its own shape, so a move only suits the frame it was made in.
+        Edit(face with { Crop = _moved.GetValueOrDefault((_isBack, face.Style)) ?? Face.Crop.PutBack() });
+    }
 
     private void ShowPreview(DrawnCard? drawn)
     {
         _previewFailed = drawn is null;
         if (drawn is not null)
-            (_drawn, _picture) = (drawn, Text.ImageAddress(drawn.Png));
+        {
+            if (drawn.Frame != _drawn?.Frame) _frame = drawn.Frame is { } frame ? Text.ImageAddress(frame) : null;
+            if (drawn.Words != _drawn?.Words) _words = drawn.Words is { } words ? Text.ImageAddress(words) : null;
+            (_drawn, _below) = (drawn, Text.ImageAddress(drawn.Png));
+        }
         StateHasChanged();
     }
 
@@ -333,18 +470,10 @@
         Redraw();
     }
 
-    // The symbol of the printing the art is from, or else the usual one.
     private async Task FindOwnSymbol(string usual)
     {
         ChooseSymbol(_ownSymbol = usual);
-        string? found = null;
-        try
-        {
-            if (Start.Art is { } art && _card.Front.Name == Start.RealCardName)
-                found = await SetSymbols.OfArtAsync(art, _closing.Token);
-        }
-        catch (OutsideServiceException) { } // the usual one will do
-        found ??= await SetSymbols.ForAsync(usual, _closing.Token);
+        var found = await SetSymbols.ForAsync(usual, _closing.Token);
         // Another may have been chosen meanwhile.
         if (Face.SetSymbol == _ownSymbol)
             ChooseSymbol(found);
@@ -400,28 +529,33 @@
         }
     }
 
-    private async Task AddArt(InputFileChangeEventArgs e)
+    private Task AddArt(InputFileChangeEventArgs e) => AddArt(() => Task.FromResult(e.File.OpenPicture(_closing.Token)), e.File.Name);
+
+    private async Task AddArt(Func<Task<Stream>> open, string name)
     {
         var isBack = _isBack;
         (_artMessage, _artFailed) = ("Checking the picture…", false);
         try
         {
-            await using var file = e.File.OpenPicture(_closing.Token);
+            await using var file = await open();
             var key = await Library.AddAsync(file, _closing.Token);
             _artMessage = null;
+            _moved.Clear();
 
             // The card may have been flipped meanwhile.
             if (isBack == _isBack)
-                Edit(Face with { ArtKey = key, Crop = ArtCrop.Automatic });
+                Edit(With(Face));
             else if (isBack)
-                _card = _card with { Back = _card.Back is { } back ? back with { ArtKey = key, Crop = ArtCrop.Automatic } : null };
+                _card = _card with { Back = _card.Back is { } back ? With(back) : null };
             else
-                _card = _card with { Front = _card.Front with { ArtKey = key, Crop = ArtCrop.Automatic } };
+                _card = _card with { Front = With(_card.Front) };
+
+            CustomFace With(CustomFace face) => face with { ArtKey = key, ArtName = FileName(name), Crop = ArtCrop.Automatic, Artist = isBack || Start.Card is null ? face.Artist : "" };
         }
         catch (OperationCanceledException) { }
-        catch (ImageRejectedException rejected)
+        catch (Exception problem) when (problem is ImageRejectedException or OutsideServiceException)
         {
-            (_artMessage, _artFailed) = (rejected.Message, true);
+            (_artMessage, _artFailed) = (problem.Message, true);
         }
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
         {
@@ -429,25 +563,13 @@
         }
     }
 
+    // Some browsers send a path.
+    private static string FileName(string sent) => sent[(sent.LastIndexOfAny(['/', '\\']) + 1)..] is { Length: > 0 } name ? name[..Math.Min(name.Length, CustomFace.MaxLineLength)] : "Your own picture";
+
     // Also true if not even the preview arrived.
     private bool NeedsFullArt => _artToPull is not null && Face.ArtKey == _smallArtKey;
 
     private IArtFinder? SmallArtFinder => _artToPull is { } art ? Finders.FirstOrDefault(f => f.Handles(art)) : null;
-
-    // For art chosen before its preview had arrived.
-    private async Task ShowPreviewOf(ArtRef art)
-    {
-        try
-        {
-            if ((await Previews.GetAsync(art, _closing.Token)).Art.PreviewKey is not { } small || _artToPull is null || _card.Front.ArtKey is not null)
-                return;
-            _smallArtKey = small;
-            ChangeQuietly(_card with { Front = _card.Front with { ArtKey = small } });
-            Redraw();
-            StateHasChanged();
-        }
-        catch (OperationCanceledException) { }
-    }
 
     private async Task PullArt()
     {
@@ -459,6 +581,7 @@
             var full = (await finder.PullFullSizeAsync(art, _closing.Token)).LibraryKey!;
             // Only the picture is swapped, as other edits may have been made meanwhile.
             ChangeQuietly(_card with { Front = Swap(_card.Front), Back = _card.Back is { ArtKey: not null } back ? Swap(back) : _card.Back });
+            if (_wholeCard is { } whole) _wholeCard = whole with { Key = full };
             (_artToPull, _artMessage) = (null, null);
             Redraw();
 
@@ -520,6 +643,7 @@
 
         Task Open() => Run(() =>
         {
+            _moved.Clear();
             (_card, _saved, _isLibraryOpen) = (opened.Card, opened.IsCopy ? null : opened.Card, false);
             _ownSymbol = "";
             _drawn = null;
@@ -562,6 +686,7 @@
             return;
         }
 
+        if (_allCopies && _shared is var (saved, editing) && _card.Id == editing) _card = _card with { Id = saved };
         var card = _card;
         _isBusy = true;
         Say("Drawing it at print quality…");
@@ -573,9 +698,9 @@
             _closing.Token.ThrowIfCancellationRequested();
             await Workspace.EditAsync(p =>
             {
-                if (Start.ReplaceCardId is not { } old || p.Cards.All(c => c.Id != old))
+                if (Start.Card?.Id is not { } old || p.Cards.All(c => c.Id != old))
                     return p.AddFinished(second is null ? [front] : [front, second], _copies);
-                var replaced = p.ReplaceWithFinished(old, front, Start.ReplaceAllCopies);
+                var replaced = p.ReplaceWithFinished(old, front, _allCopies);
                 return second is null ? replaced : replaced.AddFinished([second], 1);
             });
 

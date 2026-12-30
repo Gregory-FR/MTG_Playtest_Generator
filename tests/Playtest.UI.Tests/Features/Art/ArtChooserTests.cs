@@ -14,7 +14,6 @@ public sealed class ArtChooserTests : AppTests
 {
     private readonly FakeFinder _drive = new(ArtKind.Drive,
         FakeFinder.Option(ArtKind.Drive, "a"), FakeFinder.Option(ArtKind.Drive, "b"), FakeFinder.Option(ArtKind.Drive, "bare", needsFrame: true));
-    private readonly FakeFinder _frames = new(ArtKind.Frame, FakeFinder.Option(ArtKind.Frame, "f"), FakeFinder.Option(ArtKind.Frame, "f2"));
     private readonly FakeFinder _web = new(ArtKind.Scryfall, FakeFinder.Option(ArtKind.Scryfall, "s"));
 
     public ArtChooserTests()
@@ -74,25 +73,34 @@ public sealed class ArtChooserTests : AppTests
     }
 
     [Fact]
-    public async Task Frames_are_one_press_away_and_have_their_own_part_of_the_gallery()
+    public async Task The_gallery_has_a_titled_part_for_each_place_art_comes_from()
     {
-        Services.AddSingleton<IArtFinder>(_frames);
         var screen = Start(1);
         await Open(screen);
-        for (var i = 0; i < 4; i++) await Step(screen, 1); // to the Scryfall art, for which the frames are looked up again
-        Assert.Equal("s", Keys[0]);
-
-        Button(screen, "Try other frames").Click();
-        screen.WaitForAssertion(() => Assert.Equal("f", Keys[0]));
-        Button(screen, "Back to printings").Click();
-        screen.WaitForAssertion(() => Assert.Equal("s", Keys[0]));
-        Button(screen, "Try other frames").Click();
-        screen.WaitForAssertion(() => Assert.Equal("f", Keys[0]));
-        Assert.Equal("Scryfall:s", $"{_frames.LastCurrent?.Kind}:{_frames.LastCurrent?.Key}");
-
         screen.Find(".art-count").Click();
-        Assert.Equal("Other frames for this art", Assert.Single(screen.FindAll(".art-group")).TextContent);
-        Assert.Equal("Frame:f", screen.Find(".art-group").NextElementSibling!.QuerySelector("[data-art]")!.GetAttribute("data-art"));
+        Assert.Equal(["My Drive 3 arts", "Scryfall 1 art"], screen.FindAll(".art-group").Select(g => g.TextContent));
+        Assert.Equal("Drive:a", screen.Find(".art-group").NextElementSibling!.GetAttribute("data-art"));
+        Assert.Contains("a.png", screen.Find(".art-tile").TextContent);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_card_editor_opens_from_the_popup_and_the_gallery(bool fromGallery)
+    {
+        var screen = Start(3);
+        await Open(screen);
+        await Step(screen, 1);
+        screen.Find(".art-popup input[type=checkbox]").Change(true);
+        if (fromGallery) screen.Find(".art-count").Click();
+        await screen.InvokeAsync(() => Button(screen, "Edit card").Click());
+
+        screen.WaitForElement(".cc-picture");
+        var start = screen.FindComponent<CreateCardWindow>().Instance.Start!;
+        Assert.Equal((Workspace.Project.Cards[0].Id, true), (start.Card!.Id, start.AllCopies));
+        Assert.Empty(screen.FindAll(".art-popup"));
+        Assert.Single(screen.FindAll(".dialog"));
+        Assert.Contains("My Drive/a.png", screen.Find(".cc-now").TextContent);
     }
 
     [Fact]
@@ -223,7 +231,7 @@ public sealed class ArtChooserTests : AppTests
 
         Assert.Equal("bare", Keys[0]);
         var start = screen.WaitForElement(".cc-picture") is not null ? screen.FindComponent<CreateCardWindow>().Instance.Start! : null!;
-        Assert.Equal((Workspace.Project.Cards[0].Id, false, "bare", CardName(0)), (start.ReplaceCardId, start.ReplaceAllCopies, start.Art!.Key, start.CardName));
+        Assert.Equal((Workspace.Project.Cards[0].Id, false, "bare", CardName(0)), (start.Card!.Id, start.AllCopies, start.Card.Art!.Key, start.Card.Name));
         screen.Find(".dialog [aria-label=Close]").Click();
         Assert.Equal("bare", Keys[0]);
     }
@@ -236,7 +244,7 @@ public sealed class ArtChooserTests : AppTests
         await screen.InvokeAsync(() => screen.FindComponent<ArtChooser>().Instance.Step(-1)); // wraps to the last one
         while (Keys[0] != "bare") await screen.InvokeAsync(() => screen.FindComponent<ArtChooser>().Instance.Step(-1));
         screen.Find(".art-popup input[type=checkbox]").Change(true);
-        Button(screen, "Add a frame").Click();
+        Button(screen, "Edit card").Click();
         screen.WaitForElement(".cc-picture");
 
         await screen.InvokeAsync(() => Button(screen, "Pull full-size art").Click());

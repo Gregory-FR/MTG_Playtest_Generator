@@ -87,12 +87,10 @@ sagas and tokens only. A frame is offered for a card only if it was printed in t
 Real frames print the set symbol of the printing the art is from, in its rarity colour. Coloured ones for 291 sets
 are in the frame collection. For the rest, new sets included, the app takes the plain one from Scryfall and
 gives it the rarity's colours. In the card creator a real card brings its own symbol, and "Set symbol" changes it.
-Right-click a card on the sheet to make it full art, put your own picture on it or open it in the card creator.
-Dropping a picture file on a card does the same as "Use my own picture". `ICardRemaker` draws these, and they are
-then like any other real frame: "Try other frames" keeps the picture. A picture added in the card creator is cropped to suit whichever frame is chosen
-(`ArtFocus.cs`), until it is moved by hand.
-
-"Move the art…" moves and zooms the picture inside its frame, for that frame only. `EdgeSketch` and `GapPainter`
+Click a card to swap its art, or right-click it to open it in the card editor. Everything else happens there: frame, art, text and set symbol.
+The editor draws three layers, art, frame and text. Art outside the frame or behind it shows greyed out, and can be moved, zoomed and cropped
+without redrawing the other two. "Glossary" lists what to type for every symbol.
+Art is never zoomed by itself. `EdgeSketch` and `GapPainter`
 in `Playtest.Rendering/Creator` fill any gap that leaves, going by the picture's own edge.
 
 They are kept in the `frames` folder of the app's data. The artwork belongs to Wizards of the Coast,

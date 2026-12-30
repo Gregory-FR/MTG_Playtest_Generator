@@ -25,7 +25,7 @@ internal static class ManaSymbols
     public static bool IsKnown(string code) => code is "T" or "Q" || code.Split('/') is { Length: <= 3 } parts && parts.All(IsKnownPart);
 
     // As a share of the height.
-    public static double Width(string code) => IsKnown(code) ? 1 : Math.Max(1.2, .5 + .5 * code.Length);
+    public static double Width(string code, Real.SymbolSheet? sheet = null) => IsKnown(code) || sheet?.FileFor(code) is not null ? 1 : Math.Max(1.2, .5 + .5 * code.Length);
 
     // sheet: real symbols. One it lacks is drawn our way.
     public static void Draw(SKCanvas canvas, string code, double x, double centreY, double size, Real.SymbolSheet? sheet = null)

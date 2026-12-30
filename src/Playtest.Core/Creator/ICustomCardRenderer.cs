@@ -31,13 +31,20 @@ public sealed record CardWarning(CardPart Part, string Message);
 /// <summary>The area the art fills, and the whole picture behind it.</summary>
 public sealed record PlacedArt(RectMm Area, RectMm Picture)
 {
-    /// <summary>The picture's plain background was carried on above it, so there is no gap.</summary>
-    public bool IsCarriedUp { get; init; }
+    /// <summary>The picture without what is cut off.</summary>
+    public RectMm Kept { get; init; } = Picture;
 }
 
 public sealed record DrawnCard(byte[] Png, IReadOnlyList<CardRegion> Regions, IReadOnlyList<CardWarning> Warnings)
 {
     public PlacedArt? Art { get; init; }
+
+    /// <summary>The frame and the text on layers of their own, if asked for. The PNG then only has what lies below them.</summary>
+    public byte[]? Frame { get; init; }
+    public byte[]? Words { get; init; }
+
+    /// <summary>Gaps beside the art were only filled roughly, so it is worth drawing again.</summary>
+    public bool IsRough { get; init; }
 
     public RectMm? AreaOf(CardPart part) => Regions.FirstOrDefault(r => r.Part == part)?.Area;
 }
@@ -52,14 +59,21 @@ public interface ICustomCardRenderer
     /// <summary>False for a real frame never printed for such a card, or not in its colours.</summary>
     bool Suits(CustomFace face, string style);
 
-    /// <summary>How sharp a picture this many pixels in size prints in the face's frame.</summary>
-    int ArtDpi(CustomFace face, int width, int height);
-
     /// <summary>A small PNG, or null if there is no such symbol.</summary>
     Task<byte[]?> DrawSymbolAsync(string symbol, CancellationToken cancel = default);
 
+    /// <summary>A small PNG of each symbol used in text, by its code, such as W/U.</summary>
+    Task<IReadOnlyDictionary<string, byte[]>> DrawTextSymbolsAsync(IReadOnlyCollection<string> codes, CancellationToken cancel = default);
+
+    /// <summary>The same card for the screen, with the frame and the text on layers of their own.</summary>
+    /// <param name="isArtOnly">Leaves those two out, for when only the art has moved.</param>
+    Task<DrawnCard> DrawLayersAsync(CustomFace face, double dpi, bool isArtOnly = false, bool isQuick = false, CancellationToken cancel = default);
+
+    /// <summary>A small JPEG of the whole art, or null if it is no longer in the library.</summary>
+    Task<byte[]?> DrawArtAsync(string artKey, CancellationToken cancel = default);
+
     /// <summary>A PNG with <see cref="ArtGeometry.MpcBleedMm"/> of bleed on all sides.</summary>
-    /// <param name="isQuick">Gaps beside moved art are only roughly filled.</param>
+    /// <param name="isQuick">Gaps beside the art are only roughly filled.</param>
     Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default, bool isQuick = false);
 }
 
@@ -72,10 +86,4 @@ public static class RealStyles
         var kind = FrameStyleIds.For(face) is var id and not FrameStyleIds.Land and not FrameStyleIds.Standard ? id : null;
         return renderer.Styles.Where(s => s is { IsReal: true, IsRetired: false } && s.OnlyFor == kind && renderer.Suits(face, s.Id));
     }
-
-    public static FrameStyleInfo? FullArtStyle(this ICustomCardRenderer renderer, CustomFace face) => renderer.RealStylesFor(face).FirstOrDefault(s => s.IsFullArt);
-
-    /// <exception cref="OutsideServiceException">There is none for this card.</exception>
-    public static FrameStyleInfo NeededFullArtStyle(this ICustomCardRenderer renderer, CustomFace face) =>
-        renderer.FullArtStyle(face) ?? throw new OutsideServiceException("There's no full-art frame for this kind of card.");
 }

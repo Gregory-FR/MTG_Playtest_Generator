@@ -27,7 +27,22 @@ internal sealed class FakeCreatorRenderer : ICustomCardRenderer
     public Func<CustomFace, double, Exception?> Fails { get; set; } = (_, _) => null;
 
     public bool Suits(CustomFace face, string style) => true;
-    public int ArtDpi(CustomFace face, int width, int height) => throw new NotSupportedException();
+    public Task<IReadOnlyDictionary<string, byte[]>> DrawTextSymbolsAsync(IReadOnlyCollection<string> codes, CancellationToken cancel = default) =>
+        Task.FromResult<IReadOnlyDictionary<string, byte[]>>(codes.ToDictionary(c => c, Encoding.UTF8.GetBytes));
+    public Task<byte[]?> DrawArtAsync(string artKey, CancellationToken cancel = default) => Task.FromResult<byte[]?>(Encoding.UTF8.GetBytes(artKey));
+
+    // Whether the frame and the text were left out.
+    public List<bool> ArtOnly { get; } = [];
+
+    // Whether a quick drawing says a finer one is worth it.
+    public bool IsRough { get; set; }
+
+    public async Task<DrawnCard> DrawLayersAsync(CustomFace face, double dpi, bool isArtOnly = false, bool isQuick = false, CancellationToken cancel = default)
+    {
+        lock (_drawn) ArtOnly.Add(isArtOnly);
+        var drawn = await DrawAsync(face, dpi, cancel, isQuick);
+        return isArtOnly ? drawn : drawn with { Frame = Encoding.UTF8.GetBytes($"frame {face.Style}"), Words = Encoding.UTF8.GetBytes($"text {face.Title}") };
+    }
     public Task<byte[]?> DrawSymbolAsync(string symbol, CancellationToken cancel = default) => Task.FromResult<byte[]?>(null);
 
     public async Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default, bool isQuick = false)
@@ -42,7 +57,8 @@ internal sealed class FakeCreatorRenderer : ICustomCardRenderer
         return new DrawnCard(Encoding.UTF8.GetBytes($"{face.Title}@{dpi}"), [.. parts.Select(p => new CardRegion(p, area))],
             face.ArtKey is null ? [new(CardPart.Art, "This card has no art yet.")] : [])
         {
-            Art = face.ArtKey is null ? null : new PlacedArt(area, face.Crop.Place(2000, 1000, area)),
+            Art = face.ArtKey is null ? null : new PlacedArt(area, face.Crop.Place(2000, 1000, area)) { Kept = face.Crop.Kept(face.Crop.Place(2000, 1000, area)) },
+            IsRough = IsRough && isQuick,
         };
     }
 }
@@ -74,28 +90,22 @@ internal sealed class FakeMadeCards : ICustomCardStore
 // A promo set (p before the code) wears the symbol of its main set.
 internal sealed class FakeSymbols : ISetSymbols
 {
-    public string? OfArt { get; set; }
-
     public Task<IReadOnlyList<SetSymbolChoice>> ListAsync(CancellationToken cancel = default) => Task.FromResult<IReadOnlyList<SetSymbolChoice>>(
         [new("fic", "Final Fantasy Commander", "fic Final Fantasy Commander"), new("fin", "Final Fantasy", "fin Final Fantasy"), new("khm", "Kaldheim", "khm Kaldheim")]);
 
     public Task<string> ForAsync(string printed, CancellationToken cancel = default) => Task.FromResult(printed.StartsWith('p') ? printed[1..] : printed);
-    public Task<string?> OfArtAsync(ArtRef art, CancellationToken cancel = default) => Task.FromResult(OfArt);
 }
 
 internal sealed class FakeRemaker : ICardRemaker
 {
     public string? Problem { get; set; }
 
-    private ArtRef Made(string key) => Problem is null ? new(ArtKind.Frame, key, "Borderless frame") : throw new OutsideServiceException(Problem);
-    public Task<ArtRef> FullArtAsync(string cardName, ArtRef? current, CancellationToken cancel = default) => Task.FromResult(Made("full"));
-    public Task<ArtRef> WithPictureAsync(string cardName, ArtRef? current, string picture, CancellationToken cancel = default) => Task.FromResult(Made($"own {picture}"));
-    public ArtRef WithCrop(ArtRef frame, ArtCrop? crop) => new(frame.Kind, crop is null ? frame.Key.Split('@')[0] : FormattableString.Invariant($"{frame.Key.Split('@')[0]}@{crop.Zoom:0.##},{crop.X:0.##},{crop.Y:0.##}"), frame.Label);
-    public Task<CustomFace> FaceAsync(string cardName, ArtRef? current, CancellationToken cancel = default) => Task.FromResult(new CustomFace
-    {
-        Name = cardName, Style = "real-show", ArtKey = "art",
-        Crop = current?.Key.Split('@') is [_, var moved] && moved.Split(',') is [var zoom, var x, var y] ? new ArtCrop(Number(zoom), Number(x), Number(y)) { FillsGaps = true } : ArtCrop.Default,
-    });
+    public ArtRef? LastCurrent { get; private set; }
 
-    private static double Number(string text) => double.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+    public Task<CustomFace> FaceAsync(string cardName, ArtRef? current, CancellationToken cancel = default)
+    {
+        LastCurrent = current;
+        return Problem is null ? Task.FromResult(new CustomFace { Name = cardName, Style = "real-show", ArtKey = "art", ArtName = "Art by X (Scryfall)", Crop = ArtCrop.Automatic, SetSymbol = "fin-r" })
+            : Task.FromException<CustomFace>(new OutsideServiceException(Problem));
+    }
 }

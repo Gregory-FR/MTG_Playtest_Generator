@@ -1,0 +1,25 @@
+/* Smaller than the stage, so that art hanging over the card can be seen. */
+.cc-table { position: relative; isolation: isolate; width: min(74cqw, 86cqh * 63 / 88); aspect-ratio: 63 / 88; user-select: none; }
+.cc-card { position: absolute; inset: 0; container-type: inline-size; border-radius: 4.76% / 3.41%; overflow: hidden; background: #0f1113; box-shadow: 0 6px 24px #0005; }
+.cc-card.cc-parts { background: none; box-shadow: none; pointer-events: none; }
+.cc-parts ::deep > :not(img) { pointer-events: auto; }
+/* The picture has 3.175 mm of bleed on each side, which the die cuts off. */
+.cc-picture { position: absolute; left: -5.0397%; top: -3.608%; width: 110.0794%; height: 107.2159%; max-width: none; pointer-events: none; }
+.cc-ghost { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.cc-ghost image { filter: grayscale(1); opacity: .45; }
+.cc-ghost pattern rect { fill: var(--ink); opacity: .45; }
+.cc-grab { pointer-events: auto; cursor: grab; touch-action: none; }
+/* Over the card it would be in the way of the text, so there it only shows while the art is being used. */
+.cc-over > g { opacity: 0; transition: opacity .15s; }
+.cc-table:has(.cc-art:hover, .cc-art:focus-visible, .cc-grab:hover, .cc-cut:hover, .cc-cut:focus-visible) .cc-over > g, .moving .cc-over > g { opacity: .8; }
+.cc-edge { fill: none; stroke: var(--accent); stroke-width: .3; stroke-dasharray: 1.2 .8; opacity: 0; }
+.cc-edge.on, .cc-table:has(.cc-cut:hover, .cc-cut:focus-visible) .cc-edge { opacity: 1; }
+.cc-art { position: absolute; border-radius: 3px; display: grid; place-items: center; cursor: grab; touch-action: none; }
+.cc-art:active, .cc-grab:active { cursor: grabbing; }
+.cc-tip { padding: .2rem .6rem; border-radius: 6px; background: #000b; color: #fff; font-size: .8rem; opacity: 0; transition: opacity .15s; pointer-events: none; }
+.cc-art:hover .cc-tip, .cc-art:focus-visible .cc-tip { opacity: 1; }
+.cc-art:active .cc-tip { opacity: 0; }
+.cc-art:focus-visible { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 1px #000a; outline: none; }
+.cc-cut { position: absolute; width: 2.6rem; height: .7rem; min-height: 0; padding: 0; transform: translate(-50%, -50%); border: 2px solid var(--accent); border-radius: 6px; background: #fff; cursor: ns-resize; touch-action: none; }
+.cc-cut.across { width: .7rem; height: 2.6rem; cursor: ew-resize; }
+.cc-cut:active:not(:disabled) { transform: translate(-50%, -50%); }

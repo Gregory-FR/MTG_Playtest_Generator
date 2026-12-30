@@ -78,15 +78,6 @@ public class CustomCardRendererTests
     }
 
     [Theory, MemberData(nameof(StyleIds))]
-    public async Task Sharpness_is_known_before_drawing(string style)
-    {
-        AddArt("art", 626, 457);
-        var face = Full with { Style = style, ArtKey = "art" };
-        var placed = (await Draw(face, 100)).Art!;
-        Assert.Equal(626 / placed.Picture.Width * ArtGeometry.MmPerInch, _renderer.ArtDpi(face, 626, 457), 1.0);
-    }
-
-    [Theory, MemberData(nameof(StyleIds))]
     public async Task Every_style_covers_the_whole_bleed(string style)
     {
         var (card, pixels) = await DrawPixels(Full with { Style = style });
@@ -189,7 +180,7 @@ public class CustomCardRendererTests
     }
 
     [Fact]
-    public async Task The_print_check_notices_soft_art_and_gaps()
+    public async Task The_print_check_notices_soft_and_missing_art()
     {
         AddArt("large", 2400, 3200);
         AddArt("small", 300, 400);
@@ -197,8 +188,7 @@ public class CustomCardRendererTests
 
         Assert.Empty((await Draw(borderless with { ArtKey = "large" })).Warnings);
         Assert.Contains("look soft in print: about 108 dots", Assert.Single((await Draw(borderless with { ArtKey = "small" })).Warnings).Message);
-        Assert.Contains("cut edge", Assert.Single((await Draw(borderless with { ArtKey = "large", Crop = new(.9) })).Warnings).Message);
-        Assert.Contains("fill its space", Assert.Single((await Draw(Full with { ArtKey = "large", Crop = new(.6) })).Warnings).Message);
+        Assert.Empty((await Draw(borderless with { ArtKey = "large", Crop = new(.9) })).Warnings); // gaps are filled
         Assert.Contains("no art yet", Assert.Single((await Draw(borderless)).Warnings).Message);
         Assert.Contains("missing", Assert.Single((await Draw(borderless with { ArtKey = "gone" })).Warnings).Message);
     }
@@ -207,10 +197,9 @@ public class CustomCardRendererTests
     public async Task Gaps_beside_moved_art_are_filled_the_same_on_screen_and_in_print()
     {
         AddArt("art", 1200, 1600);
-        var face = Full with { Style = FrameStyleIds.Borderless, ArtKey = "art", Crop = new ArtCrop(.6, .5, .8) { FillsGaps = true } };
+        var face = Full with { Style = FrameStyleIds.Borderless, ArtKey = "art", Crop = new ArtCrop(.6, .5, .8) };
         var (card, screen) = await DrawPixels(face);
         using var _ = screen;
-        Assert.DoesNotContain(card.Warnings, w => w.Message.Contains("cut edge") || w.Message.Contains("fill its space"));
 
         using var print = (await DrawPixels(face, 508)).Pixels;
         var area = card.Art!.Area;
@@ -219,6 +208,67 @@ public class CustomCardRendererTests
             Assert.True(Difference(At(screen, x, y), x < area.CentreX ? SKColors.Red : SKColors.Blue) < 40);
             Assert.True(Difference(At(screen, x, y), print.GetPixel((int)((x + Bleed) * PerMm * 2), (int)((y + Bleed) * PerMm * 2))) < 20);
         }
+    }
+
+    [Theory]
+    [InlineData(FrameStyleIds.Standard)]
+    [InlineData(FrameStyleIds.Borderless)]
+    [InlineData("real-modern")]
+    [InlineData("real-borderless")]
+    public async Task The_layers_together_look_like_the_whole_card(string style)
+    {
+        AddArt("art", 1200, 1600);
+        var face = Full with { ArtKey = "art", Style = style, Crop = new(1.1, .4, .5) };
+        var layers = await _renderer.DrawLayersAsync(face, 150, cancel: TestContext.Current.CancellationToken);
+        using var whole = (await DrawPixels(face, 150)).Pixels;
+        using var stacked = SKBitmap.Decode(layers.Png);
+        using (var canvas = new SKCanvas(stacked))
+            foreach (var layer in new[] { layers.Frame, layers.Words })
+            {
+                using var picture = SKImage.FromEncodedData(layer);
+                canvas.DrawImage(picture, 0, 0, SKSamplingOptions.Default);
+            }
+        for (var y = 0; y < whole.Height; y += 3)
+            for (var x = 0; x < whole.Width; x += 3)
+                Assert.True(Difference(whole.GetPixel(x, y), stacked.GetPixel(x, y)) < 24, $"{x}, {y}");
+
+        var artOnly = await _renderer.DrawLayersAsync(face, 150, isArtOnly: true, cancel: TestContext.Current.CancellationToken);
+        Assert.Equal((null, null), (artOnly.Frame, artOnly.Words));
+        Assert.Equal(layers.Png, artOnly.Png);
+    }
+
+    [Fact]
+    public async Task What_is_cut_off_the_art_is_not_drawn()
+    {
+        AddArt("art", 2000, 1000); // red, then blue
+        var (card, pixels) = await DrawPixels(Full with { ArtKey = "art", Crop = ArtCrop.Automatic.CutTo(ArtSide.Left, .5) });
+        using var _ = pixels;
+        for (var x = card.Art!.Area.X + 1; x < card.Art.Area.Right; x += 3)
+            Assert.True(Difference(At(pixels, x, card.Art.Area.CentreY), SKColors.Blue) < 40);
+        Assert.Equal(card.Art.Picture.CentreX, card.Art.Kept.X, 3);
+    }
+
+    [Fact]
+    public async Task Every_symbol_in_the_glossary_can_be_drawn()
+    {
+        var codes = SymbolGlossary.Groups.SelectMany(g => g.Symbols).Select(s => s.Code).ToArray();
+        var drawn = await _renderer.DrawTextSymbolsAsync(codes, TestContext.Current.CancellationToken);
+        Assert.Equal(codes, drawn.Keys);
+        Assert.All(drawn.Values, png =>
+        {
+            using var picture = SKBitmap.Decode(png);
+            Assert.True(picture.GetPixel(picture.Width / 2, 6).Alpha > 0);
+        });
+    }
+
+    [Fact]
+    public async Task The_whole_art_can_be_had_small()
+    {
+        AddArt("art", 2000, 1000);
+        using var small = SKBitmap.Decode(await _renderer.DrawArtAsync("art", TestContext.Current.CancellationToken));
+        Assert.Equal(2, (double)small.Width / small.Height, .02);
+        Assert.InRange(small.Width, 100, 1500);
+        Assert.Null(await _renderer.DrawArtAsync("gone", TestContext.Current.CancellationToken));
     }
 
     [Fact]

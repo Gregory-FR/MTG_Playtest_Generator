@@ -1,0 +1,196 @@
+@* A drawn card and the whole of its art, which shows greyed out wherever the card hides it. All sizes are in millimetres from the card's corner. *@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="cc-table @(_drag is null ? "" : "moving")" @ref="Element">
+    @if (Art is { } art && Picture is not null)
+    {
+        <svg class="cc-ghost" viewBox="@Box" aria-hidden="true">
+            <defs>
+                <pattern id="cc-hatch" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".4" height="2" /></pattern>
+                <clipPath id="cc-hidden">
+                    @foreach (var part in Hidden(art.Area))
+                    {
+                        <rect x="@S(part.X)" y="@S(part.Y)" width="@S(part.Width)" height="@S(part.Height)" />
+                    }
+                </clipPath>
+            </defs>
+            <g class="cc-grab" @ref="_ghost" @onpointerdown="e => StartDrag(e, _ghost, null)" @onpointermove="WhileDragging" @onpointerup="EndDrag" @onpointercancel="EndDrag" @onwheel="Wheel">
+                @Ghost(art.Picture)
+            </g>
+        </svg>
+    }
+    <div class="cc-card">
+        @foreach (var picture in Pictures)
+        {
+            <img class="cc-picture" src="@picture" alt="" draggable="false" />
+        }
+    </div>
+    @if (Art is { } placed)
+    {
+        <div class="cc-art" style="@Place(placed.Area)" tabindex="0" role="group" @ref="_art"
+             aria-label="Art. Drag it or use the arrow keys to move it. Use the wheel, plus or minus to zoom."
+             @onpointerdown="e => StartDrag(e, _art, null)" @onpointermove="WhileDragging" @onpointerup="EndDrag" @onpointercancel="EndDrag"
+             @onwheel="Wheel" @onkeydown="ArtKey">
+            <span class="cc-tip">Drag to move, wheel to zoom</span>
+        </div>
+        <svg class="cc-ghost cc-over" viewBox="@Box" aria-hidden="true">
+            @if (Picture is not null)
+            {
+                <g clip-path="url(#cc-hidden)">@Ghost(placed.Picture)</g>
+            }
+            <rect class="cc-edge @(Crop.IsCut ? "on" : "")" x="@S(placed.Kept.X)" y="@S(placed.Kept.Y)" width="@S(placed.Kept.Width)" height="@S(placed.Kept.Height)" />
+        </svg>
+    }
+    <div class="cc-card cc-parts">
+        @if (Words is not null)
+        {
+            <img class="cc-picture" src="@Words" alt="" draggable="false" />
+        }
+        @ChildContent
+    </div>
+    @if (Art is { Kept: var kept })
+    {
+        @foreach (var side in Enum.GetValues<ArtSide>())
+        {
+            <button type="button" class="cc-cut @(side is ArtSide.Left or ArtSide.Right ? "across" : "")" @key="side" @ref="_cuts[(int)side]" style="@AtEdge(side, kept)"
+                    title="Drag to crop" aria-label="Crop the @side.ToString().ToLowerInvariant(). Drag it or use the arrow keys."
+                    @onpointerdown="e => StartDrag(e, _cuts[(int)side], side)" @onpointermove="WhileDragging" @onpointerup="EndDrag" @onpointercancel="EndDrag"
+                    @onkeydown="e => CutKey(e, side)"></button>
+        }
+    }
+</div>
+
+@code {
+    public const double Width = 63, Height = 88;
+    private static readonly string Box = $"0 0 {Width} {Height}";
+
+    private readonly ElementReference[] _cuts = new ElementReference[4];
+    private ElementReference _art, _ghost;
+    private IJSObjectReference? _script;
+
+    // Side is null while the whole picture is moved.
+    private (double X, double Y, ArtCrop Crop, PlacedArt Art, ArtSide? Side)? _drag;
+
+    // The card on the screen, in pixels.
+    private (double Left, double Top, double Width)? _table;
+
+    public ElementReference Element;
+
+    /// <summary>The card's layers below the text, the lowest first.</summary>
+    [Parameter, EditorRequired] public IEnumerable<string> Pictures { get; set; } = [];
+
+    /// <summary>The text, which stays readable over everything else.</summary>
+    [Parameter] public string? Words { get; set; }
+
+    /// <summary>The whole art, for where the card hides it.</summary>
+    [Parameter] public string? Picture { get; set; }
+
+    /// <summary>Where the art was last drawn, or null if it isn't yet.</summary>
+    [Parameter] public PlacedArt? Art { get; set; }
+    [Parameter, EditorRequired] public ArtCrop Crop { get; set; } = null!;
+    [Parameter] public EventCallback<ArtCrop> CropChanged { get; set; }
+
+    /// <summary>The boxes that may lie in front of the art.</summary>
+    [Parameter] public IEnumerable<RectMm> Boxes { get; set; } = [];
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    public static string Place(RectMm a) =>
+        $"left:{S(a.X / Width * 100)}%;top:{S(a.Y / Height * 100)}%;width:{S(a.Width / Width * 100)}%;height:{S(a.Height / Height * 100)}%";
+
+    private static string S(double value) => Text.Svg(value);
+
+    // Kept inside the stage, or a large picture's edges would be out of reach.
+    private static string AtEdge(ArtSide side, RectMm kept)
+    {
+        var x = side switch { ArtSide.Left => kept.X, ArtSide.Right => kept.Right, _ => kept.CentreX };
+        var y = side switch { ArtSide.Top => kept.Y, ArtSide.Bottom => kept.Bottom, _ => kept.CentreY };
+        return $"left:clamp(50% - 50cqw + .7rem, {S(x / Width * 100)}%, 50% + 50cqw - .7rem);top:clamp(50% - 50cqh + .7rem, {S(y / Height * 100)}%, 50% + 50cqh - .7rem)";
+    }
+
+    // The frame around the art, and the boxes over it.
+    private IEnumerable<RectMm> Hidden(RectMm area) => new RectMm[]
+    {
+        new(0, 0, Width, area.Y), new(0, area.Bottom, Width, Height - area.Bottom),
+        new(0, area.Y, area.X, area.Height), new(area.Right, area.Y, Width - area.Right, area.Height),
+    }.Concat(Boxes).Where(r => r is { Width: > 0, Height: > 0 });
+
+    private RenderFragment Ghost(RectMm p) => @<text>
+        <image href="@Picture" x="@S(p.X)" y="@S(p.Y)" width="@S(p.Width)" height="@S(p.Height)" preserveAspectRatio="none" />
+        <rect fill="url(#cc-hatch)" x="@S(p.X)" y="@S(p.Y)" width="@S(p.Width)" height="@S(p.Height)" />
+    </text>;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/Features/Creator/ArtLayer.razor.js");
+    }
+
+    // Only during a drag, or every movement over the art would redraw the window.
+    private EventCallback<PointerEventArgs> WhileDragging =>
+        _drag is null ? default : EventCallback.Factory.Create<PointerEventArgs>(this, Move);
+
+    private async Task StartDrag(PointerEventArgs e, ElementReference held, ArtSide? side)
+    {
+        if (e.Button != 0 || Art is not { } art || _script is null) return;
+        _table = null;
+        _drag = (e.ClientX, e.ClientY, Crop.ByHand(art), art, side);
+        if (await _script.InvokeAsync<double[]>("startDrag", held, e.PointerId) is [var left, var top, var width and > 0])
+            _table = (left, top, width);
+    }
+
+    private Task Move(PointerEventArgs e)
+    {
+        if (_drag is not { } d || _table is not { } table) return Task.CompletedTask;
+        var mm = Width / table.Width;
+        return CropChanged.InvokeAsync(d.Side switch
+        {
+            null => d.Crop.Drag((e.ClientX - d.X) * mm, (e.ClientY - d.Y) * mm, d.Art),
+            ArtSide.Left or ArtSide.Right => d.Crop.CutTo(d.Side.Value, ((e.ClientX - table.Left) * mm - d.Art.Picture.X) / d.Art.Picture.Width),
+            _ => d.Crop.CutTo(d.Side.Value, ((e.ClientY - table.Top) * mm - d.Art.Picture.Y) / d.Art.Picture.Height),
+        });
+    }
+
+    private void EndDrag() => _drag = null;
+
+    private Task Wheel(WheelEventArgs e) => e.DeltaY == 0 ? Task.CompletedTask : Zoom(e.DeltaY < 0 ? 1.08 : 1 / 1.08);
+
+    private Task Zoom(double factor) => CropChanged.InvokeAsync(Crop.ByHand(Art).ZoomBy(factor));
+
+    private static (double X, double Y) StepFor(KeyboardEventArgs e)
+    {
+        var step = e.ShiftKey ? 5 : 1;
+        return e.Key switch { "ArrowLeft" => (-step, 0), "ArrowRight" => (step, 0), "ArrowUp" => (0, -step), "ArrowDown" => (0, step), _ => (0, 0) };
+    }
+
+    private Task ArtKey(KeyboardEventArgs e) => e.Key switch
+    {
+        "+" or "=" => Zoom(1.08),
+        "-" or "_" => Zoom(1 / 1.08),
+        _ when StepFor(e) is var (x, y) && (x, y) != (0, 0) && Art is { } art => CropChanged.InvokeAsync(Crop.ByHand(art).Drag(x, y, art)),
+        _ => Task.CompletedTask,
+    };
+
+    private Task CutKey(KeyboardEventArgs e, ArtSide side)
+    {
+        if (Art is not { Picture: var whole, Kept: var kept } art) return Task.CompletedTask;
+        var (x, y) = StepFor(e);
+        var (step, at) = side switch
+        {
+            ArtSide.Left => (x, (kept.X + x - whole.X) / whole.Width),
+            ArtSide.Right => (x, (kept.Right + x - whole.X) / whole.Width),
+            ArtSide.Top => (y, (kept.Y + y - whole.Y) / whole.Height),
+            _ => (y, (kept.Bottom + y - whole.Y) / whole.Height),
+        };
+        return step == 0 ? Task.CompletedTask : CropChanged.InvokeAsync(Crop.ByHand(art).CutTo(side, at));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_script is not null) await _script.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

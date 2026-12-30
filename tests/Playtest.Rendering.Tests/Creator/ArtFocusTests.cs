@@ -27,7 +27,6 @@ public class ArtFocusTests
         var focus = ArtFocus.Of(picture);
         Assert.Equal(65.0 / 760, focus.Subject.Top, .015);
         Assert.Equal(240.0 / 700, focus.HeadX, .02);
-        Assert.InRange(focus.PlainTop, .05, 65.0 / 760);
         Assert.Same(focus, ArtFocus.Of(picture));
     }
 
@@ -47,12 +46,11 @@ public class ArtFocusTests
         double X(double x) => placed.X + x / 700 * placed.Width;
         double Y(double y) => placed.Y + y / 760 * placed.Height;
 
-        Assert.InRange(Y(65), seen.Y, seen.Y + seen.Height * .2);
+        // Art isn't zoomed, so a picture that just fills the card may be partly behind the title.
+        Assert.InRange(Y(65), area == seen ? seen.Y : area.Y, seen.Y + seen.Height * .2);
         Assert.InRange(X(205), seen.X, seen.Right);
         Assert.InRange(X(275), seen.X, seen.Right);
-        Assert.Equal(1, Math.Max(area.Width / placed.Width, area.Height / placed.Height), 6); // never zoomed in
-        // It reaches the other three sides, and isn't stretched.
-        Assert.True(placed.X <= area.X + 1e-6 && placed.Right >= area.Right - 1e-6 && placed.Bottom >= area.Bottom - 1e-6);
+        Assert.True(placed.X <= area.X + 1e-6 && placed.Right >= area.Right - 1e-6);
         Assert.Equal(700.0 / 760, placed.Width / placed.Height, 6);
     }
 
@@ -74,17 +72,13 @@ public class ArtFocusTests
     }
 
     [Fact]
-    public void A_full_scene_just_fills_a_full_art_card()
+    public void A_wide_scene_is_not_zoomed_to_fill_a_full_art_card()
     {
-        // Busy but for a calm strip on top, as a scene with sky has.
         using var bitmap = new SKBitmap(626, 457);
-        var random = new Random(5);
-        for (var y = 0; y < 457; y++)
-            for (var x = 0; x < 626; x++)
-                bitmap.SetPixel(x, y, y < 80 ? new SKColor((byte)(x / 3), 90, 200) : new SKColor((uint)random.Next() | 0xFF000000));
+        bitmap.Erase(SKColors.Teal);
         using var picture = SKImage.FromBitmap(bitmap);
         var area = new RectMm(-3, -3, 69, 86);
         var placed = ArtFocus.Of(picture).Place(626, 457, area, new RectMm(4, 10, 55, 39));
-        Assert.Equal((area.Y, area.Height), (placed.Y, placed.Height));
+        Assert.Equal(area.Width, placed.Width, 6);
     }
 }

@@ -10,8 +10,6 @@ internal sealed record Artwork(string Address, string Artist, string SetSymbol)
 {
     private const string Own = "own:";
 
-    public static Artwork Of(string picture, string setSymbol) => new(Own + picture, "", setSymbol);
-
     /// <summary>Its library key, or null if this is Scryfall's art.</summary>
     public string? OwnPicture => Address.StartsWith(Own, StringComparison.Ordinal) ? Address[Own.Length..] : null;
 }
@@ -20,9 +18,6 @@ internal sealed record Artwork(string Address, string Artist, string SetSymbol)
 internal sealed partial record FrameKey(string Style, Artwork Art, string CardName, ArtCrop? Crop = null)
 {
     private const char Between = '|';
-
-    public override string ToString() => string.Join(Between, Style, Art.Address, Art.Artist.Replace(Between, ' '), CardName.Replace(Between, ' '), Art.SetSymbol) +
-        (Crop is null ? "" : string.Create(CultureInfo.InvariantCulture, $"{Between}{Crop.Zoom:0.####},{Crop.X:0.####},{Crop.Y:0.####}"));
 
     /// <summary>Null if the art isn't a frame. The key can come from someone else's project file, so it is checked every time.</summary>
     public static FrameKey? Read(ArtRef? art)
@@ -41,7 +36,7 @@ internal sealed partial record FrameKey(string Style, Artwork Art, string CardNa
     private static ArtCrop? ReadCrop(string saved)
     {
         double[] numbers = [.. saved.Split(',').Select(n => double.TryParse(n, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : double.NaN)];
-        return numbers is [var zoom, var x, var y] && numbers.All(double.IsFinite) ? new ArtCrop(zoom, x, y) { FillsGaps = true } : null;
+        return numbers is [var zoom, var x, var y] && numbers.All(double.IsFinite) ? new ArtCrop(zoom, x, y) : null;
     }
 
     [GeneratedRegex(@"\A[a-z0-9]{2,16}-[curms]\z")]

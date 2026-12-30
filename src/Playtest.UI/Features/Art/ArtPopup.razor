@@ -31,17 +31,7 @@
     {
         <label class="tick"><input type="checkbox" checked="@AllCopies" @onchange="e => AllCopiesChanged.InvokeAsync(e.Value is true)" /> Change all @Copies copies</label>
     }
-    @if (Current is { NeedsFrame: true } bare && OnFrame.HasDelegate)
-    {
-        <button type="button" @onclick="() => OnFrame.InvokeAsync(bare)">Add a frame</button>
-    }
-    @if (OnTryFrames.HasDelegate)
-    {
-        // Both always there, as a popup that shrinks slips out from under the pointer and closes.
-        <button type="button" title="@(IsFrame ? "Goes back to art from printed cards" : "Puts this card's art in other frames")"
-                @onclick="IsFrame ? OnLeaveFrames : OnTryFrames">@(IsFrame ? "Back to printings" : "Try other frames")</button>
-        <button type="button" disabled="@(!IsFrame)" title="@(IsFrame ? "Moves the picture inside the frame" : "Choose another frame first")" @onclick="OnMove">Move the art…</button>
-    }
+    <button type="button" class="primary" @onclick="OnEdit">Edit card</button>
     @foreach (var notice in Search.Notices)
     {
         <p class="warning">@notice</p>
@@ -68,13 +58,8 @@
     [Parameter] public EventCallback OnGallery { get; set; }
 
     [Parameter] public Func<ArtRef, Task>? OnPicture { get; set; }
-    [Parameter] public EventCallback<ArtOption> OnFrame { get; set; }
-    [Parameter] public EventCallback OnTryFrames { get; set; }
+    [Parameter] public EventCallback OnEdit { get; set; }
 
-    [Parameter] public EventCallback OnLeaveFrames { get; set; }
-    [Parameter] public EventCallback OnMove { get; set; }
-
-    private bool IsFrame => Card.Art is { Kind: ArtKind.Frame };
     private int Place => Search.IndexOf(Card.Art);
     private ArtOption? Current => Place is >= 0 and var i ? Search.Options[i] : null;
     private string Style => Current?.Style ?? Card.Art?.Label ?? Card.Name;

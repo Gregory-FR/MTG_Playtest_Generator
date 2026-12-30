@@ -1,15 +1,15 @@
 /* Sizes in cqw grow with the card. */
 .cc-part { position: absolute; padding: 0; min-height: 0; border: 0; border-radius: 1cqw; background: none; display: grid; place-items: center; font-size: 3.6cqw; }
-.cc-part:hover:not(.cc-art), .cc-part:focus-visible { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 1px #000a; outline: none; }
-.cc-part.empty:not(.cc-art) { border: 1.5px dashed #0008; color: #000b; background: #fff6; }
-.cc-part.empty:not(.cc-art):hover { background: #fffb; }
+.cc-part:hover:not(.cc-no-art), .cc-part:focus-visible { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 1px #000a; outline: none; }
+.cc-part.empty:not(.cc-no-art) { border: 1.5px dashed #0008; color: #000b; background: #fff6; }
+.cc-part.empty:not(.cc-no-art):hover { background: #fffb; }
 .cc-on-artist, .cc-on-realname { font-size: 2.2cqw; }
 .cc-part.empty span { overflow: hidden; max-width: 100%; }
-.cc-art.empty { display: grid; cursor: pointer; color: #fff; }
-.cc-art.empty span { display: grid; justify-items: center; font-size: 5cqw; font-weight: 600; text-shadow: 0 1px 3px #000; }
-.cc-art.empty small { font-size: 3cqw; font-weight: 400; }
-.cc-art.empty ::deep input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.cc-art.empty:hover, .cc-art.empty:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.cc-no-art { display: grid; cursor: pointer; color: #fff; }
+.cc-no-art span { display: grid; justify-items: center; font-size: 5cqw; font-weight: 600; text-shadow: 0 1px 3px #000; }
+.cc-no-art small { font-size: 3cqw; font-weight: 400; }
+.cc-no-art ::deep input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.cc-no-art:hover, .cc-no-art:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
 .cc-edit { position: absolute; z-index: 2; display: flex; flex-direction: column; gap: 1cqw; }
 .cc-edit input, .cc-edit textarea { width: 100%; min-height: 0; border: 2px solid var(--accent); border-radius: 1cqw; background: #fff; color: #16181b; font: 600 max(4.4cqw, 15px)/1.25 Cambria, Caladea, Georgia, serif; }
 .cc-edit input { height: 100%; padding: 0 2cqw; }

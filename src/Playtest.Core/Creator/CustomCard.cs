@@ -37,6 +37,9 @@ public sealed record CustomFace
     public string? ArtKey { get; init; }
     public ArtCrop Crop { get; init; } = ArtCrop.Default;
 
+    /// <summary>Where the art is from, as shown to the person.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ArtName { get; init; }
+
     public bool HasNickname => !string.IsNullOrWhiteSpace(Nickname);
 
     public string Title => (HasNickname ? Nickname! : Name).Trim();

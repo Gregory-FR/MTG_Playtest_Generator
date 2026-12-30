@@ -4,6 +4,8 @@
 
 <div class="art-gallery-window">
     <Dialog Title="@Card.Name" OnClose="CloseFront">
+        <Actions><button type="button" class="primary" @onclick="OnEdit">Edit card</button></Actions>
+        <ChildContent>
         @foreach (var notice in Search.Notices)
         {
             <p class="warning" role="status">@notice</p>
@@ -13,30 +15,19 @@
             <p class="hint">@(Search.IsBusy ? "Looking for art…" : "No art found for this name. Add a Drive to search more art.")</p>
         }
         <div class="art-gallery" @ref="_grid">
-            @{ var firstFrame = Search.Options.FirstOrDefault(o => o.Art.Kind == ArtKind.Frame); }
-            @foreach (var option in Search.Options)
+            @foreach (var source in Search.Options.GroupBy(o => o.Source))
             {
-                @if (option == firstFrame)
+                <h3 class="art-group" @key="source.Key">@source.Key <span class="hint">@Text.Arts(source.Count())</span></h3>
+                @foreach (var option in source)
                 {
-                    <h3 class="art-group">Other frames for this art</h3>
-                }
-                <div class="art-choice" @key="option.Art.Id">
-                    <ArtTile Option="option" Name="@Card.Name" IsVisible="_visible.Contains(IdOf(option))"
+                    <ArtTile @key="option.Art.Id" Option="option" Name="@Card.Name" IsVisible="_visible.Contains(IdOf(option))"
                              Id="@IdOf(option)" IsChosen="option.Art.IsSameArt(Card.Art)" OnChoose="Choose" />
-                    @if (option.Art.Kind == ArtKind.Frame)
-                    {
-                        <button type="button" class="art-move" aria-label="Move the art in the @option.Style" @onclick="() => _moving = option">Move the art…</button>
-                    }
-                </div>
+                }
             }
         </div>
+        </ChildContent>
     </Dialog>
 </div>
-
-@if (_moving is { } moving)
-{
-    <ArtMover @ref="_mover" CardName="@Card.Name" Art="moving.Art" OnSave="art => Choose(moving with { Art = art })" OnClose="CloseFront" />
-}
 
 @if (_asking is { } asked)
 {
@@ -57,8 +48,7 @@
 @code {
     private ElementReference _grid;
     private HashSet<string> _visible = [];
-    private ArtOption? _moving, _asking;
-    private ArtMover? _mover;
+    private ArtOption? _asking;
     private IJSObjectReference? _script;
     private DotNetObjectReference<ArtGallery>? _self;
     private int _watched;
@@ -68,6 +58,7 @@
     [Parameter] public int Copies { get; set; } = 1;
     [Parameter] public bool CopiesDiffer { get; set; }
     [Parameter] public EventCallback<(ArtOption Option, bool AllCopies)> OnChoose { get; set; }
+    [Parameter] public EventCallback OnEdit { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
     private static string IdOf(ArtOption option) => $"{option.Art.Kind}:{option.Art.Key}";
@@ -80,18 +71,12 @@
     }
 
     // A quick Escape can arrive before the front window has taken the focus.
-    private Task CloseFront() => _asking is null && _moving is null ? OnClose.InvokeAsync() : KeepLooking();
+    private Task CloseFront() => _asking is null ? OnClose.InvokeAsync() : KeepLooking();
 
     private async Task KeepLooking()
     {
-        if (_asking is not null && _moving is not null)
-        {
-            _asking = null;
-            if (_mover is not null) await _mover.FocusAsync();
-            return;
-        }
-        var id = (_asking ?? _moving) is { } left ? IdOf(left) : "";
-        (_asking, _moving) = (null, null);
+        var id = _asking is { } left ? IdOf(left) : "";
+        _asking = null;
         if (_script is not null) await _script.InvokeVoidAsync("focusTile", _grid, id);
     }
 

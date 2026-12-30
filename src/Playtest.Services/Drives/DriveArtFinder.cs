@@ -1,4 +1,5 @@
 using Playtest.Core.Cards;
+using Playtest.Core.Drives;
 using Playtest.Core.Layout;
 using Playtest.Core.Projects;
 using Playtest.Core.Settings;
@@ -20,16 +21,29 @@ public sealed class DriveArtFinder(ISettingsStore settings, DriveSources drives,
         {
             foreach (var match in drive.Names.Find(cardName).Where(m => seen.Add(m.File.Id)))
             {
-                var full = downloads.Have(match.File.Id, fullSize: true);
-                var art = new ArtRef(ArtKind.Drive, match.File.Id, match.Style, full?.LibraryKey, downloads.Have(match.File.Id, fullSize: false)?.LibraryKey);
-                options.Add(new ArtOption(art, match.Style, source.Name)
-                {
-                    Dpi = full is null ? null : DpiOf(full),
-                    NeedsFrame = source.Kind == ArtSourceKind.ArtOnly,
-                });
+                options.Add(OptionFor(source, match.File, match.Style));
             }
         }
         return options;
+    }
+
+    public async Task<ArtOption?> DescribeAsync(ArtRef art, CancellationToken cancel = default)
+    {
+        await foreach (var (source, drive) in OpenAllAsync(cancel))
+            if (drive.ById.TryGetValue(art.Key, out var file)) return OptionFor(source, file, art.Label);
+        return null;
+    }
+
+    private ArtOption OptionFor(ArtSource source, DriveFile file, string style)
+    {
+        var full = downloads.Have(file.Id, fullSize: true);
+        var art = new ArtRef(ArtKind.Drive, file.Id, style, full?.LibraryKey, downloads.Have(file.Id, fullSize: false)?.LibraryKey);
+        return new ArtOption(art, style, source.Name)
+        {
+            Details = file.Name,
+            Dpi = full is null ? null : DpiOf(full),
+            NeedsFrame = source.Kind == ArtSourceKind.ArtOnly,
+        };
     }
 
     public async Task<ArtRef> FetchPreviewAsync(ArtRef art, CancellationToken cancel = default)

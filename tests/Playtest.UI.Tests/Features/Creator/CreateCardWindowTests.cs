@@ -20,7 +20,7 @@ public sealed class CreateCardWindowTests : AppTests
 
     public CreateCardWindowTests()
     {
-        JSInterop.SetupModule("./_content/Playtest.UI/Features/Creator/ArtHandle.razor.js").Setup<double>("startDrag", _ => true).SetResult(500); // 10 pixels per mm of the fake's art
+        JSInterop.SetupModule("./_content/Playtest.UI/Features/Creator/ArtLayer.razor.js").Setup<double[]>("startDrag", _ => true).SetResult([0, 0, 630]); // 10 pixels per mm
     }
 
     private IRenderedComponent<CreateCardWindow> Open(CreateCardStart? start = null)
@@ -53,6 +53,21 @@ public sealed class CreateCardWindowTests : AppTests
             if (isDone) return;
             Thread.Sleep(20);
         }
+    }
+
+    // A card on the sheet, open in the editor.
+    private IRenderedComponent<CreateCardWindow> OpenCard(ArtRef? art = null, int copies = 1, FakeFinder? finder = null)
+    {
+        if (finder is not null) Services.AddSingleton<IArtFinder>(finder);
+        Workspace.EditAsync(p => p.AddCards("Forest", copies));
+        if (art is not null) Workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, art));
+        return Open(new CreateCardStart { Card = Workspace.Project.Cards[0] });
+    }
+
+    private static void ShowFrames(IRenderedComponent<CreateCardWindow> window, bool others = false)
+    {
+        Do(window, () => Button(window, "Edit frame"), e => e.Click());
+        if (others) Do(window, () => Settled(window).Find(".cc-more summary"), e => e.Click());
     }
 
     private static IElement Button(IRenderedComponent<CreateCardWindow> window, string text) =>
@@ -207,7 +222,7 @@ public sealed class CreateCardWindowTests : AppTests
     [Fact]
     public void Art_can_be_dragged_zoomed_and_moved_with_the_keyboard()
     {
-        var window = Open(new CreateCardStart { CardName = "Forest", Art = new ArtRef(ArtKind.Drive, "d", "Art", "full") });
+        var window = OpenCard();
         CustomFace Now() => Settled(window).FindComponent<CardEditor>().Instance.Face;
         window.WaitForElement(".cc-art[tabindex]");
 
@@ -226,20 +241,81 @@ public sealed class CreateCardWindowTests : AppTests
 
         Do(window, () => Settled(window).Find(".cc-zoom input"), e => e.Input("250"));
         Assert.Equal(2.5, Now().Crop.Zoom);
-        Do(window, () => Button(window, "Fit for me"), e => e.Click());
+        Do(window, () => Button(window, "Start over"), e => e.Click());
         Assert.Equal(ArtCrop.Automatic, Now().Crop);
     }
 
     [Fact]
-    public void Art_chosen_before_its_preview_arrived_is_fetched_by_the_window()
+    public void Art_can_be_cropped_by_dragging_its_edges_or_with_the_keyboard()
     {
-        var finder = new FakeFinder(ArtKind.Drive);
-        Services.AddSingleton<IArtFinder>(finder);
-        var window = Open(new CreateCardStart { CardName = "Forest", Art = new ArtRef(ArtKind.Drive, "d", "Art") });
+        var window = OpenCard();
+        window.WaitForElement(".cc-art[tabindex]");
+        IElement Left() => Settled(window).Find(".cc-cut[aria-label^='Crop the left']");
 
+        // The picture is 80 mm wide and starts at -10 mm.
+        Do(window, Left, e => e.PointerDown(new PointerEventArgs { ClientX = 7, ClientY = 300 }));
+        Do(window, Left, e => e.PointerMove(new PointerEventArgs { ClientX = 100, ClientY = 300 }));
+        Do(window, Left, e => e.PointerUp(new PointerEventArgs()));
+        Assert.Equal(20.0 / 80, FaceIn(window).Crop.CutLeft, 6);
+        Assert.False(FaceIn(window).Crop.IsAutomatic);
+
+        window.WaitForAssertion(() => Assert.Equal("10", Settled(window).Find(".cc-edge.on").GetAttribute("x")));
+        Do(window, Left, e => e.KeyDown("ArrowRight"));
+        Assert.Equal(21.0 / 80, FaceIn(window).Crop.CutLeft, 6);
+        Do(window, () => Button(window, "Start over"), e => e.Click());
+        Assert.False(FaceIn(window).Crop.IsCut);
+    }
+
+    [Fact]
+    public void Layers_can_be_hidden_one_by_one_and_the_text_is_on_top()
+    {
+        var window = OpenCard();
+        Assert.Equal(3, Settled(window).FindAll(".cc-picture").Count);
+        Assert.Single(Settled(window).FindAll(".cc-parts .cc-picture"));
+        window.WaitForElement(".cc-ghost image");
+
+        Do(window, () => Button(window, "Text"), e => e.Click());
+        Assert.Empty(Settled(window).FindAll(".cc-parts .cc-picture"));
+        Do(window, () => Button(window, "Frame"), e => e.Click());
+        Assert.Single(Settled(window).FindAll(".cc-picture"));
+        Do(window, () => Button(window, "Art"), e => e.Click());
+        Assert.Empty(Settled(window).FindAll(".cc-picture, .cc-ghost image"));
+    }
+
+    [Fact]
+    public void Art_of_a_whole_card_is_cropped_to_its_own_art_and_named_after_its_file()
+    {
+        var finder = new FakeFinder(ArtKind.Drive, FakeFinder.Option(ArtKind.Drive, "whole"), FakeFinder.Option(ArtKind.Drive, "bare", needsFrame: true));
+        var window = OpenCard(FakeFinder.Option(ArtKind.Drive, "whole").Art, finder: finder);
+
+        Assert.Equal(("My Drive/whole.png", true, true), (FaceIn(window).ArtName, FaceIn(window).Crop.IsCut, FaceIn(window).Crop.IsAutomatic));
+        Assert.Null(Remaker.LastCurrent); // the text comes from the real card
         window.WaitForAssertion(() => Assert.Contains("Only a small preview", Settled(window).Markup));
-        Assert.Equal(["d"], finder.Previews);
+        Assert.Equal(["whole"], finder.Previews);
         Assert.Empty(finder.Pulls);
+    }
+
+    [Fact]
+    public void Art_without_a_frame_is_used_whole()
+    {
+        var bare = FakeFinder.Option(ArtKind.Drive, "bare", needsFrame: true);
+        var window = OpenCard(bare.Art, finder: new FakeFinder(ArtKind.Drive, bare));
+        Assert.Equal(("My Drive/bare.png", ArtCrop.Automatic), (FaceIn(window).ArtName, FaceIn(window).Crop));
+    }
+
+    [Fact]
+    public void Moved_art_is_put_back_in_another_frame_and_remembered_for_its_own()
+    {
+        var window = OpenCard();
+        Do(window, () => Settled(window).Find(".cc-zoom input"), e => e.Input("250"));
+        ShowFrames(window);
+        Assert.Equal("Show", Settled(window).FindAll(".cc-now strong")[1].TextContent);
+
+        Do(window, () => Settled(window).Find(".cc-style:not(.on) input"), e => e.Change("on"));
+        Assert.Equal(("real-modern", true, "art"), (FaceIn(window).Style, FaceIn(window).Crop.IsAutomatic, FaceIn(window).ArtKey));
+        Assert.Equal("Modern", Settled(window).FindAll(".cc-now strong")[1].TextContent);
+        Do(window, () => Settled(window).Find(".cc-style:not(.on) input"), e => e.Change("on"));
+        Assert.Equal(("real-show", 2.5), (FaceIn(window).Style, FaceIn(window).Crop.Zoom));
     }
 
     [Fact]
@@ -308,13 +384,12 @@ public sealed class CreateCardWindowTests : AppTests
     }
 
     [Fact]
-    public void Art_from_a_printing_decides_which_set_symbol_the_card_gets()
+    public void A_printing_keeps_its_own_set_symbol_and_its_name()
     {
-        AddTerra();
-        Symbols.OfArt = "fin-r";
-        var window = Open(new CreateCardStart { CardName = "Terra", RealCardName = "Terra", Art = new ArtRef(ArtKind.Scryfall, "key", "Final Fantasy", PreviewKey: "small") });
-        window.WaitForAssertion(() => Assert.Equal("fin-r", FaceIn(window).SetSymbol));
+        var window = OpenCard(new ArtRef(ArtKind.Scryfall, "key", "Final Fantasy #5"));
+        Assert.Equal(("fin-r", "Final Fantasy #5 (Scryfall)"), (FaceIn(window).SetSymbol, FaceIn(window).ArtName));
         Assert.Contains("(the card's own)", Settled(window).Find(".cc-symbol-now").TextContent);
+        Assert.Equal("key", Remaker.LastCurrent!.Key);
     }
 
     [Fact]
@@ -322,7 +397,7 @@ public sealed class CreateCardWindowTests : AppTests
     {
         AddTerra();
         var window = Open();
-        Do(window, () => Settled(window).FindAll(".cc-more summary")[1], e => e.Click());
+        ShowFrames(window, others: true);
         Do(window, () => Settled(window).FindAll(".cc-style input")[2], e => e.Change("on"));
         Assert.Contains("Plain frames don't show a set symbol", Settled(window).Markup);
         FillInTerra(window);
@@ -335,19 +410,19 @@ public sealed class CreateCardWindowTests : AppTests
         Assert.Equal("fic-c", FaceIn(window).SetSymbol);
     }
 
-    [Fact]
-    public void Opening_with_a_card_to_replace_puts_the_result_in_its_place()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_result_takes_the_place_of_one_card_or_of_every_copy(bool all)
     {
-        Workspace.EditAsync(p => p.AddCards("Forest", 3));
-        var target = Workspace.Project.Cards[1].Id;
-        var window = Open(new CreateCardStart { CardName = "Forest", ReplaceCardId = target, Art = new ArtRef(ArtKind.Drive, "d", "Art", PreviewKey: "small") });
-        window.WaitForAssertion(() => Assert.Contains("Only a small preview", Settled(window).Find(".cc-warnings").TextContent));
-
+        var window = OpenCard(copies: 3);
+        Assert.Contains("Change all 3 copies", Settled(window).Find(".cc-foot").TextContent);
+        if (all) Do(window, () => Settled(window).Find(".cc-foot .tick input"), e => e.Change(true));
         Do(window, () => Button(window, "Use this card").ParentElement!, e => e.Submit());
         window.WaitForAssertion(() => Assert.Equal(1, _closed));
 
-        Assert.Equal([null, ArtKind.Custom, null], Workspace.Project.Cards.Select(c => c.Art?.Kind));
-        Assert.Equal(target, Workspace.Project.Cards[1].Id);
+        ArtKind? other = all ? ArtKind.Custom : null;
+        Assert.Equal([ArtKind.Custom, other, other], Workspace.Project.Cards.Select(c => c.Art?.Kind));
     }
 
     [Fact]
@@ -446,6 +521,7 @@ public sealed class CreateCardWindowTests : AppTests
         window.WaitForAssertion(() => Assert.Contains("The preview couldn't be drawn.", window.Markup));
 
         CreatorRenderer.Fails = (_, _) => null;
+        ShowFrames(window);
         Do(window, () => Settled(window).Find("[aria-label=Red]"), e => e.Click());
         window.WaitForElement(".cc-picture");
     }
@@ -454,8 +530,7 @@ public sealed class CreateCardWindowTests : AppTests
     public void Frames_that_cannot_be_had_do_not_hold_up_the_others(Exception problem)
     {
         var window = Open();
-        Do(window, () => Settled(window).FindAll(".cc-more summary")[1], e => e.Click());
-        Do(window, () => Settled(window).FindAll(".cc-more summary")[0], e => e.Click());
+        ShowFrames(window, others: true);
         window.WaitForAssertion(() => Assert.Equal(4, Settled(window).FindAll(".cc-style img").Count));
 
         var isLastDrawn = false;
@@ -469,22 +544,49 @@ public sealed class CreateCardWindowTests : AppTests
     }
 
     [Fact]
-    public void More_frames_are_only_drawn_once_their_group_is_opened()
+    public void Frames_are_hidden_behind_a_button_and_only_drawn_once_shown()
     {
         var window = Open();
-        window.WaitForAssertion(() => Assert.Single(Settled(window).FindAll(".cc-style img")));
-        Assert.Equal(["Showcase frames (1)", "Plain frames (2)"], Settled(window).FindAll(".cc-more summary").Select(s => s.TextContent));
+        Assert.Empty(Settled(window).FindAll(".cc-style, .swatch"));
+        ShowFrames(window);
+        window.WaitForAssertion(() => Assert.Equal(2, Settled(window).FindAll(".cc-style img").Count));
+        Assert.Equal(["Modern", "Show"], Settled(window).FindAll(".cc-frames > .cc-styles .cc-style").Select(s => s.TextContent.Trim()));
 
         Do(window, () => Settled(window).Find(".cc-more summary"), e => e.Click());
-        window.WaitForAssertion(() => Assert.Equal(2, Settled(window).FindAll(".cc-style img").Count));
+        window.WaitForAssertion(() => Assert.Equal(4, Settled(window).FindAll(".cc-style img").Count));
+        Do(window, () => Button(window, "Edit frame"), e => e.Click());
+        Assert.Empty(Settled(window).FindAll(".cc-style"));
+    }
+
+    [Fact]
+    public void Only_a_new_card_has_a_text_box_beside_it()
+    {
+        var window = Open();
+        Do(window, () => Settled(window).Find(".cc-rules textarea"), e => e.Input("{T}: Add {G}."));
+        Assert.Equal("{T}: Add {G}.", FaceIn(window).RulesText);
+        Assert.Contains("{T}: Add {G}.", Part(window, "Rules").GetAttribute("aria-label"));
+        Assert.Empty(Settled(OpenCard()).FindAll(".cc-rules"));
+    }
+
+    [Fact]
+    public void The_glossary_shows_what_to_type_for_every_symbol()
+    {
+        var window = OpenCard();
+        Assert.Empty(Settled(window).FindAll(".glossary"));
+        Do(window, () => Button(window, "Glossary"), e => e.Click());
+        var all = SymbolGlossary.Groups.Sum(g => g.Symbols.Count);
+        window.WaitForAssertion(() => Assert.Equal(all, Settled(window).FindAll(".glossary img").Count));
+        Assert.Contains("{W/U}White or blue", string.Concat(Settled(window).FindAll(".glossary dt, .glossary dd").Select(e => e.TextContent)));
+        Do(window, () => Settled(window).Find("[aria-label='Close the glossary']"), e => e.Click());
+        Assert.Empty(Settled(window).FindAll(".glossary"));
     }
 
     [Fact]
     public void Frame_and_colour_are_chosen_from_pictures()
     {
         var window = Open();
-        Do(window, () => Settled(window).FindAll(".cc-more summary")[1], e => e.Click());
-        window.WaitForAssertion(() => Assert.Equal(3, Settled(window).FindAll(".cc-style img").Count));
+        ShowFrames(window, others: true);
+        window.WaitForAssertion(() => Assert.Equal(4, Settled(window).FindAll(".cc-style img").Count));
         Do(window, () => Settled(window).FindAll(".cc-style input")[3], e => e.Change("on"));
         Do(window, () => Settled(window).Find("[aria-label=Red]"), e => e.Click());
 

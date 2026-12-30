@@ -4,18 +4,17 @@
 @inject ICustomCardRenderer Renderer
 
 <div class="cc-styles">
-    @foreach (var style in In(StyleGroup.Main))
+    @foreach (var style in Fitting)
     {
         @StyleChoice(style)
     }
 </div>
-@foreach (var (group, name) in MoreStyles)
+@if (Others.ToArray() is { Length: > 0 } others)
 {
-    if (In(group).ToArray() is not { Length: > 0 } styles) continue;
-    <details class="cc-more" open="@_openGroups.Contains(group)">
-        <summary @onclick="() => ToggleGroup(group)" @onclick:preventDefault="true">@name (@styles.Length)</summary>
+    <details class="cc-more" open="@_showsOthers">
+        <summary @onclick="ToggleOthers" @onclick:preventDefault="true">Plain frames, and frames for other kinds of card (@others.Length)</summary>
         <div class="cc-styles">
-            @foreach (var style in styles)
+            @foreach (var style in others)
             {
                 @StyleChoice(style)
             }
@@ -26,10 +25,10 @@
 @code {
     private readonly Dictionary<string, string> _pictures = [];
 
-    // The colour, letters and art each small picture shows.
-    private readonly Dictionary<string, (CardColour, string, string?)> _drawnFor = [];
+    // The face each small picture shows.
+    private readonly Dictionary<string, CustomFace> _drawnFor = [];
     private readonly CancellationTokenSource _closing = new();
-    private bool _isDrawing;
+    private bool _isDrawing, _showsOthers;
 
     // Most of the time goes on downloads, so a few go on together.
     private const int AtOnce = 3;
@@ -38,38 +37,23 @@
     [Parameter] public EventCallback<CustomFace> FaceChanged { get; set; }
 
     // A frame no longer offered stays for a card that uses it.
-    private IEnumerable<FrameStyleInfo> Styles => Renderer.Styles.Where(s => !s.IsRetired || s.Id == Face.Style).OrderByDescending(s => s.IsReal);
+    private IEnumerable<FrameStyleInfo> Styles => Renderer.Styles.Where(s => !s.IsRetired || s.Id == Face.Style).OrderByDescending(s => s.IsReal).ThenBy(s => s.IsShowcase);
+    private IEnumerable<FrameStyleInfo> Fitting => Styles.Where(Fits);
+    private IEnumerable<FrameStyleInfo> Others => Styles.Where(s => !Fits(s));
 
-    private enum StyleGroup { Main, Showcase, Kinds, Plain }
+    private bool Fits(FrameStyleInfo style) => style.IsReal && (style.OnlyFor is not { } kind || kind == FrameStyleIds.For(Face)) && Renderer.Suits(Face, style.Id);
 
-    private static readonly (StyleGroup, string)[] MoreStyles =
-        [(StyleGroup.Showcase, "Showcase frames"), (StyleGroup.Kinds, "Frames for planeswalkers, sagas and tokens"), (StyleGroup.Plain, "Plain frames")];
+    /// <summary>The name to show. Some of the app's own frames share one with a real one.</summary>
+    public static string NameOf(FrameStyleInfo style, ICustomCardRenderer renderer) =>
+        !style.IsReal && renderer.Styles.Any(s => s.IsReal && s.Name == style.Name) ? $"{style.Name} (plain)" : style.Name;
 
-    // Only open groups are drawn, as each real frame has to be downloaded.
-    private readonly HashSet<StyleGroup> _openGroups = [StyleGroup.Main];
-
-    private IEnumerable<FrameStyleInfo> In(StyleGroup group) => Styles.Where(s => GroupOf(s) == group);
-
-    private StyleGroup GroupOf(FrameStyleInfo style) => style switch
-    {
-        { IsReal: false } => StyleGroup.Plain,
-        { OnlyFor: { } kind } => kind == FrameStyleIds.For(Face) ? StyleGroup.Main : StyleGroup.Kinds,
-        { IsShowcase: true } => StyleGroup.Showcase,
-        _ => StyleGroup.Main,
-    };
-
-    protected override void OnInitialized()
-    {
-        if (Styles.FirstOrDefault(s => s.Id == Face.Style) is { } style)
-            _openGroups.Add(GroupOf(style));
-    }
+    protected override void OnInitialized() => _showsOthers = !Fitting.Any(s => s.Id == Face.Style);
 
     protected override void OnParametersSet() => _ = DrawAsync();
 
-    private void ToggleGroup(StyleGroup group)
+    private void ToggleOthers()
     {
-        if (!_openGroups.Remove(group))
-            _openGroups.Add(group);
+        _showsOthers = !_showsOthers;
         _ = DrawAsync();
     }
 
@@ -81,7 +65,7 @@
                 <img src="@picture" alt="" />
             }
         </span>
-        @NameOf(style)
+        @NameOf(style, Renderer)
     </label>;
 
     private async Task DrawAsync()
@@ -103,15 +87,14 @@
 
         async Task DrawSomeAsync()
         {
-            // Worked out each time, so a new colour or a group just opened is seen to at once.
-            while (Styles.FirstOrDefault(s => _openGroups.Contains(GroupOf(s)) && (!_drawnFor.TryGetValue(s.Id, out var had) || had != Look())) is { } style)
+            // Worked out each time, so a change to the card is seen to at once.
+            while ((_showsOthers ? Styles : Fitting).FirstOrDefault(s => !_drawnFor.TryGetValue(s.Id, out var had) || had != In(s)) is { } style)
             {
-                var look = Look();
-                _drawnFor[style.Id] = look;
+                var face = _drawnFor[style.Id] = In(style);
                 try
                 {
-                    var drawn = await Renderer.DrawAsync(Sample(style.OnlyFor ?? style.Id) with { Style = style.Id, Colour = look.Colour, ManaCost = look.Letters, ArtKey = look.ArtKey }, 60, _closing.Token);
-                    if (_drawnFor[style.Id] == look) // or else a newer one is on its way
+                    var drawn = await Renderer.DrawAsync(face, 80, _closing.Token, isQuick: true);
+                    if (_drawnFor[style.Id] == face) // or else a newer one is on its way
                         _pictures[style.Id] = Text.ImageAddress(drawn.Png);
                 }
                 catch (Exception e) when (e is OutsideServiceException or ImageRejectedException) { } // it can't be downloaded now, but the rest can still be drawn
@@ -119,20 +102,9 @@
             }
         }
 
-        (CardColour Colour, string Letters, string? ArtKey) Look() => (CardColours.For(Face), ManaText.ColoursIn(Face.ManaCost), Face.ArtKey);
+        // Just as it would look: the art as it is, and where the person put it only in the frame it was put in.
+        CustomFace In(FrameStyleInfo style) => style.Id == Face.Style ? Face : Face with { Style = style.Id, Crop = Face.Crop.PutBack() };
     }
-
-    // Some of the app's own frames share a name with a real one.
-    private string NameOf(FrameStyleInfo style) => !style.IsReal && Renderer.Styles.Any(s => s.IsReal && s.Name == style.Name) ? $"{style.Name} (plain)" : style.Name;
-
-    private static CustomFace Sample(string style) => style switch
-    {
-        FrameStyleIds.Planeswalker => new() { Style = style, Name = "Name", TypeLine = "Planeswalker", RulesText = "+1: Rules text.\n−2: Rules text.\n−7: Rules text.", Loyalty = "4" },
-        FrameStyleIds.Saga => new() { Style = style, Name = "Name", TypeLine = "Saga", RulesText = "I — Rules text.\nII — Rules text.\nIII — Rules text." },
-        FrameStyleIds.Land => new() { Style = style, Name = "Name", TypeLine = "Land", RulesText = "{T}: Rules text." },
-        FrameStyleIds.Token => new() { Style = style, Name = "Name", TypeLine = "Token", Power = "1", Toughness = "1" },
-        _ => new() { Style = style, Name = "Name", TypeLine = "Type", RulesText = "Rules text goes here.", Power = "2", Toughness = "2" },
-    };
 
     public void Dispose() => _closing.Cancel();
 }

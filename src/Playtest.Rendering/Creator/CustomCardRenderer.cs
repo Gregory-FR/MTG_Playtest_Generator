@@ -1,3 +1,4 @@
+using Playtest.Core.Cards;
 using Playtest.Core.Creator;
 using Playtest.Core.Images;
 using Playtest.Core.Layout;
@@ -32,18 +33,19 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
 
     public bool Suits(CustomFace face, string style) => _styles.Find(style).Suits(face);
 
-    public int ArtDpi(CustomFace face, int width, int height)
-    {
-        // The set symbol doesn't change the art's area, and may not have been fetched yet.
-        var area = _styles.Find(face.Style).Layout(face with { SetSymbol = "" }, FramePalette.For(face)).Art;
-        return (int)Math.Round(width / face.Crop.Place(width, height, area).Width * ArtGeometry.MmPerInch);
-    }
+    private enum Layers { Joined, Apart, ArtOnly }
 
-    public async Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default, bool isQuick = false)
+    public Task<DrawnCard> DrawAsync(CustomFace face, double dpi, CancellationToken cancel = default, bool isQuick = false) =>
+        DrawAsync(face, dpi, Layers.Joined, isQuick, cancel);
+
+    public Task<DrawnCard> DrawLayersAsync(CustomFace face, double dpi, bool isArtOnly = false, bool isQuick = false, CancellationToken cancel = default) =>
+        DrawAsync(face, dpi, isArtOnly ? Layers.ArtOnly : Layers.Apart, isQuick, cancel);
+
+    private async Task<DrawnCard> DrawAsync(CustomFace face, double dpi, Layers layers, bool isQuick, CancellationToken cancel)
     {
         if (_styles.Find(face.Style).Parts(face) is { Count: > 0 } needed)
             await _parts.PrepareAsync(needed, cancel);
-        return await Task.Run(() => DrawNow(face, dpi, isQuick, cancel), cancel);
+        return await Task.Run(() => DrawNow(face, dpi, layers, isQuick, cancel), cancel);
     }
 
     public async Task<byte[]?> DrawSymbolAsync(string symbol, CancellationToken cancel = default)
@@ -53,52 +55,145 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
         return await Task.Run(() => _parts.Sets.Open(symbol)?.ToPng(height: 48), cancel);
     }
 
-    private DrawnCard DrawNow(CustomFace face, double dpi, bool isQuick, CancellationToken cancel)
+    public async Task<IReadOnlyDictionary<string, byte[]>> DrawTextSymbolsAsync(IReadOnlyCollection<string> codes, CancellationToken cancel = default)
     {
-        const double bleed = ArtGeometry.MpcBleedMm;
-        var all = CardFormat.Standard.WithBleed(bleed);
-        var (width, height) = CardFormat.Standard.PixelSize(bleed, dpi);
-        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Opaque));
-        DrawnCard drawn;
-        using (var canvas = new SKCanvas(bitmap))
+        var sheet = _parts.Symbols;
+        try
         {
-            // One unit is now a millimetre, and 0,0 the card's cut corner.
-            canvas.Scale((float)(width / all.Width), (float)(height / all.Height));
-            canvas.Translate((float)bleed, (float)bleed);
-            var art = _art.Open(face.ArtKey, isPreview: dpi < PreviewBelowDpi);
-            drawn = Draw(canvas, face, art, isQuick, cancel);
+            await _parts.PrepareAsync([.. codes.Select(sheet.FileFor).OfType<string>()], cancel);
         }
-        cancel.ThrowIfCancellationRequested();
-        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
-        return drawn with { Png = png.ToArray() };
+        catch (OutsideServiceException)
+        {
+            sheet = null; // our own shapes will do
+        }
+        return await Task.Run(() => codes.Distinct().ToDictionary(c => c, c => DrawTextSymbol(c, sheet)), cancel);
     }
 
-    private DrawnCard Draw(SKCanvas canvas, CustomFace face, OpenedArt? art, bool isQuick, CancellationToken cancel)
+    private static byte[] DrawTextSymbol(string code, SymbolSheet? sheet)
+    {
+        const int size = 48;
+        using var bitmap = new SKBitmap((int)Math.Ceiling(size * ManaSymbols.Width(code, sheet)), size);
+        bitmap.Erase(SKColors.Transparent);
+        using (var canvas = new SKCanvas(bitmap))
+            ManaSymbols.Draw(canvas, code, 0, size / 2.0, size, sheet);
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return png.ToArray();
+    }
+
+    public Task<byte[]?> DrawArtAsync(string artKey, CancellationToken cancel = default) => Task.Run(() =>
+    {
+        const double side = 800;
+        if (_art.Open(artKey, isPreview: true) is not { } art) return null;
+        var scale = Math.Min(1, side / Math.Max(art.Image.Width, art.Image.Height));
+        using var bitmap = new SKBitmap(new SKImageInfo(Math.Max(1, (int)(art.Image.Width * scale)), Math.Max(1, (int)(art.Image.Height * scale)), SKColorType.Rgba8888, SKAlphaType.Opaque));
+        using (var pixels = bitmap.PeekPixels())
+            art.Image.ScalePixels(pixels, Shrinking);
+        using var jpeg = bitmap.Encode(SKEncodedImageFormat.Jpeg, 80);
+        return jpeg.ToArray();
+    }, cancel);
+
+    private DrawnCard DrawNow(CustomFace face, double dpi, Layers layers, bool isQuick, CancellationToken cancel)
+    {
+        using var below = new Sheet(dpi, SKAlphaType.Opaque);
+        using var frame = layers == Layers.Apart ? new Sheet(dpi, SKAlphaType.Premul) : null;
+        using var words = layers == Layers.Apart ? new Sheet(dpi, SKAlphaType.Premul) : null;
+        var isArtOnly = layers == Layers.ArtOnly;
+        var art = _art.Open(face.ArtKey, isPreview: dpi < PreviewBelowDpi);
+        var drawn = Draw(below.Canvas, isArtOnly ? null : (frame ?? below).Canvas, isArtOnly ? null : (words ?? below).Canvas, face, art, isQuick, cancel);
+        cancel.ThrowIfCancellationRequested();
+        return drawn with { Png = below.ToPng(), Frame = frame?.ToPng(), Words = words?.ToPng() };
+    }
+
+    // One unit is a millimetre, and 0,0 the card's cut corner.
+    private sealed class Sheet : IDisposable
+    {
+        private readonly SKBitmap _bitmap;
+
+        public Sheet(double dpi, SKAlphaType alpha)
+        {
+            const double bleed = ArtGeometry.MpcBleedMm;
+            var all = CardFormat.Standard.WithBleed(bleed);
+            var (width, height) = CardFormat.Standard.PixelSize(bleed, dpi);
+            _bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, alpha));
+            if (alpha != SKAlphaType.Opaque) _bitmap.Erase(SKColors.Transparent);
+            Canvas = new SKCanvas(_bitmap);
+            Canvas.Scale((float)(width / all.Width), (float)(height / all.Height));
+            Canvas.Translate((float)bleed, (float)bleed);
+        }
+
+        public SKCanvas Canvas { get; }
+
+        public byte[] ToPng()
+        {
+            using var png = _bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            return png.ToArray();
+        }
+
+        public void Dispose()
+        {
+            Canvas.Dispose();
+            _bitmap.Dispose();
+        }
+    }
+
+    private DrawnCard Draw(SKCanvas canvas, SKCanvas? frame, SKCanvas? words, CustomFace face, OpenedArt? art, bool isQuick, CancellationToken cancel)
     {
         var style = _styles.Find(face.Style);
         var colours = FramePalette.For(face);
         var layout = style.Layout(face, colours);
         var text = FaceText.Prepare(face, ref layout);
 
+        var warnings = new List<CardWarning>();
         style.DrawBehindArt(canvas, layout, colours);
-        var placed = art is null ? null : face.Crop.FillsGaps ? DrawWithFilledGaps(canvas, face, art, layout, isQuick, cancel) : DrawArt(canvas, face.Crop, art, layout);
-        style.DrawOverArt(canvas, layout, colours);
-        text.Draw(canvas, colours);
+        PlacedArt? placed = null;
+        var isRough = false;
+        if (art is not null)
+        {
+            var part = face.Crop.IsCut ? Cut(art, face.Crop) : art;
+            var kept = face.Crop.IsAutomatic
+                ? ArtFocus.Of(part.Image).Place(part.Width, part.Height, layout.Art, Seen(layout))
+                : face.Crop.Kept(face.Crop.Place(art.Width, art.Height, layout.Art));
+            if (Covers(kept, layout.Art))
+            {
+                DrawArt(canvas, part, kept, layout);
+            }
+            else
+            {
+                DrawWithFilledGaps(canvas, face, part, kept, layout, isQuick, cancel);
+                isRough = isQuick;
+            }
+            placed = new PlacedArt(layout.Art, face.Crop.Whole(kept)) { Kept = kept };
+            warnings.AddRange(CheckArt(part, kept));
+        }
+        if (frame is not null) style.DrawOverArt(frame, layout, colours);
+        if (words is not null) text.Draw(words, colours);
 
-        var warnings = text.Warnings.ToList();
+        warnings.InsertRange(0, text.Warnings);
         if (art is null)
             warnings.Add(new(CardPart.Art, face.ArtKey is null ? "This card has no art yet." : "The art is missing from this PC's library. Add it again."));
-        else
-            warnings.AddRange(CheckArt(art, placed!, face.Crop.FillsGaps));
-        return new DrawnCard([], text.Regions, warnings) { Art = placed };
+        return new DrawnCard([], text.Regions, warnings) { Art = placed, IsRough = isRough };
     }
 
-    private PlacedArt DrawWithFilledGaps(SKCanvas canvas, CustomFace face, OpenedArt art, FrameLayout layout, bool isQuick, CancellationToken cancel)
+    private static OpenedArt Cut(OpenedArt art, ArtCrop crop)
     {
-        var picture = face.Crop.Place(art.Width, art.Height, layout.Art);
+        var kept = crop.Kept(new RectMm(0, 0, art.Image.Width, art.Image.Height));
+        var (left, top) = ((int)Math.Round(kept.X), (int)Math.Round(kept.Y));
+        var part = new SKRectI(left, top, Math.Max(left + 1, (int)Math.Round(kept.Right)), Math.Max(top + 1, (int)Math.Round(kept.Bottom)));
+        return new OpenedArt(art.Image.Subset(part), Math.Max(1, art.Width * part.Width / art.Image.Width), Math.Max(1, art.Height * part.Height / art.Image.Height));
+    }
+
+    private static bool Covers(RectMm picture, RectMm area)
+    {
+        const double hair = .02;
+        return picture.X <= area.X + hair && picture.Y <= area.Y + hair && picture.Right >= area.Right - hair && picture.Bottom >= area.Bottom - hair;
+    }
+
+    private void DrawWithFilledGaps(SKCanvas canvas, CustomFace face, OpenedArt art, RectMm picture, FrameLayout layout, bool isQuick, CancellationToken cancel)
+    {
         var area = layout.Art with { Height = Math.Max(layout.Art.Bottom, layout.ArtRunsTo ?? 0) - layout.Art.Y };
         // Always from the small copy, so that the print is filled just like the screen.
-        var filling = _gaps.For(face.ArtKey!, _art.Open(face.ArtKey, isPreview: true) ?? art, picture, area, isQuick, cancel);
+        var small = _art.Open(face.ArtKey, isPreview: true);
+        var filling = _gaps.For($"{face.ArtKey} {face.Crop.PutBack()}", small is null ? art : face.Crop.IsCut ? Cut(small, face.Crop) : small, picture, area, isQuick, cancel);
         var sampling = SamplingFor(canvas, art, picture);
         canvas.Save();
         using (var clip = Pen.Facet(layout.Art, layout.ArtCorner))
@@ -112,41 +207,26 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
             EdgeFill.Draw(canvas, filling, art, picture, area, sampling);
             canvas.Restore();
         }
-        return new PlacedArt(layout.Art, picture);
     }
 
     private static SKSamplingOptions SamplingFor(SKCanvas canvas, OpenedArt art, RectMm picture) =>
         picture.Width * canvas.TotalMatrix.ScaleX < art.Image.Width ? Shrinking : Enlarging;
 
-    private static PlacedArt DrawArt(SKCanvas canvas, ArtCrop crop, OpenedArt art, FrameLayout layout)
+    private static void DrawArt(SKCanvas canvas, OpenedArt art, RectMm picture, FrameLayout layout)
     {
-        var focus = crop.IsAutomatic ? ArtFocus.Of(art.Image) : null;
-        var picture = focus?.Place(art.Width, art.Height, layout.Art, Seen(layout)) ?? crop.Place(art.Width, art.Height, layout.Art);
         var sampling = SamplingFor(canvas, art, picture);
         canvas.Save();
         using (var clip = Pen.Facet(layout.Art, layout.ArtCorner))
             canvas.ClipPath(clip, SKClipOperation.Intersect, antialias: true);
+        canvas.DrawImage(art.Image, picture.ToSkia(), sampling);
+        canvas.Restore();
+        if (layout.ArtRunsTo is not { } bottom || bottom <= layout.Art.Bottom) return;
+        // What is left of the picture, then the same upside down, which nobody can tell behind text.
         var toCard = SKMatrix.CreateScale((float)(picture.Width / art.Image.Width), (float)(picture.Height / art.Image.Height))
             .PostConcat(SKMatrix.CreateTranslation((float)picture.X, (float)picture.Y));
-        canvas.DrawImage(art.Image, picture.ToSkia(), sampling);
-        var isCarriedUp = focus is { CanGrowUp: true } && picture.Y > layout.Art.Y;
-        if (isCarriedUp)
-        {
-            // The picture's clear top strip, back and forth, up to the top of the card.
-            using var strip = art.Image.Subset(new SKRectI(0, 0, art.Image.Width, Math.Max(1, (int)(focus!.PlainTop * art.Image.Height))));
-            using var more = strip.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Mirror, sampling, toCard);
-            using var paint = new SKPaint { Shader = more };
-            canvas.DrawRect(new RectMm(layout.Art.X, layout.Art.Y, layout.Art.Width, picture.Y - layout.Art.Y + .05).ToSkia(), paint);
-        }
-        canvas.Restore();
-        if (layout.ArtRunsTo is { } bottom && bottom > layout.Art.Bottom)
-        {
-            // What is left of the picture, then the same upside down, which nobody can tell behind text.
-            using var more = art.Image.ToShader(SKShaderTileMode.Mirror, SKShaderTileMode.Mirror, sampling, toCard);
-            using var paint = new SKPaint { Shader = more };
-            canvas.DrawRect(new RectMm(layout.Art.X, layout.Art.Bottom - .1, layout.Art.Width, bottom - layout.Art.Bottom + .1).ToSkia(), paint);
-        }
-        return new PlacedArt(layout.Art, picture) { IsCarriedUp = isCarriedUp };
+        using var more = art.Image.ToShader(SKShaderTileMode.Mirror, SKShaderTileMode.Mirror, sampling, toCard);
+        using var paint = new SKPaint { Shader = more };
+        canvas.DrawRect(new RectMm(layout.Art.X, layout.Art.Bottom - .1, layout.Art.Width, bottom - layout.Art.Bottom + .1).ToSkia(), paint);
     }
 
     // Where no box covers the art.
@@ -164,19 +244,10 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
         return bottom - top < 10 ? art : new RectMm(left, top, right - left, bottom - top);
     }
 
-    private static IEnumerable<CardWarning> CheckArt(OpenedArt art, PlacedArt placed, bool hasFilledGaps)
+    private static IEnumerable<CardWarning> CheckArt(OpenedArt art, RectMm picture)
     {
-        var dpi = art.Width / placed.Picture.Width * ArtGeometry.MmPerInch;
+        var dpi = art.Width / picture.Width * ArtGeometry.MmPerInch;
         if (dpi < SharpEnoughDpi)
             yield return new(CardPart.Art, $"The art will look soft in print: about {dpi:0} dots per inch, and {SharpEnoughDpi:0} or more is best. Use a larger picture or zoom out.");
-
-        const double hair = .05;
-        var (area, picture) = (placed.Area, placed.Picture);
-        if (hasFilledGaps || picture.X <= area.X + hair && (placed.IsCarriedUp || picture.Y <= area.Y + hair) && picture.Right >= area.Right - hair && picture.Bottom >= area.Bottom - hair)
-            yield break;
-        var card = CardFormat.Standard;
-        yield return new(CardPart.Art, area.X < 0 || area.Y < 0 || area.Right > card.WidthMm || area.Bottom > card.HeightMm
-            ? "The art doesn't reach past the cut edge, so a sliver of frame may show there. Zoom in a little."
-            : "The art doesn't fill its space. Zoom in a little.");
     }
 }

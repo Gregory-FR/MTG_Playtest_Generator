@@ -93,6 +93,11 @@ public sealed class ScryfallArt(ScryfallApi api, ScryfallPictures pictures, IIma
         var style = FrameName(card) is { } frame ? $"{frame} · {printing}" : printing;
         return new ArtOption(new ArtRef(ArtKind.Scryfall, $"{small.AbsoluteUri} {large.AbsoluteUri}", style), style, "Scryfall")
         {
+            Details = string.Join(" · ", new[]
+            {
+                (ScryfallJson.Text(ScryfallJson.FaceNamed(card, askedFor), "artist") ?? ScryfallJson.Text(card, "artist")) is { Length: > 0 } artist ? $"Art by {artist}" : null,
+                ScryfallJson.Text(card, "released_at") is { Length: >= 4 } released ? released[..4] : null,
+            }.OfType<string>()),
             Dpi = width is { } w ? (int)Math.Round(w / (CardFormat.Standard.WidthMm / ArtGeometry.MmPerInch)) : null,
         };
     }

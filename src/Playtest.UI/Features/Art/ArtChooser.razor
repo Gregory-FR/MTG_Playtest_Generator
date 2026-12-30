@@ -8,31 +8,23 @@
 
 @if (_menu is { } menu && Card is { } pressed)
 {
-    <CardMenu @key="_opening" Workspace="Workspace" Card="pressed" X="menu.X" Y="menu.Y" Dropped="menu.Dropped" OnClose="CloseMenuAsync" OnGallery="GalleryFromMenuAsync" OnEdit="EditAsync" />
+    <CardMenu @key="_opening" Name="@pressed.Name" X="menu.X" Y="menu.Y" OnClose="CloseGalleryAsync" OnEdit="EditAsync" />
 }
 else if (_search is not null && Card is { } card)
 {
-    if (_moving is { } moving)
-    {
-        <ArtMover @key="_opening" CardName="@card.Name" Art="moving" OnSave="KeepMovedAsync" OnClose="CloseGalleryAsync" />
-    }
-    else if (IsGalleryOpen)
+    if (IsGalleryOpen)
     {
         <ArtGallery @key="_opening" Card="card" Search="_search" Copies="Copies" CopiesDiffer="Workspace.Project.CopiesHaveDifferentArt(card.Id)"
-                    OnChoose="ChooseAsync" OnClose="CloseGalleryAsync" />
+                    OnChoose="ChooseAsync" OnEdit="EditAsync" OnClose="CloseGalleryAsync" />
     }
     else
     {
         <ArtPopup @key="_opening" @ref="_popup" Card="card" Search="_search" Copies="Copies" AllCopies="_allCopies" AllCopiesChanged="SetAllCopiesAsync"
-                  OnStep="Step" OnGallery="OpenGallery" OnTryFrames="@(Finders.Any(f => f.Handles(AnyFrame)) ? EventCallback.Factory.Create(this, TryFramesAsync) : default)" OnLeaveFrames="LeaveFramesAsync" OnMove="MoveArt"
-                  OnPicture="Workspace.KeepFetchedAsync"
-                  OnFrame="@(OnNeedsFrame.HasDelegate ? EventCallback.Factory.Create<ArtOption>(this, FrameAsync) : default)" />
+                  OnStep="Step" OnGallery="() => IsGalleryOpen = true" OnEdit="EditAsync" OnPicture="Workspace.KeepFetchedAsync" />
     }
 }
 
 @code {
-    private static readonly ArtRef AnyFrame = new(ArtKind.Frame, "", "");
-
     private IJSObjectReference? _script;
     private DotNetObjectReference<ArtChooser>? _self;
     private ArtPopup? _popup;
@@ -40,12 +32,11 @@ else if (_search is not null && Card is { } card)
     private Guid _cardId;
     private Guid _opening;
     private bool _allCopies;
-    private ArtRef? _moving;
 
     // Until the popup has been placed.
     private (double X, double Y, bool ByKeyboard)? _place;
 
-    private (double X, double Y, Func<Task<Stream>>? Dropped)? _menu;
+    private (double X, double Y)? _menu;
 
     // The card whose popup the script is looking after.
     private Guid? _shownFor;
@@ -55,12 +46,8 @@ else if (_search is not null && Card is { } card)
     /// <summary>Another window is open over the sheet.</summary>
     [Parameter] public bool IsBlocked { get; set; }
 
-    /// <summary>The art is already on the card, as plain art.</summary>
-    [Parameter] public EventCallback<(Guid CardId, ArtOption Option, bool AllCopies)> OnNeedsFrame { get; set; }
-
     [Parameter] public EventCallback<Creator.CreateCardStart> OnEdit { get; set; }
 
-    /// <summary>Or the window to move the art, opened from the popup.</summary>
     public bool IsGalleryOpen { get; private set; }
 
     private bool IsPopupOpen => _search is not null && !IsGalleryOpen && Card is not null;
@@ -111,69 +98,44 @@ else if (_search is not null && Card is { } card)
     }
 
     [JSInvokable]
-    public void OpenMenu(string cardId, double x, double y) => OpenMenu(cardId, x, y, null);
-
-    /// <summary>The picture is null if it wasn't a file, such as one dragged off some web pages.</summary>
-    [JSInvokable]
-    public void DropPicture(string cardId, double x, double y, IJSStreamReference? picture) => OpenMenu(cardId, x, y, async () =>
-        picture is null ? throw new OutsideServiceException("That wasn't a picture file. Save the picture to this PC first, then drop it here.")
-        : picture.Length > ImageLimits.Default.MaxFileBytes ? throw new ImageRejectedException(ImageRejection.FileTooLarge)
-        : await picture.OpenReadStreamAsync(ImageLimits.Default.MaxFileBytes));
-
-    private void OpenMenu(string cardId, double x, double y, Func<Task<Stream>>? dropped)
+    public void OpenMenu(string cardId, double x, double y)
     {
-        if (IsBlocked || IsGalleryOpen || !Guid.TryParse(cardId, out var id)) return;
-        Forget();
-        (_cardId, _opening, _menu) = (id, Guid.NewGuid(), (x, y, dropped));
+        if (!Take(cardId)) return;
+        _menu = (x, y);
         StateHasChanged();
     }
 
-    private Task CloseMenuAsync() => CloseGalleryAsync(); // also puts the focus back on the card
+    /// <summary>The picture is null if it wasn't a file, such as one dragged off some web pages.</summary>
+    [JSInvokable]
+    public Task DropPicture(string cardId, string name, IJSStreamReference? picture) => !Take(cardId) ? Task.CompletedTask : EditAsync(async () =>
+        picture is null ? throw new OutsideServiceException("That wasn't a picture file. Save the picture to this PC first, then drop it here.")
+        : picture.Length > ImageLimits.Default.MaxFileBytes ? throw new ImageRejectedException(ImageRejection.FileTooLarge)
+        : await picture.OpenReadStreamAsync(ImageLimits.Default.MaxFileBytes), name);
 
-    private async Task GalleryFromMenuAsync()
+    private bool Take(string cardId)
     {
-        if (Card is not { } card) return;
+        if (IsBlocked || IsGalleryOpen || !Guid.TryParse(cardId, out var id)) return false;
         Forget();
-        IsGalleryOpen = true;
-        await SearchAsync(card);
+        (_cardId, _opening, _allCopies) = (id, Guid.NewGuid(), false);
+        return true;
     }
 
-    private Task EditAsync(Creator.CreateCardStart start)
+    private Task EditAsync() => EditAsync(null, null);
+
+    private Task EditAsync(Func<Task<Stream>>? picture, string? name)
     {
+        if (Card is not { } card) return Task.CompletedTask;
         Forget();
-        return OnEdit.InvokeAsync(start);
+        return OnEdit.InvokeAsync(new Creator.CreateCardStart { Card = card, AllCopies = _allCopies, Picture = picture, PictureName = name });
     }
 
-    private async Task<ArtSearch> SearchAsync(CardEntry card)
+    private async Task SearchAsync(CardEntry card)
     {
         _search?.Dispose();
         Cleanup.IsChoosing = true;
         var search = _search = new ArtSearch(Finders, card.Name, card.Art, () => InvokeAsync(StateHasChanged));
         StateHasChanged();
         await search.RunAsync();
-        return search;
-    }
-
-    // Frames are drawn around the art the card had when the search began.
-    private bool IsOutOfDate(CardEntry card) =>
-        card.Art is { Kind: ArtKind.Scryfall } art && !art.IsSameArt(_search?.Start);
-
-    private async Task TryFramesAsync()
-    {
-        if (Card is not { } card || _search is not { } search) return;
-        if (search.IsBusy || IsOutOfDate(card))
-            search = await SearchAsync(card);
-        if (search != _search || IsGalleryOpen) return; // moved on meanwhile
-        if (search.Options.FirstOrDefault(o => o.Art.Kind == ArtKind.Frame) is { } first)
-            await UseAsync(first.Art, _allCopies, MergeKey);
-    }
-
-    private async Task LeaveFramesAsync()
-    {
-        if (_search is not { } search) return;
-        var back = search.Start is { Kind: not ArtKind.Frame } start ? start : search.Options.FirstOrDefault(o => o.Art.Kind != ArtKind.Frame)?.Art;
-        if (back is not null)
-            await UseAsync(back, _allCopies, MergeKey);
     }
 
     [JSInvokable]
@@ -201,21 +163,6 @@ else if (_search is not null && Card is { } card)
             await UseAsync(art, allCopies: true, MergeKey);
     }
 
-    private async Task OpenGallery()
-    {
-        IsGalleryOpen = true;
-        if (Card is { } card && IsOutOfDate(card))
-            await SearchAsync(card);
-    }
-
-    private void MoveArt() => (_moving, IsGalleryOpen) = (Card?.Art, Card?.Art is not null);
-
-    private async Task KeepMovedAsync(ArtRef art)
-    {
-        await UseAsync(art, _allCopies, mergeKey: null);
-        await CloseGalleryAsync();
-    }
-
     private async Task CloseGalleryAsync()
     {
         Forget();
@@ -226,14 +173,8 @@ else if (_search is not null && Card is { } card)
     {
         await UseAsync(choice.Option.Art, choice.AllCopies, mergeKey: null);
         await CloseGalleryAsync();
-        if (choice.Option.NeedsFrame)
-            await OnNeedsFrame.InvokeAsync((_cardId, choice.Option, choice.AllCopies));
-    }
-
-    private Task FrameAsync(ArtOption option)
-    {
-        Forget();
-        return OnNeedsFrame.InvokeAsync((_cardId, option, _allCopies));
+        _allCopies = choice.AllCopies;
+        if (choice.Option.NeedsFrame) await EditAsync(); // closing it leaves the plain art on the card
     }
 
     private Task UseAsync(ArtRef art, bool allCopies, string? mergeKey)
@@ -247,7 +188,7 @@ else if (_search is not null && Card is { } card)
     private void Forget()
     {
         _search?.Dispose();
-        (_search, IsGalleryOpen, _moving, _place, _menu) = (null, false, null, null, null);
+        (_search, IsGalleryOpen, _place, _menu) = (null, false, null, null);
         Cleanup.IsChoosing = false;
     }
 

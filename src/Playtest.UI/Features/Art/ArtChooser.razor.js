@@ -128,7 +128,6 @@ function down(e) {
     const card = cardAt(e.target)?.dataset.card;
     if (card && e.button === 2) return; // the menu comes next
     if (card && !e.target.closest(".remove")) {
-        flip.spin(cardAt(e.target));
         if (card !== openCard) tell("OpenPopup", card, e.clientX, e.clientY, false);
     } else if (popup) {
         tell("ClosePopup");
@@ -171,7 +170,7 @@ function drop(e) {
     clearTimeout(openTimer);
     const file = e.dataTransfer?.files[0];
     // Only the bytes, which are checked like any other picture.
-    tell("DropPicture", card.dataset.card, e.clientX, e.clientY, file?.size ? DotNet.createJSStreamReference(file) : null);
+    tell("DropPicture", card.dataset.card, file?.name ?? "", file?.size ? DotNet.createJSStreamReference(file) : null);
 }
 
 function key(e) {
@@ -190,7 +189,6 @@ function key(e) {
     if (e.key === "Enter" && e.target instanceof Element && e.target.matches("[data-card]")) {
         e.preventDefault();
         const box = e.target.getBoundingClientRect();
-        flip.spin(e.target);
         tell("OpenPopup", e.target.dataset.card, box.right - gap, box.top + box.height / 3, true);
     }
 }

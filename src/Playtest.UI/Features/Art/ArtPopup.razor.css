@@ -16,8 +16,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
     .art-popup { animation: popup-in .16s ease-out; }
-    .art-popup .art-frame { perspective: 40rem; }
-    .art-popup ::deep .art-picture { animation: picture-in .28s ease-out; }
+    .art-popup ::deep .art-picture { animation: picture-in .16s ease-out; }
 }
 @keyframes popup-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
-@keyframes picture-in { from { transform: rotateY(-80deg); } }
+@keyframes picture-in { from { opacity: .3; } }

@@ -9,7 +9,10 @@ public sealed record ArtOption(ArtRef Art, string Style, string Source)
     /// <summary>At card size. Null if unknown.</summary>
     public int? Dpi { get; init; }
 
-    /// <summary>Choosing it opens the card creator.</summary>
+    /// <summary>More about it, such as the artist or the file's name.</summary>
+    public string? Details { get; init; }
+
+    /// <summary>Choosing it opens the card editor.</summary>
     public bool NeedsFrame { get; init; }
 }
 
@@ -23,8 +26,8 @@ public interface IArtFinder
 
     Task<IReadOnlyList<ArtOption>> FindAsync(string cardName, CancellationToken cancel = default);
 
-    /// <summary>For a finder whose choices depend on the art the card has now.</summary>
-    Task<IReadOnlyList<ArtOption>> FindAsync(string cardName, ArtRef? current, CancellationToken cancel = default) => FindAsync(cardName, cancel);
+    /// <summary>The same as it would be offered, or null if it isn't known any more.</summary>
+    Task<ArtOption?> DescribeAsync(ArtRef art, CancellationToken cancel = default) => Task.FromResult<ArtOption?>(null);
 
     /// <summary>Returns the art with <see cref="ArtRef.PreviewKey"/> filled in.</summary>
     /// <exception cref="OutsideServiceException">The service can't be reached.</exception>

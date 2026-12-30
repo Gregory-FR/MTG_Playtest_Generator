@@ -31,13 +31,6 @@ public sealed partial class ScryfallSets(ScryfallApi api, IReadOnlySet<string> f
     public async Task<string> ForAsync(string printed, CancellationToken cancel = default) =>
         SetRarity.Split(printed) is var (set, rarity) && set.Length > 0 ? $"{await IconAsync(set, cancel)}-{rarity}" : "";
 
-    public async Task<string?> OfArtAsync(ArtRef art, CancellationToken cancel = default)
-    {
-        if (FrameKey.Read(art)?.Art.SetSymbol is { Length: > 0 } chosen) return chosen;
-        if (ScryfallArt.PrintingOf(art) is not { } printing) return null;
-        return await api.GetAsync($"cards/{printing:D}", ScryfallJson.SetSymbol, cancel) is { Length: > 0 } printed ? await ForAsync(printed, cancel) : null;
-    }
-
     public async Task<IReadOnlyList<SetSymbolChoice>> ListAsync(CancellationToken cancel = default)
     {
         var sets = await SetsAsync(null, cancel) ?? throw new OutsideServiceException("The list of sets can't be reached. Check your internet connection and try again.");

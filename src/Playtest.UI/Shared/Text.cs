@@ -12,6 +12,8 @@ internal static class Text
 
     public static string Cards(int count) => count == 1 ? "1 card" : $"{count} cards";
 
+    public static string Arts(int count) => count == 1 ? "1 art" : $"{count} arts";
+
     // SVG needs a full stop whatever the PC's region.
     public static string Svg(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
 

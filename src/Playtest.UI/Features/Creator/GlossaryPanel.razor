@@ -1,0 +1,48 @@
+@implements IDisposable
+@inject ICustomCardRenderer Renderer
+
+<section class="glossary" aria-label="Symbol glossary">
+    <header>
+        <h3>Symbol glossary</h3>
+        <button type="button" class="icon" aria-label="Close the glossary" @onclick="OnClose">×</button>
+    </header>
+    <p class="hint">Type these in the rules text or the mana cost, brackets included.</p>
+    @foreach (var (title, symbols) in SymbolGlossary.Groups)
+    {
+        <h4>@title</h4>
+        <dl>
+            @foreach (var (code, name) in symbols)
+            {
+                <div class="@(code.Length > 8 ? "long" : "")" @key="code">
+                    <span class="glossary-picture">
+                        @if (_pictures.GetValueOrDefault(code) is { } picture)
+                        {
+                            <img src="@picture" alt="" />
+                        }
+                    </span>
+                    <dt>@($"{{{code}}}")</dt>
+                    <dd>@name</dd>
+                </div>
+            }
+        </dl>
+    }
+</section>
+
+@code {
+    private readonly CancellationTokenSource _closing = new();
+    private IReadOnlyDictionary<string, string> _pictures = new Dictionary<string, string>();
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var drawn = await Renderer.DrawTextSymbolsAsync([.. SymbolGlossary.Groups.SelectMany(g => g.Symbols).Select(s => s.Code)], _closing.Token);
+            _pictures = drawn.ToDictionary(d => d.Key, d => Text.ImageAddress(d.Value));
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or InvalidDataException or UnauthorizedAccessException) { } // the names say enough
+    }
+
+    public void Dispose() => _closing.Cancel();
+}

@@ -71,6 +71,10 @@ public sealed class DriveArtFinderTests : IDisposable
         Assert.Equal([true, true, false], options.Select(o => o.NeedsFrame));
         Assert.Equal(["My paintings", "My paintings", "My cards"], options.Select(o => o.Source));
         Assert.Equal("Neon", options[2].Style);
+        var finder = await StartWithBoth();
+        var found = await finder.DescribeAsync(options[2].Art, Cancel);
+        Assert.Equal(("My cards", options[2].Details, false), (found!.Source, found.Details, found.Details!.Length == 0));
+        Assert.Null(await finder.DescribeAsync(new ArtRef(ArtKind.Drive, "unknown", ""), Cancel));
         Assert.Empty(_web.Requests);
     }
 

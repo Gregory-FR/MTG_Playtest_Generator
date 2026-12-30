@@ -63,17 +63,4 @@ public sealed class ScryfallSetsTests : IDisposable
         Assert.Equal([("fin", "Final Fantasy"), ("fnm", "Friday Night Magic")], list.Select(c => (c.Code, c.Name)));
         Assert.Contains("Final Fantasy Promos", list[0].Names);
     }
-
-    [Fact]
-    public async Task Art_tells_which_printings_symbol_a_card_wears()
-    {
-        const string id = "8a5d85d7-b8d4-4f2a-9f3c-4c5f6a7b8c9d";
-        var web = new FakeWeb(r => r.RequestUri!.AbsolutePath == $"/cards/{id}"
-            ? FakeScryfall.Json(new { name = "Terra", set = "pfin", rarity = "mythic", released_at = "2025-06-13" })
-            : FakeScryfall.Json(new { data = new[] { new { code = "pfin", icon_svg_uri = "https://svgs.scryfall.io/sets/fin.svg" } } }));
-        var sets = Sets(web);
-        Assert.Equal("fin-m", await sets.OfArtAsync(new ArtRef(ArtKind.Scryfall, $"https://cards.scryfall.io/grid/front/8/a/{id}.webp https://cards.scryfall.io/png/front/8/a/{id}.png", "S"), Cancel));
-        Assert.Null(await sets.OfArtAsync(new ArtRef(ArtKind.Drive, "file", "S"), Cancel));
-        Assert.Equal("", await sets.ForAsync("", Cancel));
-    }
 }

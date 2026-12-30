@@ -41,11 +41,10 @@ public class ArtCropTests
 
         var far = new ArtCrop(2).Drag(9999, -9999, new(Area, before));
         var stopped = far.Place(1000, 1000, Area);
-        Assert.Equal(Area.X, stopped.X, 6);
-        Assert.Equal(Area.Bottom, stopped.Bottom, 6);
+        Assert.True(stopped.X < Area.Right - 5 && stopped.Bottom > Area.Y + 5);
 
         // Coming back responds at once, however far past the edge the pointer went.
-        Assert.Equal(Area.X - 1, far.Drag(-1, 0, new(Area, stopped)).Place(1000, 1000, Area).X, 6);
+        Assert.Equal(stopped.X - 1, far.Drag(-1, 0, new(Area, stopped)).Place(1000, 1000, Area).X, 6);
     }
 
     [Fact]
@@ -56,13 +55,13 @@ public class ArtCropTests
 
         var placed = new ArtCrop(double.NaN, double.PositiveInfinity, -5).Place(100, 100, Area);
         Assert.True(double.IsFinite(placed.X) && double.IsFinite(placed.Y) && placed.Width > 0);
-        Assert.Equal(Area.Y, placed.Y, 6);
+        Assert.True(placed.Y < Area.Bottom);
     }
 
     [Fact]
-    public void Art_with_filled_gaps_goes_past_the_edges_but_never_out_of_reach()
+    public void Art_goes_past_the_edges_but_never_out_of_reach()
     {
-        var free = new ArtCrop { FillsGaps = true };
+        var free = ArtCrop.Default;
         var start = free.Place(1000, 1000, Area);
         Assert.Equal(ArtCrop.Default.Place(1000, 1000, Area), start);
 
@@ -75,7 +74,6 @@ public class ArtCropTests
                 var far = (free with { Zoom = zoom }).Drag(dx, dy, new(Area, start)).Place(1000, 1000, Area);
                 Assert.True(Math.Min(far.Right, Area.Right) - Math.Max(far.X, Area.X) > 2 && Math.Min(far.Bottom, Area.Bottom) - Math.Max(far.Y, Area.Y) > 2);
             }
-        Assert.Equal(ArtCrop.MinFilledZoom, free.ZoomBy(.0001).Zoom);
     }
 
     [Fact]
@@ -92,5 +90,34 @@ public class ArtCropTests
         Assert.Equal(placed.Width, again.Width, 6);
         Assert.Same(byHand, byHand.ByHand(new(Area, placed)));
         Assert.Same(ArtCrop.Automatic, ArtCrop.Automatic.ByHand(null)); // nothing drawn yet to go by
+    }
+
+    [Fact]
+    public void Each_side_is_cut_by_itself_and_something_always_stays()
+    {
+        var picture = new RectMm(10, 20, 100, 50);
+        var crop = ArtCrop.Automatic.CutTo(ArtSide.Left, .1).CutTo(ArtSide.Bottom, .8);
+        var kept = crop.Kept(picture);
+        Assert.Equal((20, 20, 90, 40), (Math.Round(kept.X, 6), Math.Round(kept.Y, 6), Math.Round(kept.Width, 6), Math.Round(kept.Height, 6)));
+        Assert.Equal(picture.X, crop.Whole(kept).X, 6);
+        Assert.Equal(picture.Height, crop.Whole(kept).Height, 6);
+
+        Assert.True(crop.CutTo(ArtSide.Right, -4).Kept(picture).Width > 4);
+        Assert.False(crop.CutTo(ArtSide.Left, -4).CutTo(ArtSide.Bottom, 4).IsCut);
+        Assert.Equal(crop, (crop with { IsAutomatic = false, Zoom = 3, X = .2 }).PutBack() with { Zoom = crop.Zoom });
+        var damaged = new ArtCrop { CutLeft = double.NaN, CutRight = 7, CutTop = .9, CutBottom = .9 }.Kept(picture);
+        Assert.True(damaged is { Width: > 0, Height: > 0 });
+    }
+
+    [Theory]
+    [InlineData(745, 1040, 0)]
+    [InlineData(816, 1110, 3.175)]
+    public void Only_the_art_of_a_whole_card_is_used(int width, int height, double bleed)
+    {
+        var kept = ArtCrop.OfWholeCard(width, height).Kept(CardFormat.Standard.WithBleed(bleed));
+        Assert.Equal(4.9, kept.X, .2);
+        Assert.Equal(63 - 4.9, kept.Right, .2);
+        Assert.InRange(kept.Y, 9.5, 11);
+        Assert.InRange(kept.Bottom, 48, 49.5);
     }
 }

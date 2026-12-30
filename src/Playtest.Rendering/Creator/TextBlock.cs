@@ -160,7 +160,7 @@ internal sealed class TextBlock
             Finish(i);
             if (symbol is { } found)
             {
-                word.Add(new Piece(found.Code, true, false, (ManaSymbols.Width(found.Code) * Letters.SymbolSize + SymbolGap) * Size));
+                word.Add(new Piece(found.Code, true, false, (ManaSymbols.Width(found.Code, Letters.Symbols) * Letters.SymbolSize + SymbolGap) * Size));
                 start = found.Next;
                 i = found.Next - 1;
             }

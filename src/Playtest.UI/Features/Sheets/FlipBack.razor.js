@@ -16,11 +16,6 @@ export function stop() {
     for (const end of [...turning.values()]) end();
 }
 
-export function spin(card) {
-    const image = card?.querySelector("image");
-    if (image) flip(image, image.getAttribute("href"), image.getAttribute("href"), 0);
-}
-
 const placeOf = (sheet, image) => `${sheet.getAttribute("aria-label")} ${image.getAttribute("x")} ${image.getAttribute("y")}`;
 const isBack = image => image.closest(".back-side") !== null;
 

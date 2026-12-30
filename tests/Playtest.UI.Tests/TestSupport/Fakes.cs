@@ -225,9 +225,11 @@ internal sealed class FakeFinder(ArtKind kind, params ArtOption[] options) : IAr
     public List<string> Pulls { get; } = [];
 
     public static ArtOption Option(ArtKind kind, string key, bool needsFrame = false) =>
-        new(new ArtRef(kind, key, $"Style {key}"), $"Style {key}", "Somewhere") { NeedsFrame = needsFrame };
+        new(new ArtRef(kind, key, $"Style {key}"), $"Style {key}", kind == ArtKind.Drive ? "My Drive" : "Scryfall") { NeedsFrame = needsFrame, Details = $"{key}.png" };
 
     public bool Handles(ArtRef art) => art.Kind == kind;
+
+    public Task<ArtOption?> DescribeAsync(ArtRef art, CancellationToken cancel = default) => Task.FromResult(options.FirstOrDefault(o => o.Art.IsSameArt(art)));
 
     public Task<IReadOnlyList<ArtOption>> FindAsync(string cardName, CancellationToken cancel = default) =>
         Failure is null ? Task.FromResult<IReadOnlyList<ArtOption>>(options) : Task.FromException<IReadOnlyList<ArtOption>>(Failure);
@@ -244,14 +246,6 @@ internal sealed class FakeFinder(ArtKind kind, params ArtOption[] options) : IAr
         Pulls.Add(art.Key);
         if (Hold is not null) await Hold.Task.WaitAsync(cancel);
         return Failure is null ? art with { LibraryKey = Hash("full" + art.Key) } : throw Failure;
-    }
-
-    public ArtRef? LastCurrent { get; private set; }
-
-    public Task<IReadOnlyList<ArtOption>> FindAsync(string cardName, ArtRef? current, CancellationToken cancel = default)
-    {
-        LastCurrent = current;
-        return FindAsync(cardName, cancel);
     }
 
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));

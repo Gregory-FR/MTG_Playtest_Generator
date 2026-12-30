@@ -15,6 +15,9 @@ internal sealed class CardPreview(ICustomCardRenderer renderer, Action<DrawnCard
     private bool _isDrawing;
     private int _subject;
 
+    // Only change with the text and the frame, so moving the art leaves them alone.
+    private (CustomFace For, byte[]? Frame, byte[]? Words)? _over;
+
     // Drops drawings under way, as the window now shows a different face.
     public void Restart()
     {
@@ -36,10 +39,10 @@ internal sealed class CardPreview(ICustomCardRenderer renderer, Action<DrawnCard
                 var (now, subject) = (_next, _subject);
                 _next = null;
                 // Filling gaps well takes a second or two, so that waits until the art lies still.
-                var drawn = await TryAsync(now, isQuick: now.Crop.FillsGaps, default);
+                var drawn = await TryAsync(now, isQuick: true, default);
                 if (subject == _subject)
                     show(drawn);
-                if (!now.Crop.FillsGaps || drawn is null || _next is not null || subject != _subject) continue;
+                if (drawn is not { IsRough: true } || _next is not null || subject != _subject) continue;
 
                 using var stop = _finishing = new CancellationTokenSource();
                 try
@@ -66,7 +69,11 @@ internal sealed class CardPreview(ICustomCardRenderer renderer, Action<DrawnCard
     {
         try
         {
-            return await renderer.DrawAsync(face, Dpi, cancel, isQuick);
+            var over = face with { ArtKey = null, ArtName = null, Crop = ArtCrop.Default };
+            var isArtOnly = _over is { } had && had.For == over;
+            var drawn = await renderer.DrawLayersAsync(face, Dpi, isArtOnly, isQuick, cancel);
+            if (!isArtOnly) _over = (over, drawn.Frame, drawn.Words);
+            return drawn with { Frame = _over?.Frame, Words = _over?.Words };
         }
         catch (Exception e) when (e is OutsideServiceException or ImageRejectedException or IOException or InvalidDataException or UnauthorizedAccessException)
         {

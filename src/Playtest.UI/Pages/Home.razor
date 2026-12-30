@@ -86,7 +86,7 @@
         }
     </footer>
 
-    <ArtChooser @ref="_art" Workspace="Workspace" IsBlocked="_window != Window.None" OnNeedsFrame="AddFrame" OnEdit="start => { _createFrom = start; Show(Window.CreateCard); }" />
+    <ArtChooser @ref="_art" Workspace="Workspace" IsBlocked="_window != Window.None" OnEdit="start => { _createFrom = start; Show(Window.CreateCard); }" />
 
     @switch (_window)
     {
@@ -221,22 +221,6 @@
             _layout = SheetLayout.Create(Workspace.Project.Paper, Workspace.Project.Cutter);
         StateHasChanged();
     });
-
-    // Closing the creator leaves the plain art on the card.
-    private void AddFrame((Guid CardId, Core.Cards.ArtOption Option, bool AllCopies) choice)
-    {
-        if (Workspace.Project.Cards.Find(c => c.Id == choice.CardId) is not { } card) return;
-        _createFrom = new CreateCardStart
-        {
-            CardName = card.Name,
-            Nickname = card.Nickname,
-            RealCardName = card.Name,
-            Art = card.Art is { } art && art.IsSameArt(choice.Option.Art) ? art : choice.Option.Art,
-            ReplaceCardId = card.Id,
-            ReplaceAllCopies = choice.AllCopies,
-        };
-        Show(Window.CreateCard);
-    }
 
     // Doesn't wait for the art, which arrives card by card.
     private async Task ThenFindArt(Func<Task> bringInCards)

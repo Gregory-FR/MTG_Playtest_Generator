@@ -145,14 +145,6 @@ public sealed class RealFrameTests
         Assert.NotNull(sets.Open("new-r"));
     }
 
-    [Theory, MemberData(nameof(Styles))]
-    public void Sharpness_is_known_before_anything_is_fetched(string style)
-    {
-        var face = Face("{G}") with { Style = style };
-        Assert.Equal(Renderer().ArtDpi(face, 626, 457), Renderer().ArtDpi(face with { SetSymbol = "khm-m" }, 626, 457));
-        Assert.Empty(_pack.Fetched);
-    }
-
     [Fact]
     public async Task A_symbol_can_be_drawn_by_itself_for_choosing()
     {

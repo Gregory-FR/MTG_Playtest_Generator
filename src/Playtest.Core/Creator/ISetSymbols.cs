@@ -1,5 +1,3 @@
-using Playtest.Core.Projects;
-
 namespace Playtest.Core.Creator;
 
 /// <summary>A card holds the code with a rarity letter, such as khm-m.</summary>
@@ -15,9 +13,6 @@ public interface ISetSymbols
     /// <summary>The symbol a printing really wears: a promo set, for one, mostly wears another set's.</summary>
     /// <param name="printed">The printing's own set and rarity.</param>
     Task<string> ForAsync(string printed, CancellationToken cancel = default);
-
-    /// <summary>Of the very printing this art shows, or null if the art doesn't tell.</summary>
-    Task<string?> OfArtAsync(ArtRef art, CancellationToken cancel = default);
 }
 
 public static class SetRarity

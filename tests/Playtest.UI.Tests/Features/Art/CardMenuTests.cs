@@ -18,8 +18,6 @@ namespace Playtest.UI.Tests.Features.Art;
 
 public sealed class CardMenuTests : AppTests
 {
-    public CardMenuTests() => Services.AddSingleton<IArtFinder>(new FakeFinder(ArtKind.Frame, FakeFinder.Option(ArtKind.Frame, "f")));
-
     private IRenderedComponent<Home> Start(int copies = 2)
     {
         var screen = Render<Home>();
@@ -32,94 +30,94 @@ public sealed class CardMenuTests : AppTests
 
     private Task OpenMenu(IRenderedComponent<Home> screen) => Ask(screen, (c, id) => c.OpenMenu(id, 10, 10));
 
-    private static IElement Item(IRenderedComponent<Home> screen, string text) =>
-        screen.FindAll(".card-menu button").Single(b => b.TextContent.StartsWith(text, StringComparison.Ordinal));
+    private Task Drop(IRenderedComponent<Home> screen, Dropped? picture) => screen.InvokeAsync(() =>
+        screen.FindComponent<ArtChooser>().Instance.DropPicture(Workspace.Project.Cards[0].Id.ToString(), "C:\\pictures\\me.png", picture));
+
+    private static CustomFace Face(IRenderedComponent<Home> screen) => screen.FindComponent<CardEditor>().Instance.Face;
+
+    private static string CurrentArt(IRenderedComponent<Home> screen) => screen.Find(".cc-now strong").TextContent;
 
     [Fact]
-    public async Task Full_art_goes_on_one_card_or_all_copies_and_undoes_in_one_go()
+    public async Task The_only_choice_opens_the_card_editor()
     {
         var screen = Start();
         await OpenMenu(screen);
-        await Item(screen, "Make it full art").ClickAsync(new());
-        screen.WaitForAssertion(() => Assert.Equal(["full", null], Keys));
-        Assert.NotNull(Workspace.Project.Cards[0].Art!.PreviewKey);
+        Assert.Equal(["Open in card editor"], screen.FindAll(".card-menu button").Select(b => b.TextContent));
+        await screen.InvokeAsync(() => screen.Find(".card-menu button").Click());
+
+        screen.WaitForElement(".cc-picture");
+        Assert.Equal(("Mizzium Mortars", "real-show"), (Face(screen).Name, Face(screen).Style));
+        Assert.Equal(("Edit card", "Art by X (Scryfall)"), (screen.Find("h2").TextContent, CurrentArt(screen)));
         Assert.Empty(screen.FindAll(".card-menu"));
-
-        await screen.InvokeAsync(Workspace.UndoAsync);
-        await OpenMenu(screen);
-        screen.Find(".card-menu input[type=checkbox]").Change(true);
-        await Item(screen, "Make it full art").ClickAsync(new());
-        screen.WaitForAssertion(() => Assert.Equal(["full", "full"], Keys));
-        await screen.InvokeAsync(Workspace.UndoAsync);
         Assert.Equal([null, null], Keys);
     }
 
     [Fact]
-    public async Task My_own_picture_can_be_chosen_from_the_menu()
+    public async Task A_picture_dropped_on_a_card_is_put_on_it_in_the_editor()
     {
         var screen = Start();
-        await OpenMenu(screen);
-        screen.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("my picture", "me.png"));
-        screen.WaitForAssertion(() => Assert.Equal(["own key1", null], Keys));
-        Assert.Equal("my picture", Images.Images["key1"]);
-    }
-
-    [Fact]
-    public async Task A_picture_dropped_on_a_card_becomes_its_art_at_once()
-    {
-        var screen = Start();
-        await Ask(screen, (c, id) => c.DropPicture(id, 10, 10, new Dropped("dropped")));
-        screen.WaitForAssertion(() => Assert.Equal(["own key1", null], Keys));
+        await Drop(screen, new Dropped("dropped"));
+        screen.WaitForAssertion(() => Assert.Equal("key1", Face(screen).ArtKey));
         Assert.Equal("dropped", Images.Images["key1"]);
-        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll(".card-menu")));
-    }
-
-    [Fact]
-    public async Task What_can_not_be_used_is_explained_and_changes_nothing()
-    {
-        var screen = Start();
-        await Ask(screen, (c, id) => c.DropPicture(id, 10, 10, null));
-        screen.WaitForAssertion(() => Assert.Contains("wasn't a picture file", screen.Find(".card-menu .warning").TextContent));
-        Assert.False(Item(screen, "Make it full art").HasAttribute("disabled"));
-
-        await Ask(screen, (c, id) => c.DropPicture(id, 10, 10, new Dropped("x") { Length = ImageLimits.Default.MaxFileBytes + 1 }));
-        screen.WaitForAssertion(() => Assert.DoesNotContain("wasn't", screen.Find(".card-menu .warning").TextContent));
-
-        Images.Reject = ImageRejection.NotAnImage;
-        await Ask(screen, (c, id) => c.DropPicture(id, 10, 10, new Dropped("virus")));
-        screen.WaitForAssertion(() => Assert.Contains(new ImageRejectedException(ImageRejection.NotAnImage).Message, screen.Find(".card-menu").TextContent));
-
-        Remaker.Problem = "No real card";
-        await OpenMenu(screen);
-        await Item(screen, "Make it full art").ClickAsync(new());
-        screen.WaitForAssertion(() => Assert.Contains("No real card", screen.Find(".card-menu .warning").TextContent));
+        screen.WaitForAssertion(() => Assert.Equal("me.png", CurrentArt(screen))); // without its folder
         Assert.Equal([null, null], Keys);
-        Assert.False(Workspace.Project.Cards.Count != 2);
+
+        await screen.InvokeAsync(() => screen.Find(".cc-foot form").Submit());
+        screen.WaitForAssertion(() => Assert.Equal(ArtKind.Custom, Workspace.Project.Cards[0].Art?.Kind));
+        Assert.Null(Workspace.Project.Cards[1].Art);
     }
 
-    [Fact]
-    public async Task Any_card_can_be_opened_in_the_creator_as_it_is()
+    public static TheoryData<string> BadPictures => ["none", "large", "refused"];
+
+    [Theory, MemberData(nameof(BadPictures))]
+    public async Task A_picture_that_cannot_be_used_is_explained_and_changes_nothing(string kind)
     {
+        if (kind == "refused") Images.Reject = ImageRejection.NotAnImage;
         var screen = Start();
-        await OpenMenu(screen);
-        await Item(screen, "Open in the card creator").ClickAsync(new());
-        var start = screen.WaitForComponent<CreateCardWindow>().Instance.Start!;
-        Assert.Equal(("Mizzium Mortars", "real-show", Workspace.Project.Cards[0].Id), (start.Card!.Front.Name, start.Card.Front.Style, start.ReplaceCardId));
-        Assert.Equal("real-show", screen.FindComponent<CardEditor>().Instance.Face.Style);
+        await Drop(screen, kind == "none" ? null : new Dropped("x") { Length = kind == "large" ? ImageLimits.Default.MaxFileBytes + 1 : 1 });
+        var why = kind switch
+        {
+            "none" => "wasn't a picture file",
+            "large" => new ImageRejectedException(ImageRejection.FileTooLarge).Message,
+            _ => new ImageRejectedException(ImageRejection.NotAnImage).Message,
+        };
+        screen.WaitForAssertion(() => Assert.Contains(why, screen.Find(".cc-side .warning").TextContent));
+        Assert.Equal("art", Face(screen).ArtKey);
+        Assert.Equal([null, null], Keys);
     }
 
-    [Fact]
-    public async Task A_card_made_here_keeps_its_own_words_and_goes_back_to_the_creator()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_card_made_here_keeps_its_own_words_and_its_copies(bool all)
     {
         var card = CustomCard.Create() with { Front = new CustomFace { Name = "Mizzium Mortars", RulesText = "My words" } };
         Made.Saved[card.Id] = card;
         var screen = Start();
-        await screen.InvokeAsync(() => Workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, new ArtRef(ArtKind.Custom, card.Id.ToString(), "Made here", "key"))));
-        await Ask(screen, (c, id) => c.DropPicture(id, 10, 10, new Dropped("mine")));
+        await screen.InvokeAsync(() => Workspace.EditAsync(p => p.SetArt(p.Cards[0].Id, new ArtRef(ArtKind.Custom, card.Id.ToString(), "Made here", "key"), allCopies: true)));
+        await OpenMenu(screen);
+        await screen.InvokeAsync(() => screen.Find(".card-menu button").Click());
+        screen.WaitForElement(".cc-picture");
+        Assert.Equal("My words", Face(screen).RulesText);
 
-        var start = screen.WaitForComponent<CreateCardWindow>().Instance.Start!;
-        Assert.Equal(("My words", "key1"), (start.Card!.Front.RulesText, start.Card.Front.ArtKey));
-        Assert.NotEqual(card.Id, start.Card.Id); // other copies may still use the saved one
+        if (all) await screen.InvokeAsync(() => screen.Find(".cc-foot .tick input").Change(true));
+        await screen.InvokeAsync(() => screen.Find(".cc-foot form").Submit());
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll(".cc")));
+        // The copy left alone still has the saved card behind it.
+        Assert.Equal((all, true), (Keys[0] == card.Id.ToString(), Keys[1] == card.Id.ToString()));
+        Assert.Equal(all ? 1 : 2, Made.Saved.Count);
+    }
+
+    [Fact]
+    public async Task A_card_whose_text_is_not_known_opens_with_just_its_name()
+    {
+        Remaker.Problem = "No real card";
+        var screen = Start();
+        await OpenMenu(screen);
+        await screen.InvokeAsync(() => screen.Find(".card-menu button").Click());
+        screen.WaitForElement(".cc-picture");
+        Assert.Contains("No real card", screen.Find(".cc-foot").TextContent);
+        Assert.Equal("Mizzium Mortars", Face(screen).Name);
     }
 
     private sealed class Dropped(string text) : IJSStreamReference
