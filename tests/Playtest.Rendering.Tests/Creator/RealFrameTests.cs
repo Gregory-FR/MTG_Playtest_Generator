@@ -56,6 +56,47 @@ public sealed class RealFrameTests
     }
 
     [Fact]
+    public async Task The_bar_with_the_name_can_be_solid_while_the_strip_below_stays_see_through()
+    {
+        var renderer = new CustomCardRenderer(new FakeLibrary(), new SeeThroughPictures(_pack));
+        var face = Face("{G}") with { Name = "", Nickname = "Home", Style = "real-borderless" };
+        var seen = await renderer.DrawLayersAsync(face, 60, cancel: Cancel);
+        Assert.True(seen.SeeThrough.HasFlag(FramePart.Title | FramePart.RealName | FramePart.TypeLine | FramePart.Text));
+
+        var solid = await renderer.DrawLayersAsync(face with { Solid = FramePart.Title }, 60, cancel: Cancel);
+        Assert.Equal(seen.SeeThrough, solid.SeeThrough);
+        Assert.Equal(255, Alpha(solid, CardPart.Title));
+        foreach (var part in new[] { CardPart.RealName, CardPart.TypeLine, CardPart.Text })
+        {
+            Assert.InRange(Alpha(solid, part), 100, 220);
+            Assert.Equal(Alpha(seen, part), Alpha(solid, part));
+        }
+
+        static int Alpha(DrawnCard card, CardPart part)
+        {
+            using var frame = SKBitmap.Decode(card.Frame);
+            var area = card.AreaOf(part)!.Value;
+            return frame.GetPixel((int)((area.CentreX + 3.175) / 69.35 * frame.Width), (int)((area.CentreY + 3.175) / 94.35 * frame.Height)).Alpha;
+        }
+    }
+
+    private sealed class SeeThroughPictures(FakeFramePack pack) : IFramePack
+    {
+        public IReadOnlySet<string> Names => pack.Names;
+        public Task FetchAsync(IReadOnlyCollection<string> names, CancellationToken cancel = default) => pack.FetchAsync(names, cancel);
+        public string? IconFor(string set) => pack.IconFor(set);
+
+        public byte[] Read(string name)
+        {
+            if (!name.EndsWith(".png", StringComparison.Ordinal)) return pack.Read(name);
+            using var picture = new SKBitmap(63, 88);
+            picture.Erase(SKColors.Green.WithAlpha(128));
+            using var png = picture.Encode(SKEncodedImageFormat.Png, 100);
+            return png.ToArray();
+        }
+    }
+
+    [Fact]
     public async Task Saga_chapters_start_below_the_strip()
     {
         var saga = Face("{R}", "Enchantment — Saga", "I, II — Draw.\nIII — Win.") with { Style = "real-saga", Nickname = "Home" };

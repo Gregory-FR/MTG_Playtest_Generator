@@ -34,6 +34,8 @@ internal sealed class FakeCreatorRenderer : ICustomCardRenderer
     // Whether the frame and the text were left out.
     public List<bool> ArtOnly { get; } = [];
 
+    public FramePart SeeThrough { get; set; }
+
     // Whether a quick drawing says a finer one is worth it.
     public bool IsRough { get; set; }
 
@@ -41,7 +43,7 @@ internal sealed class FakeCreatorRenderer : ICustomCardRenderer
     {
         lock (_drawn) ArtOnly.Add(isArtOnly);
         var drawn = await DrawAsync(face, dpi, cancel, isQuick);
-        return isArtOnly ? drawn : drawn with { Frame = Encoding.UTF8.GetBytes($"frame {face.Style}"), Words = Encoding.UTF8.GetBytes($"text {face.Title}") };
+        return isArtOnly ? drawn : drawn with { Frame = Encoding.UTF8.GetBytes($"frame {face.Style}"), Words = Encoding.UTF8.GetBytes($"text {face.Title}"), SeeThrough = SeeThrough };
     }
     public Task<byte[]?> DrawSymbolAsync(string symbol, CancellationToken cancel = default) => Task.FromResult<byte[]?>(null);
 

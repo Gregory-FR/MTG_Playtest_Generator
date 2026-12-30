@@ -16,7 +16,7 @@ internal sealed class CardPreview(ICustomCardRenderer renderer, Action<DrawnCard
     private int _subject;
 
     // Only change with the text and the frame, so moving the art leaves them alone.
-    private (CustomFace For, byte[]? Frame, byte[]? Words)? _over;
+    private (CustomFace For, byte[]? Frame, byte[]? Words, FramePart SeeThrough)? _over;
 
     // Drops drawings under way, as the window now shows a different face.
     public void Restart()
@@ -72,8 +72,8 @@ internal sealed class CardPreview(ICustomCardRenderer renderer, Action<DrawnCard
             var over = face with { ArtKey = null, ArtName = null, Crop = ArtCrop.Default, InFront = null };
             var isArtOnly = _over is { } had && had.For == over;
             var drawn = await renderer.DrawLayersAsync(face, Dpi, isArtOnly, isQuick, cancel);
-            if (!isArtOnly) _over = (over, drawn.Frame, drawn.Words);
-            return drawn with { Frame = _over?.Frame, Words = _over?.Words };
+            if (!isArtOnly) _over = (over, drawn.Frame, drawn.Words, drawn.SeeThrough);
+            return drawn with { Frame = _over?.Frame, Words = _over?.Words, SeeThrough = _over?.SeeThrough ?? FramePart.None };
         }
         catch (Exception e) when (e is OutsideServiceException or ImageRejectedException or IOException or InvalidDataException or UnauthorizedAccessException)
         {

@@ -103,7 +103,7 @@ public sealed class SavedFormatTests : IDisposable
             Artist = "Me", SetSymbol = "khm-m", Colour = CardColour.Gold, Style = "real-modern", ArtKey = "art", Crop = new ArtCrop(1.5, .25, .75),
         })
         {
-            Back = new CustomFace { Crop = ArtCrop.Automatic, InFront = [new BrushStroke("0.1 0.2", .05)] },
+            Back = new CustomFace { Crop = ArtCrop.Automatic, InFront = [new BrushStroke("0.1 0.2", .05)], Solid = FramePart.Title | FramePart.Text },
         };
         await new JsonCustomCardStore(_folder.Path).SaveAsync(card, Cancel);
         await AssertSaved("""
@@ -153,6 +153,7 @@ public sealed class SavedFormatTests : IDisposable
                   "setSymbol": "",
                   "colour": null,
                   "style": "standard",
+                  "solid": "Title, Text",
                   "artKey": null,
                   "crop": {
                     "zoom": 1,

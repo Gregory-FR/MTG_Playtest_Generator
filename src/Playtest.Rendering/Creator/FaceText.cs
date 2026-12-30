@@ -74,7 +74,7 @@ internal sealed class FaceText
         PrepareSmallPrint();
     }
 
-    public void Draw(SKCanvas canvas, FramePalette colours)
+    public void Draw(SKCanvas canvas, FramePalette colours, FramePart solid)
     {
         if (_realName is { } tab && _face.HasNickname && !_layout.HasNameStrip)
         {
@@ -82,7 +82,7 @@ internal sealed class FaceText
             Pen.Shape(canvas, shape, colours.Deep);
         }
         DrawRows(canvas, colours);
-        DrawStatsBox(canvas, colours);
+        SolidParts.Draw(canvas, solid.HasFlag(FramePart.Stats), () => DrawStatsBox(canvas, colours));
         foreach (var line in _lines)
         {
             for (var i = 0; line.IsEdged && i < 8; i++)
@@ -308,7 +308,7 @@ internal sealed class FaceText
         Pen.Text(canvas, TextRole.Symbol, text, area.CentreX - .4 - width / 2, area.CentreY + size * .35, size, SKColors.White);
     }
 
-    private void DrawStatsBox(SKCanvas canvas, FramePalette colours)
+    public void DrawStatsBox(SKCanvas canvas, FramePalette colours)
     {
         if (_face.Stats.Length == 0) return;
         if (_layout.Real is { } real)

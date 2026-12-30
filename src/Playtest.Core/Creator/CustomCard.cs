@@ -4,6 +4,18 @@ namespace Playtest.Core.Creator;
 
 public enum StatsKind { PowerToughness, Loyalty, Defense }
 
+/// <summary>The boxes of a frame that can be see-through. All else on it is solid.</summary>
+[Flags]
+public enum FramePart
+{
+    None = 0,
+    Title = 1,
+    RealName = 2,
+    TypeLine = 4,
+    Text = 8,
+    Stats = 16,
+}
+
 public sealed record CustomFace
 {
     public const int MaxLineLength = 200;
@@ -32,6 +44,9 @@ public sealed record CustomFace
 
     /// <summary>An unknown one is drawn as the standard frame.</summary>
     public string Style { get; init; } = FrameStyleIds.Standard;
+
+    /// <summary>The parts no art shows through, though it would on the real frame.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public FramePart Solid { get; init; }
 
     /// <summary>In the image library.</summary>
     public string? ArtKey { get; init; }

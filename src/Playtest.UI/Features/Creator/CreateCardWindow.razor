@@ -138,6 +138,16 @@
                             }
                         </div>
                     }
+                    @if (_drawn is { SeeThrough: not FramePart.None } drawn)
+                    {
+                        <div class="cc-solid" role="group" aria-label="Boxes to make solid">
+                            <span class="hint">Make solid:</span>
+                            @foreach (var (part, label) in Boxes.Where(b => drawn.SeeThrough.HasFlag(b.Part)))
+                            {
+                                <button type="button" aria-pressed="@Pressed(Face.Solid.HasFlag(part))" title="Whether the art shows through this box" @onclick="() => Edit(Face with { Solid = Face.Solid ^ part })">@label</button>
+                            }
+                        </div>
+                    }
                 </div>
 
                 @if (Start.Card is null)
@@ -265,6 +275,9 @@
     private int Copies => Start.Card is { } card ? Workspace.Project.CopiesOf(card.Id).Count : 0;
     private ArtCrop Usual => _wholeCard is var (key, crop) && Face.ArtKey == key ? crop : ArtCrop.Automatic;
     private string Treatment => Renderer.Styles.FirstOrDefault(s => s.Id == Face.Style) is { } style ? FramePicker.NameOf(style, Renderer) : "Standard";
+    private static readonly (FramePart Part, string Label)[] Boxes =
+        [(FramePart.Title, "Name"), (FramePart.RealName, "Original name"), (FramePart.TypeLine, "Type line"), (FramePart.Text, "Text box"), (FramePart.Stats, "Corner box")];
+
     private IEnumerable<string> Shown => new[] { _hidesArt ? null : _below, _hidesFrame ? null : _frame, _hidesArt || _brush is not null ? null : _inFront }.OfType<string>();
     private bool HasUnsavedEdits => _card != _saved;
 

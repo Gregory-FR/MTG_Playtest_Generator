@@ -108,32 +108,31 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
     // One unit is a millimetre, and 0,0 the card's cut corner.
     private sealed class Sheet : IDisposable
     {
-        private readonly SKBitmap _bitmap;
-
         public Sheet(double dpi, SKAlphaType alpha)
         {
             const double bleed = ArtGeometry.MpcBleedMm;
             var all = CardFormat.Standard.WithBleed(bleed);
             var (width, height) = CardFormat.Standard.PixelSize(bleed, dpi);
-            _bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, alpha));
-            if (alpha != SKAlphaType.Opaque) _bitmap.Erase(SKColors.Transparent);
-            Canvas = new SKCanvas(_bitmap);
+            Bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, alpha));
+            if (alpha != SKAlphaType.Opaque) Bitmap.Erase(SKColors.Transparent);
+            Canvas = new SKCanvas(Bitmap);
             Canvas.Scale((float)(width / all.Width), (float)(height / all.Height));
             Canvas.Translate((float)bleed, (float)bleed);
         }
 
+        public SKBitmap Bitmap { get; }
         public SKCanvas Canvas { get; }
 
         public byte[] ToPng()
         {
-            using var png = _bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            using var png = Bitmap.Encode(SKEncodedImageFormat.Png, 100);
             return png.ToArray();
         }
 
         public void Dispose()
         {
             Canvas.Dispose();
-            _bitmap.Dispose();
+            Bitmap.Dispose();
         }
     }
 
@@ -168,15 +167,26 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
             placed = new PlacedArt(layout.Art, face.Crop.Whole(kept)) { Kept = kept };
             warnings.AddRange(CheckArt(part, kept));
         }
-        if (frame is not null) style.DrawOverArt(frame, layout, colours);
+        // Only those, as making any other solid would harden its shadows.
+        var seeThrough = frame is not null && (frame != canvas || face.Solid != FramePart.None) ? SeeThrough(style, layout, text, colours) : FramePart.None;
+        var solid = face.Solid & seeThrough;
+        if (frame is not null) SolidParts.DrawFrame(frame, layout, solid, () => style.DrawOverArt(frame, layout, colours));
         if (shown is { } picture && placed is not null && face.InFront is { Count: > 0 } strokes)
             DrawInFront(front, picture, placed, strokes);
-        if (words is not null) text.Draw(words, colours);
+        if (words is not null) text.Draw(words, colours, solid);
 
         warnings.InsertRange(0, text.Warnings);
         if (art is null)
             warnings.Add(new(CardPart.Art, face.ArtKey is null ? "This card has no art yet." : "The art is missing from this PC's library. Add it again."));
-        return new DrawnCard([], text.Regions, warnings) { Art = placed, IsRough = isRough };
+        return new DrawnCard([], text.Regions, warnings) { Art = placed, IsRough = isRough, SeeThrough = seeThrough };
+    }
+
+    private static FramePart SeeThrough(IFrameStyle style, FrameLayout layout, FaceText text, FramePalette colours)
+    {
+        using var sheet = new Sheet(SolidParts.PixelsPerMm * ArtGeometry.MmPerInch, SKAlphaType.Premul);
+        style.DrawOverArt(sheet.Canvas, layout, colours);
+        text.DrawStatsBox(sheet.Canvas, colours);
+        return SolidParts.SeenThrough(layout, sheet.Bitmap);
     }
 
     private static OpenedArt Cut(OpenedArt art, ArtCrop crop)

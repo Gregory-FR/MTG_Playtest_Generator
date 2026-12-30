@@ -301,6 +301,24 @@ public sealed class CreateCardWindowTests : AppTests
     }
 
     [Fact]
+    public void See_through_boxes_are_made_solid_one_by_one()
+    {
+        CreatorRenderer.SeeThrough = FramePart.Title | FramePart.RealName;
+        var window = OpenCard();
+        window.WaitForAssertion(() => Assert.Equal(["Name", "Original name"], window.FindAll(".cc-solid button").Select(b => b.TextContent)));
+
+        // Still offered once only the art was drawn again.
+        Do(window, () => window.Find(".cc-zoom input"), e => e.Input("150"));
+        window.WaitForAssertion(() => Assert.Contains(true, CreatorRenderer.ArtOnly));
+
+        Do(window, () => window.Find(".cc-solid button"), e => e.Click());
+        Assert.Equal(FramePart.Title, FaceIn(window).Solid);
+        Assert.Equal(["true", "false"], window.FindAll(".cc-solid button").Select(b => b.GetAttribute("aria-pressed")));
+        Do(window, () => window.Find(".cc-solid button"), e => e.Click());
+        Assert.Equal(FramePart.None, FaceIn(window).Solid);
+    }
+
+    [Fact]
     public void Art_can_be_painted_in_front_of_the_frame_and_taken_back()
     {
         var window = OpenCard();

@@ -238,6 +238,35 @@ public class CustomCardRendererTests
     }
 
     [Fact]
+    public async Task Each_see_through_box_is_made_solid_on_its_own()
+    {
+        AddArt("art", 2000, 1000); // red, then blue
+        var face = Full with { ArtKey = "art", Style = "borderless", Crop = new(1.4) };
+        var layers = await _renderer.DrawLayersAsync(face, 150, cancel: TestContext.Current.CancellationToken);
+        Assert.True(layers.SeeThrough.HasFlag(FramePart.Title | FramePart.Text));
+
+        var (card, before) = await DrawPixels(face);
+        using var _ = before;
+        using var after = (await DrawPixels(face with { Solid = FramePart.Text })).Pixels;
+        var (title, text) = (card.AreaOf(CardPart.Title)!.Value, card.AreaOf(CardPart.Text)!.Value);
+        // Between the writing and the lower edge, left in red and right in blue.
+        double AcrossText(SKBitmap picture) => Difference(At(picture, text.X + 3, text.Bottom - .8), At(picture, text.X + text.Width * .7, text.Bottom - .8));
+        Assert.True(AcrossText(before) > 10);
+        Assert.True(AcrossText(after) < 4);
+        Assert.Equal(At(before, title.CentreX, title.Bottom - .6), At(after, title.CentreX, title.Bottom - .6));
+        Assert.Equal(At(before, 31, 30), At(after, 31, 30));
+    }
+
+    [Fact]
+    public async Task A_frame_without_see_through_boxes_stays_as_it_is()
+    {
+        AddArt("art", 1200, 1600);
+        var face = Full with { ArtKey = "art" };
+        Assert.Equal(FramePart.None, (await _renderer.DrawLayersAsync(face, 150, cancel: TestContext.Current.CancellationToken)).SeeThrough);
+        Assert.Equal((await Draw(face, 150)).Png, (await Draw(face with { Solid = FramePart.Title | FramePart.Text | FramePart.Stats }, 150)).Png);
+    }
+
+    [Fact]
     public async Task Painted_art_comes_in_front_of_the_frame_and_moves_with_the_picture()
     {
         AddArt("art", 2000, 1000); // red, then blue
