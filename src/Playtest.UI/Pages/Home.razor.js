@@ -45,10 +45,10 @@ export function start(app) {
         const key = e.key.toLowerCase();
         const ctrl = e.ctrlKey || e.metaKey;
         if (ctrl && key === "enter") {
-            const form = e.target instanceof Element ? e.target.closest(".add-panel form") : null;
+            const form = e.target instanceof Element && e.target.matches("input, textarea, .add-panel *") ? e.target.closest("form") : null;
             if (!form) return;
             e.preventDefault();
-            if (!e.repeat) form.requestSubmit();
+            if (!e.repeat && !form.querySelector("[type=submit]:disabled")) form.requestSubmit();
             return;
         }
         // Or the cursor in the box would move too.

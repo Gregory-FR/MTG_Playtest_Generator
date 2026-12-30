@@ -268,9 +268,11 @@
     private async Task<string> CheckAndAdd(IReadOnlyList<Wanted> wanted)
     {
         CardLookup lookup;
+        IReadOnlyDictionary<string, CardInfo> meant;
         try
         {
             lookup = await Database.FindAsync([.. wanted.Select(w => w.Name)], _closed.Token);
+            meant = await Database.FindLikelyAsync(Names, wanted.Select(w => w.Name).Where(n => !lookup.Found.ContainsKey(n)), _closed.Token);
         }
         catch (OutsideServiceException e)
         {
@@ -287,7 +289,7 @@
         var missing = 0;
         foreach (var w in wanted)
         {
-            if (lookup.Found.TryGetValue(w.Name, out var card))
+            if (lookup.Found.TryGetValue(w.Name, out var card) || meant.TryGetValue(w.Name, out card))
             {
                 // Known by its front, as that is what gets printed.
                 found.Add((card.IsDoubleFaced ? card.Faces[0].Name : card.Name, w.Copies));
@@ -305,6 +307,8 @@
             [var one] => $"Added {one.Copies} × {one.Name}.",
             _ => $"Added {Text.Cards(found.Sum(c => c.Copies))}.",
         };
+        if (meant.Count > 0)
+            added += $" Took {string.Join(", ", meant.Take(5).Select(m => $"“{m.Key}” as {m.Value.Name}"))}{(meant.Count > 5 ? $" and {meant.Count - 5} more" : "")}.";
         return missing switch
         {
             0 => added,

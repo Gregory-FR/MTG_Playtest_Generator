@@ -17,6 +17,17 @@ public sealed class CardNameTests
     public void The_likeliest_names_come_first(string typed, string expected) =>
         Assert.Equal(expected, string.Join('|', Index.Best(typed, 8)));
 
+    [Theory]
+    [InlineData("Lightnig Bolt", "Lightning Bolt")]
+    [InlineData("lihgtning blot", "Lightning Bolt")]
+    [InlineData("Lightinng", "Lightning Bolt")]
+    [InlineData("Fierbolt", "Firebolt")]
+    [InlineData("Botl", "Bolt|Boltwing Marauder")]
+    [InlineData("Btl", "")]
+    [InlineData("My own card", "")]
+    public void Small_slips_still_find_the_name(string typed, string expected) =>
+        Assert.Equal(expected, string.Join('|', Index.Best(typed, 8)));
+
     [Fact]
     public void No_more_are_given_than_asked_for() => Assert.Equal(["Bolt", "Boltwing Marauder"], Index.Best("bolt", 2));
 

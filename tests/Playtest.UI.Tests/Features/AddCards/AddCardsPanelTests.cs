@@ -103,6 +103,19 @@ public sealed class AddCardsPanelTests : BunitContext
     }
 
     [Fact]
+    public void A_misspelt_name_becomes_the_top_suggestion_and_says_so()
+    {
+        _cards.Unknown.UnionWith(["Forset", "lightnin", "My own card"]);
+        _names.Index = new(["Forest", "Lightning Bolt", "Lightning Helix"]);
+        var panel = Open();
+        Paste(panel, "2 Forset\n4 Island\n1 lightnin\n1 My own card");
+
+        Assert.Equal([("Forest", 2), ("Island", 4), ("Lightning Bolt", 1)], _added);
+        Assert.Contains("Took “Forset” as Forest, “lightnin” as Lightning Bolt.", Said(panel));
+        Assert.Equal("1 My own card", Assert.Single(panel.FindAll(".fixes input")).GetAttribute("value"));
+    }
+
+    [Fact]
     public void Without_a_connection_cards_can_be_tried_again_or_added_unchecked()
     {
         _cards.IsOffline = true;

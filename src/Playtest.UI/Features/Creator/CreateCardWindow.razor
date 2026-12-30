@@ -4,6 +4,7 @@
 @inject ICustomCardStore Store
 @inject IImageLibrary Library
 @inject ICardDatabase Database
+@inject ICardNames Names
 @inject ISetSymbols SetSymbols
 @inject ICardRemaker Remaker
 @inject IEnumerable<IArtFinder> Finders
@@ -597,7 +598,8 @@
         try
         {
             var found = await Database.FindAsync([name], _closing.Token);
-            if (found.Found.Values.FirstOrDefault() is not { } real)
+            var card = found.Found.Values.FirstOrDefault() ?? (await Database.FindLikelyAsync(Names, [name], _closing.Token)).Values.FirstOrDefault();
+            if (card is not { } real)
             {
                 _lookUpMessage = $"No real card called {name} was found. Check the spelling.";
                 return;

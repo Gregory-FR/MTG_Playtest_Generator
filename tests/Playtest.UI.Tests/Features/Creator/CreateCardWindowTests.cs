@@ -392,6 +392,17 @@ public sealed class CreateCardWindowTests : AppTests
     }
 
     [Fact]
+    public void A_misspelt_real_card_is_taken_from_the_top_suggestion()
+    {
+        Database.Unknown.Add("Lanowar Elfs");
+        ((FakeNames)Services.GetRequiredService<ICardNames>()).Index = new(["Llanowar Elves", "Forest"]);
+        var window = Open();
+        Do(window, () => Settled(window).Find(".cc-side form input"), e => e.Input("Lanowar Elfs"));
+        Do(window, () => Settled(window).Find(".cc-side form"), e => e.Submit());
+        Assert.Contains("Filled in from Llanowar Elves", Settled(window).Find(".cc-side form [role=status]").TextContent);
+    }
+
+    [Fact]
     public void A_real_cards_text_can_be_filled_in_and_never_silently_replaces_typing()
     {
         Database.Unknown.Add("Lanowar Elfs");
