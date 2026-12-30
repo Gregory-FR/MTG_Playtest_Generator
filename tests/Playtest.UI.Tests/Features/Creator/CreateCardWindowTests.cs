@@ -20,7 +20,6 @@ public sealed class CreateCardWindowTests : AppTests
 
     public CreateCardWindowTests()
     {
-        DefaultWaitTimeout = TimeSpan.FromSeconds(10);
         JSInterop.SetupModule("./_content/Playtest.UI/Features/Creator/ArtHandle.razor.js").Setup<double>("startDrag", _ => true).SetResult(500); // 10 pixels per mm of the fake's art
     }
 
