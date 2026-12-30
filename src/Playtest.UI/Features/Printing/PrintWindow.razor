@@ -36,12 +36,6 @@
                     </ul>
                 </div>
             }
-            <label>Print quality
-                <select @bind="_dpi">
-                    <option value="600">Best (600 DPI)</option>
-                    <option value="300">Smaller file (300 DPI)</option>
-                </select>
-            </label>
             <label class="tick"><input type="checkbox" @bind="_backs" @bind:after="Check" /> Add a page of card backs after each sheet</label>
             @if (_backs)
             {
@@ -92,7 +86,6 @@
     private IReadOnlyList<PrintWarning> _warnings = [];
     private string? _message, _measureMessage;
     private bool _failed, _measureFailed, _backs;
-    private int _dpi = (int)SheetOptions.DefaultDpi;
     private double _offsetX, _offsetY;
     private double? _across, _down;
 
@@ -139,7 +132,7 @@
             return;
         }
 
-        var (project, options) = (Project, new SheetOptions { Dpi = _dpi, IncludeBacks = _backs });
+        var (project, options) = (Project, new SheetOptions { IncludeBacks = _backs });
         await Save($"{SafeFileName.From(project.Name, "Playtest cards", 80)}.pdf", (file, progress, cancel) =>
             Printer.WriteSheetsAsync(project, options, file, progress, cancel));
     }

@@ -3,6 +3,7 @@ using System.Windows;
 using Microsoft.AspNetCore.Components.WebView;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
+using Playtest.Core.Export;
 using Playtest.Core.Storage;
 using Playtest.Desktop.Services;
 using Playtest.Services;
@@ -28,8 +29,10 @@ public partial class MainWindow : Window
         Web.BlazorWebViewInitialized += (_, e) => LockDown(e.WebView.CoreWebView2);
         Web.UrlLoading += (_, e) =>
         {
-            // Only our own pages may open.
-            if (e.UrlLoadingStrategy != UrlLoadingStrategy.OpenInWebView)
+            // Only our own pages may open. The one page we link to goes to the person's own browser.
+            if (e.Url.AbsoluteUri == MpcOrder.Address)
+                e.UrlLoadingStrategy = UrlLoadingStrategy.OpenExternally;
+            else if (e.UrlLoadingStrategy != UrlLoadingStrategy.OpenInWebView)
                 e.UrlLoadingStrategy = UrlLoadingStrategy.CancelLoad;
         };
     }

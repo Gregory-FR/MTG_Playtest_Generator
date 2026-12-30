@@ -79,6 +79,21 @@ public class CardRendererTests
     }
 
     [Fact]
+    public async Task A_plain_border_carries_on_without_bringing_back_what_is_inside_it()
+    {
+        // Red begins 2 mm inside the cut line, so mirrored it would come back 2 mm outside.
+        var art = Art(630, 880, c =>
+        {
+            c.Clear(new SKColor(10, 10, 12));
+            Fill(c, SKColors.Red, SKRect.Create(20, 20, 590, 840));
+        });
+        using var result = await Render(art, 3);
+        Assert.Equal(SKColors.Red, result.GetPixel(330, 470));
+        foreach (var (x, y) in new[] { (4, 470), (655, 470), (330, 4), (330, 935) })
+            Assert.Equal(new SKColor(10, 10, 12), result.GetPixel(x, y));
+    }
+
+    [Fact]
     public async Task A_plain_picture_fills_the_card_without_being_squashed()
     {
         // Filling 91 mm of height makes the square in the middle 45.5 mm.

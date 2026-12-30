@@ -265,6 +265,18 @@ public sealed class HomeTests : AppTests
         Assert.Empty(screen.FindAll(".app.dark"));
     }
 
+    [Fact]
+    public void Help_lists_the_shortcuts_and_leads_to_the_steps_for_mpc()
+    {
+        var screen = Render<Home>();
+        var help = screen.Find(".top-bar .info-box");
+        Assert.Contains("Paste a list", help.TextContent);
+        Assert.DoesNotContain("S33", help.TextContent);
+
+        Button(screen, "How to order from MPC").Click();
+        Assert.Contains("S33", screen.Find(".dialog .mpc-steps").TextContent);
+    }
+
     [Theory]
     [InlineData("open", "Open a project")]
     [InlineData("help", "Keyboard shortcuts")]

@@ -21,7 +21,7 @@ public sealed class MpcExporterTests : IDisposable
 
     private Task<IReadOnlyList<MpcFolder>> Export(Project project, bool split = false, IProgress<MpcProgress>? progress = null, CancellationToken? cancel = null) =>
         new MpcExporter(_renderer, _library).ExportAsync(
-            new MpcExportRequest(project, _folder.Path, 300, split), progress, cancel ?? Cancel);
+            new MpcExportRequest(project, _folder.Path, split), progress, cancel ?? Cancel);
 
     private static string[] Fronts(MpcFolder folder) =>
         [.. Directory.GetFiles(Path.Combine(folder.Path, "Fronts")).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal)];
@@ -55,7 +55,7 @@ public sealed class MpcExporterTests : IDisposable
         var project = Project.Create("Deck").AddCards("Forest", 2);
         var exporter = new MpcExporter(new CardRenderer(_library), _library);
 
-        await exporter.ExportAsync(new MpcExportRequest(project, _folder.Path), cancel: Cancel); // 800 DPI unless asked
+        await exporter.ExportAsync(new MpcExportRequest(project, _folder.Path), cancel: Cancel);
 
         var pictures = _folder.Files.Where(f => f.EndsWith(".png", StringComparison.Ordinal)).ToArray();
         Assert.Equal(3, pictures.Length);
@@ -64,6 +64,7 @@ public sealed class MpcExporterTests : IDisposable
             var png = await File.ReadAllBytesAsync(file, Cancel);
             using var decoded = SKBitmap.Decode(png);
             Assert.Equal((2184, 2972), (decoded.Width, decoded.Height));
+            Assert.Equal(2, png[25]); // plain colour, with no see-through layer
             Assert.Equal("pHYs", System.Text.Encoding.ASCII.GetString(png, 37, 4));
             Assert.Equal(31496u, BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(41))); // 800 DPI in dots per metre
         }

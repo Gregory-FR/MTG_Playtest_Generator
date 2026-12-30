@@ -2,9 +2,12 @@
 @using Playtest.Core.Storage
 @inject IMpcExporter Exporter
 @inject IFolderPicker Folders
+@inject FullSizePull Pull
 @implements IDisposable
 
 <Dialog Title="Export for MakePlayingCards" Wide OnClose="Close">
+    <Actions><Info Label="How to order from MakePlayingCards"><MpcSteps Cards="Orders == 1 ? Count : 0" /></Info></Actions>
+    <ChildContent>
     <div class="stack">
         @if (_finished is { } finished)
         {
@@ -21,22 +24,18 @@
             {
                 <p>Each folder is a separate order. Follow these steps once for each, using that folder's number of cards.</p>
             }
-            <ol class="steps">
-                @foreach (var step in MpcOrder.Steps(finished[0].CardCount))
-                {
-                    <li>@step</li>
-                }
-            </ol>
-            <p class="hint">@MpcOrder.WordingNote These steps are also in Checklist.txt.</p>
+            <MpcSteps Cards="finished[0].CardCount" />
+            <p class="hint">These steps are also in Checklist.txt.</p>
             <div class="actions"><button type="button" class="primary" @onclick="OnClose">Close</button></div>
         }
         else if (_cancel is { } running)
         {
-            <p role="status">@(_isChoosing ? "Choose where to put the new folder." : running.IsCancellationRequested ? "Stopping…" : "Making the card pictures. This can take a few minutes.")</p>
+            <p role="status">@(_isChoosing ? "Choose where to put the new folder." : running.IsCancellationRequested ? "Stopping…" : _isPulling ? "Getting the full-size art." : "Making the card pictures. This can take a few minutes.")</p>
             @if (!_isChoosing)
             {
-                <progress max="@_progress.Total" value="@_progress.Done" aria-label="Card pictures made"></progress>
-                <p class="hint">@_progress.Done of @_progress.Total</p>
+                var (done, total) = _isPulling ? (Pull.Done, Pull.Total) : (_progress.Done, _progress.Total);
+                <progress max="@total" value="@done" aria-label="@(_isPulling ? "Full-size art" : "Card pictures made")"></progress>
+                <p class="hint">@done of @total</p>
                 <div class="actions"><button type="button" @onclick="running.Cancel">Cancel export</button></div>
             }
         }
@@ -65,6 +64,14 @@
                     This makes a new folder with <strong>@(Count == 1 ? "1 front" : $"{Count} fronts")</strong>, one shared back
                     (@Workspace.Project.Back.Label) and a checklist. You then upload them on the MakePlayingCards website yourself.
                 </p>
+                @if (Orders == 1)
+                {
+                    <p class="hint">@Room()</p>
+                }
+                @if (_willPull)
+                {
+                    <p class="hint">Full-size art that isn't here yet is downloaded first.</p>
+                }
                 @if (Workspace.Project.Back.IsSameArt(CardBacks.Magic))
                 {
                     <p class="warning">@MpcOrder.BackNote</p>
@@ -76,14 +83,6 @@
                         <label class="tick"><input type="checkbox" @bind="_split" /> Split it into @Orders numbered parts</label>
                     </div>
                 }
-                <label>Picture quality
-                    <select @bind="_dpi">
-                        @foreach (var dpi in MpcOrder.DpiChoices.Reverse())
-                        {
-                            <option value="@dpi">@Describe(dpi)</option>
-                        }
-                    </select>
-                </label>
                 @if (_message is not null)
                 {
                     <p class="warning" role="status">@_message</p>
@@ -95,12 +94,12 @@
             </form>
         }
     </div>
+    </ChildContent>
 </Dialog>
 
 @code {
     private IReadOnlyList<MpcProblem> _problems = [];
-    private bool _exportAnyway, _split, _isChoosing;
-    private int _dpi = MpcOrder.DefaultDpi;
+    private bool _exportAnyway, _split, _isChoosing, _isPulling, _willPull;
     private string? _message;
     private MpcProgress _progress;
     private CancellationTokenSource? _cancel; // set while busy
@@ -113,14 +112,20 @@
 
     private int Orders => MpcOrder.OrdersNeeded(Count);
 
-    protected override void OnInitialized() => _problems = Exporter.Check(Workspace.Project);
-
-    private static string Describe(int dpi) => dpi switch
+    protected override void OnInitialized()
     {
-        800 => "800 DPI, sharpest (largest files)",
-        300 => "300 DPI, the least MakePlayingCards asks for (smallest files)",
-        _ => $"{dpi} DPI",
-    };
+        Pull.Changed += OnPullChanged;
+        _willPull = Pull.IsNeeded;
+        // Small previews are put right on the way, so they are only a problem if that fails.
+        _problems = [.. Exporter.Check(Workspace.Project).Where(p => !_willPull || p.Kind != MpcProblemKind.PreviewOnly)];
+    }
+
+    private string Room()
+    {
+        var size = MpcOrder.DeckSizeFor(Count);
+        var free = size - Count;
+        return $"MakePlayingCards charges by deck size, here \"Up to {size} cards\". " + (free == 0 ? "Your deck fills it exactly." : $"{free} more {(free == 1 ? "card" : "cards")} would fit for the same price.");
+    }
 
     private async Task Export()
     {
@@ -138,6 +143,8 @@
             _isChoosing = false;
             if (folder is null) return;
 
+            if (!await PullAsync(cancel.Token)) return;
+
             _progress = new MpcProgress(0, Count);
             StateHasChanged();
             var progress = new Progress<MpcProgress>(p =>
@@ -146,7 +153,7 @@
                 StateHasChanged();
             });
             _finished = await Exporter.ExportAsync(
-                new MpcExportRequest(Workspace.Project, folder, _dpi, _split), progress, cancel.Token);
+                new MpcExportRequest(Workspace.Project, folder, _split), progress, cancel.Token);
         }
         catch (OperationCanceledException)
         {
@@ -162,12 +169,40 @@
         }
         finally
         {
-            (_cancel, _isChoosing) = (null, false);
+            (_cancel, _isChoosing, _isPulling) = (null, false, false);
         }
     }
+
+    // False if some art couldn't be had and the person hasn't agreed to go on without it.
+    private async Task<bool> PullAsync(CancellationToken cancel)
+    {
+        if (!Pull.IsNeeded) return true;
+        _isPulling = true;
+        StateHasChanged();
+        await using (cancel.Register(Pull.Cancel))
+        {
+            if (Pull.IsRunning) await Pull.RunAsync(); // begun before the last cards were added, perhaps
+            cancel.ThrowIfCancellationRequested();
+            await Pull.RunAsync();
+        }
+        _isPulling = false;
+        cancel.ThrowIfCancellationRequested();
+        if (Pull.Failures.Count == 0) Pull.Close(); // otherwise the banner says why
+
+        (_problems, _willPull) = (Exporter.Check(Workspace.Project), false);
+        if (_problems.Count == 0 || _exportAnyway) return true;
+        _message = "Some full-size art couldn't be downloaded. Try again later, choose other art, or tick \"Export anyway\".";
+        return false;
+    }
+
+    private void OnPullChanged() => InvokeAsync(StateHasChanged);
 
     // A stray click outside the window must not throw away minutes of work.
     private Task Close() => _cancel is null ? OnClose.InvokeAsync() : Task.CompletedTask;
 
-    public void Dispose() => _cancel?.Cancel();
+    public void Dispose()
+    {
+        Pull.Changed -= OnPullChanged;
+        _cancel?.Cancel();
+    }
 }

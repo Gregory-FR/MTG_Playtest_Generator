@@ -19,7 +19,7 @@ public sealed record MpcProblem(string Name, int Count, MpcProblemKind Kind)
 /// <param name="ParentFolder">New folders go inside it. Nothing already there is changed.</param>
 /// <param name="SplitLargeOrder">Allows more cards than one order can hold, as numbered parts.</param>
 public sealed record MpcExportRequest(
-    Project Project, string ParentFolder, int Dpi = MpcOrder.DefaultDpi, bool SplitLargeOrder = false);
+    Project Project, string ParentFolder, bool SplitLargeOrder = false);
 
 public readonly record struct MpcProgress(int Done, int Total);
 

@@ -1,0 +1,12 @@
+<Dialog Title="How to order from MakePlayingCards" Wide OnClose="OnClose">
+    <div class="stack">
+        <p>First press <strong>Order from MPC</strong> here. It makes a folder with every card picture. Then:</p>
+        <MpcSteps Cards="Cards" />
+        <div class="actions"><button type="button" class="primary" @onclick="OnClose">Close</button></div>
+    </div>
+</Dialog>
+
+@code {
+    [Parameter] public int Cards { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+}

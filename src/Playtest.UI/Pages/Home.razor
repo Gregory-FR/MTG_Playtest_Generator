@@ -1,4 +1,5 @@
 @page "/"
+@using Playtest.Core.Export
 @inject Workspace Workspace
 @inject AutoArt Auto
 @inject ArtCleanup Cleanup
@@ -25,6 +26,11 @@
         <button type="button" @onclick="CreateCard"><Icon Name="plus" />Create a card</button>
         <FullSizeButton />
         <button type="button" class="primary" @onclick="() => Show(Window.MpcExport)">Order from MPC</button>
+        <Info Label="Help">
+            <button type="button" @onclick="() => Show(Window.MpcSteps)">How to order from MPC</button>
+            <h3>Keyboard shortcuts</h3>
+            <ShortcutList />
+        </Info>
         <Menu Label="Settings" ButtonClass="round" AtEnd>
             <Button><Icon Name="gear" /></Button>
             <ChildContent>
@@ -80,7 +86,7 @@
     </main>
 
     <footer class="key-bar" aria-label="Keyboard shortcuts">
-        @foreach (var (keys, does) in ShortcutsDialog.Main)
+        @foreach (var (keys, does) in ShortcutList.Main)
         {
             <span><kbd>@keys</kbd> @does</span>
         }
@@ -114,6 +120,9 @@
         case Window.MpcExport:
             <MpcExportWindow Workspace="Workspace" OnClose="Close" />
             break;
+        case Window.MpcSteps:
+            <MpcStepsWindow Cards="@(Workspace.Project.Cards.Count is var cards && cards <= MpcOrder.MaxCards ? cards : 0)" OnClose="Close" />
+            break;
         case Window.PrintPdf:
             <PrintWindow Workspace="Workspace" OnClose="Close" />
             break;
@@ -136,7 +145,7 @@
 @code {
     private const int MinZoom = 40, MaxZoom = 300, ZoomStep = 20;
 
-    private enum Window { None, Open, SaveAs, Rename, PrintSetup, CardBack, UnsavedChanges, CreateCard, Drives, MpcExport, PrintPdf, Shortcuts }
+    private enum Window { None, Open, SaveAs, Rename, PrintSetup, CardBack, UnsavedChanges, CreateCard, Drives, MpcExport, MpcSteps, PrintPdf, Shortcuts }
 
     private Window _window
     {

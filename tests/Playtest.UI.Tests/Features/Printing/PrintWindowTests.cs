@@ -46,11 +46,10 @@ public sealed class PrintWindowTests : BunitContext
         var window = await Open();
         window.Find("input[type=checkbox]").Change(true);
         window.FindAll("input[type=number]")[0].Input("1.5");
-        window.Find("select").Change("300");
         window.Find("form").Submit();
 
         window.WaitForAssertion(() => Assert.Contains("Saved Deck- one.pdf", window.Find("[role=status]").TextContent));
-        Assert.Equal((300, true), (_printer.Options!.Dpi, _printer.Options.IncludeBacks));
+        Assert.Equal((SheetOptions.DefaultDpi, true), (_printer.Options!.Dpi, _printer.Options.IncludeBacks));
         Assert.Equal(1.5, _printer.Project!.Cutter.BackOffsetXMm);
         Assert.Equal(1.5, _settings.Settings.DefaultCutter.BackOffsetXMm);
     }

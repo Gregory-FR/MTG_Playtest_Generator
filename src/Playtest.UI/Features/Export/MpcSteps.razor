@@ -1,0 +1,17 @@
+@using Playtest.Core.Export
+
+<div class="mpc-steps">
+    <p><a href="@MpcOrder.Address" target="_blank" rel="noopener noreferrer">Open the MakePlayingCards page</a></p>
+    <ol>
+        @foreach (var step in MpcOrder.Steps(Cards))
+        {
+            <li>@step</li>
+        }
+    </ol>
+    <p class="hint">@MpcOrder.WordingNote</p>
+</div>
+
+@code {
+    /// <summary>In one order, or 0 to speak of any number.</summary>
+    [Parameter] public int Cards { get; set; }
+}

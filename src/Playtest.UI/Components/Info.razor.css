@@ -1,0 +1,6 @@
+.info { display: inline-flex; }
+.info-box { position: fixed; inset: var(--top) var(--right) auto auto; margin: 0; width: min(35rem, calc(100vw - 1rem)); max-height: calc(100vh - var(--top) - .5rem); overflow: auto; padding: 1rem 1.2rem; color: var(--ink); background: var(--bar) padding-box; border: 7px solid color-mix(in srgb, var(--accent) 32%, transparent); border-radius: 18px; box-shadow: var(--float); font-size: .92rem; font-weight: 400;
+    transform-origin: calc(100% - .8rem) -.6rem; opacity: 0; transform: scale(.08); transition: transform .22s cubic-bezier(.2, .9, .3, 1), opacity .15s, display .22s allow-discrete, overlay .22s allow-discrete; }
+.info-box:popover-open { opacity: 1; transform: none; }
+@starting-style { .info-box:popover-open { opacity: 0; transform: scale(.08); } }
+@media (prefers-reduced-motion: reduce) { .info-box { transition: none; } }

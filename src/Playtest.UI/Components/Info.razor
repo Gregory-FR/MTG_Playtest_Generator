@@ -1,0 +1,21 @@
+@inject IJSRuntime JS
+@* The box is a popover, so no window cuts it off, and the browser closes it on Escape or a click elsewhere. *@
+<span class="info" @ref="_element">
+    <button type="button" class="round" popovertarget="@_id" title="@Label" aria-label="@Label"><Icon Name="info" /></button>
+    <div class="info-box" id="@_id" popover="auto" role="region" aria-label="@Label">@ChildContent</div>
+</span>
+
+@code {
+    private readonly string _id = $"info-{Guid.NewGuid():N}";
+    private ElementReference _element;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await using var script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/Components/Info.razor.js");
+        if (script is not null) await script.InvokeVoidAsync("attach", _element);
+    }
+}

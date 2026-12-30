@@ -1,6 +1,7 @@
 using Bunit;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
+using Playtest.Core.Cards;
 using Playtest.Core.Export;
 using Playtest.Core.Images;
 using Playtest.Core.Projects;
@@ -26,7 +27,7 @@ public sealed class MpcFeatureTests : AppTests
     {
         var screen = Render<Home>();
         if (cards > 0)
-            screen.InvokeAsync(() => Workspace.EditAsync(p => p.AddCards("Forest", cards)));
+            screen.InvokeAsync(() => Workspace.EditAsync(p => (p with { Back = ArtRef.PlainBack }).AddCards("Forest", cards)));
         Button(screen, "Order from MPC").Click();
         return screen;
     }
@@ -50,8 +51,9 @@ public sealed class MpcFeatureTests : AppTests
 
         screen.WaitForAssertion(() => Assert.Contains("Done. 60 cards", screen.Find(".dialog").TextContent));
         Assert.Contains("/chosen/Deck MPC", screen.Find(".path").TextContent);
-        Assert.Contains("enter 60 as the exact number", screen.Find(".steps").TextContent);
-        Assert.Equal((800, false), (_exporter.Request!.Dpi, _exporter.Request.SplitLargeOrder));
+        Assert.Contains("Type in 60 as the number", screen.Find(".dialog > .stack .mpc-steps").TextContent);
+        Assert.False(_exporter.Request!.SplitLargeOrder);
+        Assert.Equal(MpcOrder.Address, screen.Find(".dialog a").GetAttribute("href"));
     }
 
     [Fact]
@@ -66,9 +68,63 @@ public sealed class MpcFeatureTests : AppTests
         Assert.Null(_exporter.Request);
 
         screen.Find(".problems input").Change(true);
-        screen.Find(".dialog select").Change("300");
         screen.Find(".dialog form").Submit();
-        Assert.Equal(300, _exporter.Request!.Dpi);
+        Assert.NotNull(_exporter.Request);
+    }
+
+    private IRenderedComponent<Home> OpenWithPreviews(FakeFinder finder)
+    {
+        Services.AddSingleton<IArtFinder>(finder);
+        _exporter.Problems = null; // worked out from the project
+        var screen = Render<Home>();
+        screen.InvokeAsync(() => Workspace.EditAsync(p => (p with { Back = ArtRef.PlainBack }).AddCards("Forest", 2) is var q ? q.SetArt(q.Cards[0].Id, FakeFinder.Option(ArtKind.Drive, "a").Art, allCopies: true) : p));
+        Button(screen, "Order from MPC").Click();
+        return screen;
+    }
+
+    [Fact]
+    public void Full_size_art_is_fetched_before_the_pictures_are_made()
+    {
+        var drive = new FakeFinder(ArtKind.Drive) { Hold = new TaskCompletionSource() };
+        var screen = OpenWithPreviews(drive);
+        Assert.Empty(screen.FindAll(".problems"));
+        Assert.Contains("downloaded first", screen.Find(".dialog").TextContent);
+
+        screen.Find(".dialog form").Submit();
+        screen.WaitForAssertion(() => Assert.Contains("Getting the full-size art", screen.Find(".dialog [role=status]").TextContent));
+        Assert.Null(_exporter.Request);
+        drive.Hold.SetResult();
+
+        screen.WaitForAssertion(() => Assert.Contains("Done. 2 cards", screen.Find(".dialog").TextContent));
+        Assert.All(_exporter.Request!.Project.Cards, c => Assert.True(c.Art!.IsReadyToPrint));
+        Assert.Contains("a", drive.Pulls);
+        Assert.Empty(screen.FindAll(".pull-banner"));
+    }
+
+    [Fact]
+    public void Art_that_cant_be_fetched_stops_the_export_until_agreed()
+    {
+        var screen = OpenWithPreviews(new FakeFinder(ArtKind.Drive) { Failure = new OutsideServiceException("It's private.") });
+        screen.Find(".dialog form").Submit();
+
+        screen.WaitForAssertion(() => Assert.Contains("couldn't be downloaded", screen.Find(".dialog form [role=status]").TextContent));
+        Assert.Contains("2 × Forest: only a small preview", screen.Find(".problems").TextContent);
+        Assert.Null(_exporter.Request);
+
+        screen.Find(".problems input").Change(true);
+        screen.Find(".dialog form").Submit();
+        screen.WaitForAssertion(() => Assert.NotNull(_exporter.Request));
+    }
+
+    [Fact]
+    public void Fetching_full_size_art_can_be_cancelled()
+    {
+        var screen = OpenWithPreviews(new FakeFinder(ArtKind.Drive) { Hold = new TaskCompletionSource() });
+        screen.Find(".dialog form").Submit();
+        screen.WaitForElement("progress");
+        Button(screen, "Cancel export").Click();
+        screen.WaitForAssertion(() => Assert.Contains("No files were left behind", screen.Find(".dialog form [role=status]").TextContent));
+        Assert.Null(_exporter.Request);
     }
 
     [Fact]
@@ -204,18 +260,19 @@ public sealed class MpcFeatureTests : AppTests
 
     private sealed class PretendExporter : IMpcExporter
     {
-        public IReadOnlyList<MpcProblem> Problems { get; set; } = [];
+        public IReadOnlyList<MpcProblem>? Problems { get; set; } = [];
         public MpcExportRequest? Request { get; private set; }
         public Func<IProgress<MpcProgress>, CancellationToken, Task>? Work { get; set; }
 
-        public IReadOnlyList<MpcProblem> Check(Project project) => Problems;
+        public IReadOnlyList<MpcProblem> Check(Project project) => Problems ??
+            [.. project.Cards.Where(c => c.Art is { IsReadyToPrint: false }).GroupBy(c => c.Name).Select(g => new MpcProblem(g.Key, g.Count(), MpcProblemKind.PreviewOnly))];
 
         public async Task<IReadOnlyList<MpcFolder>> ExportAsync(
             MpcExportRequest request, IProgress<MpcProgress>? progress = null, CancellationToken cancel = default)
         {
             Request = request;
             if (Work is not null) await Work(progress!, cancel);
-            return [new MpcFolder($"{request.ParentFolder}/Deck MPC", request.Project.Cards.Count)];
+            return [new MpcFolder($"{request.ParentFolder}/Deck MPC", Math.Min(request.Project.Cards.Count, MpcOrder.MaxCards))];
         }
     }
 

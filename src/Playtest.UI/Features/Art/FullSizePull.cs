@@ -10,6 +10,7 @@ public sealed class FullSizePull(Workspace workspace, IEnumerable<IArtFinder> fi
 
     private const int AtOnce = 4;
     private CancellationTokenSource? _stop;
+    private Task _run = Task.CompletedTask;
 
     public event Action? Changed;
 
@@ -26,10 +27,11 @@ public sealed class FullSizePull(Workspace workspace, IEnumerable<IArtFinder> fi
 
     public bool IsNeeded => CardsWaiting > 0 || Waiting(workspace.Project.Back);
 
-    public async Task RunAsync()
-    {
-        if (IsRunning) return;
+    /// <summary>Joins a run that is already going.</summary>
+    public Task RunAsync() => IsRunning ? _run : _run = PullAllAsync();
 
+    private async Task PullAllAsync()
+    {
         var project = workspace.Project;
         var wanted = project.Cards.SelectMany(c => new[] { (Art: c.Art, c.Name), (Art: c.Back, c.Name) })
             .Append((Art: project.Back, Name: "Card back"))

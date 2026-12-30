@@ -16,7 +16,7 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
         {
             var all = card.WithBleed(bleedMm);
             var (width, height) = card.PixelSize(bleedMm, dpi);
-            using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+            using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Opaque)); // printers have no use for see-through
             using (var canvas = new SKCanvas(bitmap))
             {
                 // One unit is now a millimetre, and 0,0 the card's cut corner.
@@ -60,7 +60,7 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
                 ((float)card.WidthMm - image.Width * scale) / 2, ((float)card.HeightMm - image.Height * scale) / 2,
                 image.Width * scale, image.Height * scale), Smooth);
         }
-        else if (artBleed < bleedMm)
+        else if (artBleed < bleedMm && !HasPlainBorder(image, card, artBleed))
         {
             // Not enough bleed in the art, so mirror it outwards.
             var toCard = SKMatrix.CreateScale(target.Width / image.Width, target.Height / image.Height)
@@ -78,6 +78,25 @@ public sealed class CardRenderer(IImageLibrary library) : ICardRenderer
     // Within a tenth, for bleed and careless cropping.
     private static bool IsCardShaped(SKImage image, CardFormat card) =>
         Math.Abs((double)image.Width / image.Height / (card.WidthMm / card.HeightMm) - 1) < .1;
+
+    // One colour all around, so it can simply carry on past the edge. Mirrored, the frame and small print would come back beyond it.
+    private static bool HasPlainBorder(SKImage image, CardFormat card, double artBleed)
+    {
+        const int steps = 24, near = 26;
+        const double depthMm = .8;
+        var border = BorderColour(image);
+        var depth = (int)(depthMm / (card.WidthMm + 2 * artBleed) * image.Width);
+        for (var i = 0; i <= steps; i++)
+        {
+            // From past one rounded corner to before the next.
+            var along = .08 + .84 * i / steps;
+            var (x, y) = ((int)(along * image.Width), (int)(along * image.Height));
+            if (!IsBorder(x, depth) || !IsBorder(x, image.Height - 1 - depth) || !IsBorder(depth, y) || !IsBorder(image.Width - 1 - depth, y)) return false;
+        }
+        return true;
+
+        bool IsBorder(int x, int y) => Pixel(image, x, y) is { } c && Math.Max(Math.Abs(c.Red - border.Red), Math.Max(Math.Abs(c.Green - border.Green), Math.Abs(c.Blue - border.Blue))) <= near;
+    }
 
     private static SKColor BorderColour(SKImage image) =>
         Pixel(image, Math.Min(2, image.Width - 1), image.Height / 2)?.WithAlpha(255) ?? SKColors.Black;

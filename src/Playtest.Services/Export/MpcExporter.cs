@@ -27,8 +27,6 @@ public sealed class MpcExporter(ICardRenderer renderer, IImageLibrary library) :
             throw new ArgumentException("There are no cards to export.", nameof(request));
         if (count > MpcOrder.MaxCards && !request.SplitLargeOrder)
             throw new ArgumentException("There are too many cards for one order.", nameof(request));
-        if (!MpcOrder.DpiChoices.Contains(request.Dpi))
-            throw new ArgumentOutOfRangeException(nameof(request), "That quality isn't offered.");
         return Task.Run(() => RunAsync(request, progress, cancel), cancel);
     }
 
@@ -98,8 +96,8 @@ public sealed class MpcExporter(ICardRenderer renderer, IImageLibrary library) :
             async (picture, stop) =>
             {
                 var png = PngDpi.Set(
-                    await renderer.RenderAsync(picture.Art, picture.Name, MpcOrder.Card, ArtGeometry.MpcBleedMm, request.Dpi, stop),
-                    request.Dpi);
+                    await renderer.RenderAsync(picture.Art, picture.Name, MpcOrder.Card, ArtGeometry.MpcBleedMm, MpcOrder.Dpi, stop),
+                    MpcOrder.Dpi);
                 foreach (var file in picture.Files)
                 {
                     await File.WriteAllBytesAsync(file, png, stop);
@@ -117,7 +115,7 @@ public sealed class MpcExporter(ICardRenderer renderer, IImageLibrary library) :
         {
             var problems = CheckCards(parts[i].Cards).Concat(CheckBack(request.Project.Back)).ToArray();
             var text = MpcOrder.Checklist(
-                request.Project.Name, parts[i].Cards.Count, request.Dpi, problems, i + 1, parts.Length);
+                request.Project.Name, parts[i].Cards.Count, problems, i + 1, parts.Length);
             await File.WriteAllTextAsync(Path.Combine(parts[i].TemporaryFolder, "Checklist.txt"), text, cancel);
         }
     }
