@@ -37,6 +37,9 @@ public sealed record CustomFace
     public string? ArtKey { get; init; }
     public ArtCrop Crop { get; init; } = ArtCrop.Default;
 
+    /// <summary>Which parts of the art come in front of the frame, though never of the text.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<BrushStroke>? InFront { get; init; }
+
     /// <summary>Where the art is from, as shown to the person.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ArtName { get; init; }
 

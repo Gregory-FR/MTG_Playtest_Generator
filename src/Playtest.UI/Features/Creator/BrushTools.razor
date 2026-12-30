@@ -1,0 +1,33 @@
+<label class="cc-zoom grow">Brush size
+    <input type="range" min="@Text.Svg(Brush.MinSize)" max="@Text.Svg(Brush.MaxSize)" step=".5" value="@Text.Svg(Brush.Size)" @oninput="Resize" />
+</label>
+<span class="tools" role="group" aria-label="Brush">
+    <button type="button" aria-pressed="@(Brush.IsErasing ? "false" : "true")" title="Brings the art in front of the frame" @onclick="() => Use(false)">Paint</button>
+    <button type="button" aria-pressed="@(Brush.IsErasing ? "true" : "false")" title="Puts the art back behind the frame" @onclick="() => Use(true)">Erase</button>
+</span>
+<button type="button" title="Take back the last stroke (Ctrl+Z)" disabled="@(!Brush.CanUndo)" @onclick="() => StrokesChanged.InvokeAsync(Brush.Undo())">Undo</button>
+<button type="button" title="Put all of the art back behind the frame" disabled="@(Strokes is not { Count: > 0 })" @onclick="() => StrokesChanged.InvokeAsync(Brush.Clear(Strokes))">Clear</button>
+<button type="button" class="primary" @onclick="OnDone">Done</button>
+
+@code {
+    [Parameter, EditorRequired] public Brush Brush { get; set; } = null!;
+
+    /// <summary>The size and the mode are shown elsewhere too.</summary>
+    [Parameter] public EventCallback BrushChanged { get; set; }
+    [Parameter] public IReadOnlyList<BrushStroke>? Strokes { get; set; }
+    [Parameter] public EventCallback<IReadOnlyList<BrushStroke>?> StrokesChanged { get; set; }
+    [Parameter] public EventCallback OnDone { get; set; }
+
+    private Task Resize(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var size))
+            Brush.Size = Math.Clamp(size, Brush.MinSize, Brush.MaxSize);
+        return BrushChanged.InvokeAsync();
+    }
+
+    private Task Use(bool isErasing)
+    {
+        Brush.IsErasing = isErasing;
+        return BrushChanged.InvokeAsync();
+    }
+}

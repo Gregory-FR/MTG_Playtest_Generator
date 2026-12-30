@@ -11,40 +11,54 @@
 @implements IDisposable
 
 <Dialog Title="@(Start.Card is null ? "Create a card" : "Edit card")" OnClose="AskToClose">
-    <div class="cc" tabindex="-1" @ref="_window">
+    <div class="cc" tabindex="-1" @ref="_window" @onkeydown="PaintKey" @onkeydown:stopPropagation="_brush is not null">
         <section class="cc-left" aria-label="The card">
             <div class="cc-stage">
-                <CardEditor @ref="_editor" Face="Face" FaceChanged="Edit" Drawn="_drawn" Pictures="Shown" Words="@(_hidesText ? null : _words)" ArtPicture="@(_hidesArt ? null : _artPicture)" OnArtFile="AddArt" />
+                <CardEditor @ref="_editor" Face="Face" FaceChanged="Edit" Drawn="_drawn" Pictures="Shown" Words="@(_hidesText ? null : _words)" ArtPicture="@(_hidesArt ? null : _artPicture)" OnArtFile="AddArt"
+                            Brush="_brush" OnPainted="stroke => Bring(_brush!.Add(Face.InFront, stroke))" />
                 @if (_isLoading)
                 {
                     <p class="cc-loading" role="status">Getting the card…</p>
                 }
             </div>
-            <div class="cc-under">
-                <label class="cc-zoom grow">Zoom
-                    <input type="range" min="@Percent(ArtCrop.MinZoom)" max="@Percent(ArtCrop.MaxZoom)" step="1" disabled="@(_drawn?.Art is null)" value="@Percent(Face.Crop.ByHand(_drawn?.Art).Zoom)" @oninput="ZoomArt" />
-                </label>
-                <button type="button" title="Puts the art back as it was, not moved, zoomed or cropped" disabled="@(Face.Crop == Usual)" @onclick="() => Edit(Face with { Crop = Usual })">Start over</button>
-                <span class="cc-layers" role="group" aria-label="Layers to show">
-                    <button type="button" aria-pressed="@Pressed(!_hidesArt)" title="Show or hide the art. It is always printed." @onclick="() => _hidesArt = !_hidesArt">Art</button>
-                    <button type="button" aria-pressed="@Pressed(!_hidesFrame)" title="Show or hide the frame. It is always printed." @onclick="() => _hidesFrame = !_hidesFrame">Frame</button>
-                    <button type="button" aria-pressed="@Pressed(!_hidesText)" title="Show or hide the text. It is always printed." @onclick="() => _hidesText = !_hidesText">Text</button>
-                </span>
-            </div>
-            <div class="cc-under">
-                <button type="button" title="What to type for every symbol" @onclick="() => _showsGlossary = true">Glossary</button>
-                @if (_card.Back is null)
-                {
-                    <span class="hint">Click any part of the card to change it.</span>
-                    <button type="button" @onclick="AddSecondFace">Add a second face</button>
-                }
-                else
-                {
-                    <span class="hint">@(_isBack ? "Second face" : "Front")</span>
-                    <button type="button" @onclick="() => Flip(!_isBack)">Flip</button>
-                    <button type="button" @onclick="AskToRemoveSecondFace">Remove second face</button>
-                }
-            </div>
+            @if (_brush is { } brush)
+            {
+                <div class="cc-under">
+                    <BrushTools Brush="brush" BrushChanged="() => { }" Strokes="Face.InFront" StrokesChanged="Bring" OnDone="StopPainting" />
+                </div>
+                <div class="cc-under">
+                    <span class="hint" role="status">Paint over what should come in front of the frame. The text always stays on top.</span>
+                </div>
+            }
+            else
+            {
+                <div class="cc-under">
+                    <label class="cc-zoom grow">Zoom
+                        <input type="range" min="@Percent(ArtCrop.MinZoom)" max="@Percent(ArtCrop.MaxZoom)" step="1" disabled="@(_drawn?.Art is null)" value="@Percent(Face.Crop.ByHand(_drawn?.Art).Zoom)" @oninput="ZoomArt" />
+                    </label>
+                    <button type="button" title="Puts the art back as it was, not moved, zoomed or cropped" disabled="@(Face.Crop == Usual)" @onclick="() => Edit(Face with { Crop = Usual })">Start over</button>
+                    <span class="cc-layers" role="group" aria-label="Layers to show">
+                        <button type="button" aria-pressed="@Pressed(!_hidesArt)" title="Show or hide the art. It is always printed." @onclick="() => _hidesArt = !_hidesArt">Art</button>
+                        <button type="button" aria-pressed="@Pressed(!_hidesFrame)" title="Show or hide the frame. It is always printed." @onclick="() => _hidesFrame = !_hidesFrame">Frame</button>
+                        <button type="button" aria-pressed="@Pressed(!_hidesText)" title="Show or hide the text. It is always printed." @onclick="() => _hidesText = !_hidesText">Text</button>
+                    </span>
+                </div>
+                <div class="cc-under">
+                    <button type="button" title="What to type for every symbol" @onclick="() => _showsGlossary = true">Glossary</button>
+                    <button type="button" title="Paint which parts of the art come in front of the frame" disabled="@(_drawn?.Art is null || _artPicture is null)" @onclick="StartPainting">Bring art forward</button>
+                    @if (_card.Back is null)
+                    {
+                        <span class="hint">Click the card to edit it.</span>
+                        <button type="button" @onclick="AddSecondFace">Add a second face</button>
+                    }
+                    else
+                    {
+                        <span class="hint">@(_isBack ? "Second face" : "Front")</span>
+                        <button type="button" @onclick="() => Flip(!_isBack)">Flip</button>
+                        <button type="button" @onclick="AskToRemoveSecondFace">Remove second face</button>
+                    }
+                </div>
+            }
         </section>
 
         <section class="cc-side" aria-label="Options">
@@ -208,7 +222,8 @@
     private bool _isBack;
 
     private DrawnCard? _drawn;
-    private string? _below, _frame, _words;
+    private string? _below, _frame, _inFront, _words;
+    private Brush? _brush; // null unless the person is painting
     private bool _hidesArt, _hidesFrame, _hidesText;
 
     // The whole art by itself, and which art that is.
@@ -250,7 +265,7 @@
     private int Copies => Start.Card is { } card ? Workspace.Project.CopiesOf(card.Id).Count : 0;
     private ArtCrop Usual => _wholeCard is var (key, crop) && Face.ArtKey == key ? crop : ArtCrop.Automatic;
     private string Treatment => Renderer.Styles.FirstOrDefault(s => s.Id == Face.Style) is { } style ? FramePicker.NameOf(style, Renderer) : "Standard";
-    private IEnumerable<string> Shown => new[] { _hidesArt ? null : _below, _hidesFrame ? null : _frame }.OfType<string>();
+    private IEnumerable<string> Shown => new[] { _hidesArt ? null : _below, _hidesFrame ? null : _frame, _hidesArt || _brush is not null ? null : _inFront }.OfType<string>();
     private bool HasUnsavedEdits => _card != _saved;
 
     private IReadOnlyList<string> Warnings =>
@@ -417,6 +432,29 @@
         catch (Exception e) when (e is OperationCanceledException or IOException or InvalidDataException or UnauthorizedAccessException) { } // the card shows it anyway
     }
 
+    private Task StartPainting()
+    {
+        _editor?.Stop();
+        (_brush, _hidesArt, _hidesFrame) = (new Brush(), false, false);
+        return _window.FocusAsync().AsTask();
+    }
+
+    private Task StopPainting()
+    {
+        _brush = null;
+        return _window.FocusAsync().AsTask();
+    }
+
+    private void Bring(IReadOnlyList<BrushStroke>? strokes) => Edit(Face with { InFront = strokes });
+
+    private Task PaintKey(KeyboardEventArgs e)
+    {
+        if (_brush is null) return Task.CompletedTask;
+        if (e.Key == "Escape") return _question is null ? StopPainting() : AskToClose();
+        if (e is { Key: "z" or "Z", CtrlKey: true, ShiftKey: false } or { Key: "z", MetaKey: true, ShiftKey: false } && _brush.CanUndo) Bring(_brush.Undo());
+        return Task.CompletedTask;
+    }
+
     private void ChooseFrame(CustomFace face)
     {
         if (face.Style == Face.Style) return;
@@ -432,6 +470,7 @@
         {
             if (drawn.Frame != _drawn?.Frame) _frame = drawn.Frame is { } frame ? Text.ImageAddress(frame) : null;
             if (drawn.Words != _drawn?.Words) _words = drawn.Words is { } words ? Text.ImageAddress(words) : null;
+            _inFront = drawn.InFront is { } front ? Text.ImageAddress(front) : null;
             (_drawn, _below) = (drawn, Text.ImageAddress(drawn.Png));
         }
         StateHasChanged();
@@ -464,6 +503,7 @@
     private void Flip(bool toBack)
     {
         _editor?.Stop();
+        _brush = null;
         _preview.Restart();
         (_isBack, _message, _artMessage) = (toBack, null, null);
         Redraw();
@@ -575,6 +615,7 @@
             await using var file = await open();
             var key = await Library.AddAsync(file, _closing.Token);
             _artMessage = null;
+            _brush = null;
             _moved.Clear();
 
             // The card may have been flipped meanwhile.
@@ -585,7 +626,7 @@
             else
                 _card = _card with { Front = With(_card.Front) };
 
-            CustomFace With(CustomFace face) => face with { ArtKey = key, ArtName = FileName(name), Crop = ArtCrop.Automatic, Artist = isBack || Start.Card is null ? face.Artist : "" };
+            CustomFace With(CustomFace face) => face with { ArtKey = key, ArtName = FileName(name), Crop = ArtCrop.Automatic, InFront = null, Artist = isBack || Start.Card is null ? face.Artist : "" };
         }
         catch (OperationCanceledException) { }
         catch (Exception problem) when (problem is ImageRejectedException or OutsideServiceException)

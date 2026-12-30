@@ -238,6 +238,61 @@ public class CustomCardRendererTests
     }
 
     [Fact]
+    public async Task Painted_art_comes_in_front_of_the_frame_and_moves_with_the_picture()
+    {
+        AddArt("art", 2000, 1000); // red, then blue
+        var face = Full with { ArtKey = "art", Style = "real-modern", Crop = new(1.4) };
+        var (plain, before) = await DrawPixels(face);
+        using var _ = before;
+        var (placed, bar) = (plain.Art!, plain.AreaOf(CardPart.TypeLine)!.Value);
+        var spot = (X: 40.0, bar.Y); // blue, on the upper edge of the type line
+        BrushStroke Over(double x, double y, double size, bool isErasing = false) => BrushStroke.Over(placed.Picture, [x - 4, y, x + 4, y], size, isErasing);
+
+        Assert.True(Difference(At(before, spot.X, spot.Y), SKColors.Blue) > 100);
+        var painted = face with { InFront = [Over(spot.X, spot.Y, 3)] };
+        using var after = (await DrawPixels(painted)).Pixels;
+        Assert.True(Difference(At(after, spot.X, spot.Y), SKColors.Blue) < 20);
+        Assert.Equal(At(before, 20, spot.Y), At(after, 20, spot.Y));
+
+        using var erased = (await DrawPixels(face with { InFront = [.. painted.InFront!, Over(spot.X, spot.Y, 5, isErasing: true)] })).Pixels;
+        Assert.Equal(At(before, spot.X, spot.Y), At(erased, spot.X, spot.Y));
+
+        using var moved = (await DrawPixels(painted with { Crop = face.Crop.Drag(0, 10, placed) })).Pixels;
+        Assert.Equal(At(before, spot.X, bar.Y), At(moved, spot.X, bar.Y));
+        Assert.True(Difference(At(moved, spot.X, spot.Y + 10), SKColors.Blue) < 20);
+
+        // Nothing is painted where the picture has been cut away.
+        using var cut = (await DrawPixels(painted with { Crop = face.Crop.CutTo(ArtSide.Bottom, .5) })).Pixels;
+        Assert.Equal(At(before, spot.X, bar.Y), At(cut, spot.X, bar.Y));
+    }
+
+    [Fact]
+    public async Task Painted_art_has_a_layer_of_its_own_below_the_text()
+    {
+        AddArt("art", 1200, 1600);
+        var face = Full with { ArtKey = "art", Style = "real-modern", Crop = new(1.4) };
+        Assert.Null((await _renderer.DrawLayersAsync(face, 150, cancel: TestContext.Current.CancellationToken)).InFront);
+
+        var art = (await Draw(face, 150)).Art!.Picture;
+        face = face with { InFront = [BrushStroke.Over(art, [0, 7, 63, 7], 8, isErasing: false)] };
+        var layers = await _renderer.DrawLayersAsync(face, 150, cancel: TestContext.Current.CancellationToken);
+        var artOnly = await _renderer.DrawLayersAsync(face, 150, isArtOnly: true, cancel: TestContext.Current.CancellationToken);
+        Assert.Equal(layers.InFront, artOnly.InFront);
+
+        using var whole = (await DrawPixels(face, 150)).Pixels;
+        using var stacked = SKBitmap.Decode(layers.Png);
+        using (var canvas = new SKCanvas(stacked))
+            foreach (var layer in new[] { layers.Frame, layers.InFront, layers.Words })
+            {
+                using var picture = SKImage.FromEncodedData(layer);
+                canvas.DrawImage(picture, 0, 0, SKSamplingOptions.Default);
+            }
+        for (var y = 0; y < whole.Height; y += 3)
+            for (var x = 0; x < whole.Width; x += 3)
+                Assert.True(Difference(whole.GetPixel(x, y), stacked.GetPixel(x, y)) < 24, $"{x}, {y}");
+    }
+
+    [Fact]
     public async Task What_is_cut_off_the_art_is_not_drawn()
     {
         AddArt("art", 2000, 1000); // red, then blue

@@ -301,6 +301,43 @@ public sealed class CreateCardWindowTests : AppTests
     }
 
     [Fact]
+    public void Art_can_be_painted_in_front_of_the_frame_and_taken_back()
+    {
+        var window = OpenCard();
+        window.WaitForElement(".cc-art[tabindex]");
+        window.WaitForAssertion(() => Assert.False(Button(window, "Bring art forward").HasAttribute("disabled")));
+        void Paint(params double[] points) => window.InvokeAsync(() => Settled(window).FindComponent<ArtLayer>().Instance.Painted(points));
+
+        Do(window, () => Button(window, "Bring art forward"), e => e.Click());
+        window.WaitForElement(".cc-board");
+        Assert.Empty(window.FindAll(".cc-art[tabindex], .cc-cut"));
+        Paint(10, 20, 30, 20);
+        Do(window, () => Button(window, "Erase"), e => e.Click());
+        Do(window, () => window.Find(".cc-zoom input"), e => e.Input("8"));
+        Paint(10, 30);
+
+        // The picture is 80 mm wide.
+        window.WaitForAssertion(() => Assert.Equal([(4.0 / 80, false), (8.0 / 80, true)], FaceIn(window).InFront!.Select(s => (s.Width, s.IsErasing))));
+        Assert.Equal(3, window.FindAll(".cc-line").Count); // and the one being made
+
+        Do(window, () => window.Find(".cc"), e => e.KeyDown(new KeyboardEventArgs { Key = "z", CtrlKey = true }));
+        Assert.Single(FaceIn(window).InFront!);
+        Do(window, () => Button(window, "Clear"), e => e.Click());
+        Assert.Null(FaceIn(window).InFront);
+        Do(window, () => Button(window, "Undo"), e => e.Click());
+        Assert.Single(FaceIn(window).InFront!);
+
+        Do(window, () => window.Find(".cc"), e => e.KeyDown("Escape"));
+        window.WaitForElement(".cc-art[tabindex]");
+        Assert.Empty(window.FindAll(".cc-board"));
+        Assert.Equal(0, _closed);
+
+        // Another picture has other things on it.
+        Settled(window).FindComponents<InputFile>()[0].UploadFiles(InputFileContent.CreateFromText("good", "good.png"));
+        window.WaitForAssertion(() => Assert.Null(FaceIn(window).InFront));
+    }
+
+    [Fact]
     public void Art_of_a_whole_card_is_cropped_to_its_own_art_and_named_after_its_file()
     {
         var finder = new FakeFinder(ArtKind.Drive, FakeFinder.Option(ArtKind.Drive, "whole"), FakeFinder.Option(ArtKind.Drive, "bare", needsFrame: true));

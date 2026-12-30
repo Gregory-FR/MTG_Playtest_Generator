@@ -43,6 +43,9 @@ public sealed record DrawnCard(byte[] Png, IReadOnlyList<CardRegion> Regions, IR
     public byte[]? Frame { get; init; }
     public byte[]? Words { get; init; }
 
+    /// <summary>The parts of the art between those two, or null if none were brought in front of the frame.</summary>
+    public byte[]? InFront { get; init; }
+
     /// <summary>Gaps beside the art were only filled roughly, so it is worth drawing again.</summary>
     public bool IsRough { get; init; }
 

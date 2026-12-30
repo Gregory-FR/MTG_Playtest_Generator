@@ -97,11 +97,12 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
         using var below = new Sheet(dpi, SKAlphaType.Opaque);
         using var frame = layers == Layers.Apart ? new Sheet(dpi, SKAlphaType.Premul) : null;
         using var words = layers == Layers.Apart ? new Sheet(dpi, SKAlphaType.Premul) : null;
+        using var front = layers != Layers.Joined && face.InFront is { Count: > 0 } ? new Sheet(dpi, SKAlphaType.Premul) : null;
         var isArtOnly = layers == Layers.ArtOnly;
         var art = _art.Open(face.ArtKey, isPreview: dpi < PreviewBelowDpi);
-        var drawn = Draw(below.Canvas, isArtOnly ? null : (frame ?? below).Canvas, isArtOnly ? null : (words ?? below).Canvas, face, art, isQuick, cancel);
+        var drawn = Draw(below.Canvas, isArtOnly ? null : (frame ?? below).Canvas, (front ?? below).Canvas, isArtOnly ? null : (words ?? below).Canvas, face, art, isQuick, cancel);
         cancel.ThrowIfCancellationRequested();
-        return drawn with { Png = below.ToPng(), Frame = frame?.ToPng(), Words = words?.ToPng() };
+        return drawn with { Png = below.ToPng(), Frame = frame?.ToPng(), Words = words?.ToPng(), InFront = front?.ToPng() };
     }
 
     // One unit is a millimetre, and 0,0 the card's cut corner.
@@ -136,7 +137,7 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
         }
     }
 
-    private DrawnCard Draw(SKCanvas canvas, SKCanvas? frame, SKCanvas? words, CustomFace face, OpenedArt? art, bool isQuick, CancellationToken cancel)
+    private DrawnCard Draw(SKCanvas canvas, SKCanvas? frame, SKCanvas front, SKCanvas? words, CustomFace face, OpenedArt? art, bool isQuick, CancellationToken cancel)
     {
         var style = _styles.Find(face.Style);
         var colours = FramePalette.For(face);
@@ -146,6 +147,7 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
         var warnings = new List<CardWarning>();
         style.DrawBehindArt(canvas, layout, colours);
         PlacedArt? placed = null;
+        OpenedArt? shown = null;
         var isRough = false;
         if (art is not null)
         {
@@ -162,10 +164,13 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
                 DrawWithFilledGaps(canvas, face, part, kept, layout, isQuick, cancel);
                 isRough = isQuick;
             }
+            shown = part;
             placed = new PlacedArt(layout.Art, face.Crop.Whole(kept)) { Kept = kept };
             warnings.AddRange(CheckArt(part, kept));
         }
         if (frame is not null) style.DrawOverArt(frame, layout, colours);
+        if (shown is { } picture && placed is not null && face.InFront is { Count: > 0 } strokes)
+            DrawInFront(front, picture, placed, strokes);
         if (words is not null) text.Draw(words, colours);
 
         warnings.InsertRange(0, text.Warnings);
@@ -227,6 +232,35 @@ public sealed class CustomCardRenderer : ICustomCardRenderer
         using var more = art.Image.ToShader(SKShaderTileMode.Mirror, SKShaderTileMode.Mirror, sampling, toCard);
         using var paint = new SKPaint { Shader = more };
         canvas.DrawRect(new RectMm(layout.Art.X, layout.Art.Bottom - .1, layout.Art.Width, bottom - layout.Art.Bottom + .1).ToSkia(), paint);
+    }
+
+    // Also outside the art's own window, as far as the picture goes.
+    private static void DrawInFront(SKCanvas canvas, OpenedArt art, PlacedArt placed, IReadOnlyList<BrushStroke> strokes)
+    {
+        const double softness = .04;
+        canvas.Save();
+        canvas.ClipRect(placed.Kept.ToSkia(), SKClipOperation.Intersect, antialias: true);
+        canvas.SaveLayer();
+        foreach (var stroke in strokes)
+        {
+            if (stroke.PointsOn(placed.Picture) is not { Count: > 0 } points || stroke.WidthOn(placed.Picture) is not (> 0 and var width)) continue;
+            using var line = new SKPathBuilder();
+            line.MoveTo((float)points[0].X, (float)points[0].Y);
+            foreach (var (x, y) in points)
+                line.LineTo((float)x, (float)y);
+            using var path = line.Detach();
+            using var soft = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, (float)(width * softness));
+            using var paint = new SKPaint
+            {
+                IsStroke = true, StrokeWidth = (float)width, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round, IsAntialias = true,
+                MaskFilter = soft, BlendMode = stroke.IsErasing ? SKBlendMode.DstOut : SKBlendMode.SrcOver,
+            };
+            canvas.DrawPath(path, paint);
+        }
+        using (var keep = new SKPaint { BlendMode = SKBlendMode.SrcIn })
+            canvas.DrawImage(art.Image, placed.Kept.ToSkia(), SamplingFor(canvas, art, placed.Kept), keep);
+        canvas.Restore();
+        canvas.Restore();
     }
 
     // Where no box covers the art.

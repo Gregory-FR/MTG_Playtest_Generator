@@ -1,0 +1,4 @@
+.cc-zoom { flex-direction: row; align-items: center; min-width: 11rem; gap: .6rem; }
+.cc-zoom input { flex: 1; min-width: 0; padding: 0; min-height: 0; accent-color: var(--accent); }
+.tools { display: flex; gap: .3rem; }
+.tools button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

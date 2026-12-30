@@ -2,7 +2,7 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<div class="cc-table @(_drag is null ? "" : "moving")" @ref="Element">
+<div class="cc-table @(_drag is null ? "" : "moving") @(Brush is null ? "" : "painting")" @ref="Element">
     @if (Art is { } art && Picture is not null)
     {
         <svg class="cc-ghost" viewBox="@Box" aria-hidden="true">
@@ -26,7 +26,31 @@
             <img class="cc-picture" src="@picture" alt="" draggable="false" />
         }
     </div>
-    @if (Art is { } placed)
+    @if (Brush is { } brush && Art is { } under && Picture is not null)
+    {
+        <svg class="cc-ghost cc-board" viewBox="@Box" role="img" aria-label="The art. Paint over what should come in front of the frame." @ref="_board">
+            <defs>
+                <mask id="cc-front" maskUnits="userSpaceOnUse" x="-100" y="-100" width="300" height="300">
+                    @foreach (var stroke in Strokes ?? [])
+                    {
+                        <path class="cc-line" d="@LineOf(stroke, under.Picture)" stroke="@(stroke.IsErasing ? "#000" : "#fff")" stroke-width="@S(stroke.WidthOn(under.Picture))" />
+                    }
+                    <path class="cc-line cc-stroke" stroke="@(brush.IsErasing ? "#000" : "#fff")" stroke-width="@S(brush.Size)" />
+                </mask>
+                <clipPath id="cc-kept"><rect x="@S(under.Kept.X)" y="@S(under.Kept.Y)" width="@S(under.Kept.Width)" height="@S(under.Kept.Height)" /></clipPath>
+                <clipPath id="cc-whole"><rect width="@S(Width)" height="@S(Height)" rx="3" /></clipPath>
+            </defs>
+            <rect class="cc-paper" width="@S(Width)" height="@S(Height)" />
+            <g clip-path="url(#cc-whole)">
+                <g clip-path="url(#cc-kept)">
+                    <g class="cc-faint">@Whole(under.Picture)</g>
+                    <g mask="url(#cc-front)">@Whole(under.Picture)</g>
+                </g>
+            </g>
+            <g class="cc-ring"><circle r="@S(brush.Size / 2)" /><circle r="@S(brush.Size / 2)" /></g>
+        </svg>
+    }
+    else if (Art is { } placed)
     {
         <div class="cc-art" style="@Place(placed.Area)" tabindex="0" role="group" @ref="_art"
              aria-label="Art. Drag it or use the arrow keys to move it. Use the wheel, plus or minus to zoom."
@@ -49,7 +73,7 @@
         }
         @ChildContent
     </div>
-    @if (Art is { Kept: var kept })
+    @if (Art is { Kept: var kept } && Brush is null)
     {
         @foreach (var side in Enum.GetValues<ArtSide>())
         {
@@ -66,7 +90,9 @@
     private static readonly string Box = $"0 0 {Width} {Height}";
 
     private readonly ElementReference[] _cuts = new ElementReference[4];
-    private ElementReference _art, _ghost;
+    private ElementReference _art, _ghost, _board;
+    private DotNetObjectReference<ArtLayer>? _self;
+    private bool _isBoardReady;
     private IJSObjectReference? _script;
 
     // Side is null while the whole picture is moved.
@@ -95,6 +121,11 @@
     [Parameter] public IEnumerable<RectMm> Boxes { get; set; } = [];
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>When set, the art is painted on, not moved.</summary>
+    [Parameter] public Brush? Brush { get; set; }
+    [Parameter] public IReadOnlyList<BrushStroke>? Strokes { get; set; }
+    [Parameter] public EventCallback<BrushStroke> OnPainted { get; set; }
+
     public static string Place(RectMm a) =>
         $"left:{S(a.X / Width * 100)}%;top:{S(a.Y / Height * 100)}%;width:{S(a.Width / Width * 100)}%;height:{S(a.Height / Height * 100)}%";
 
@@ -115,8 +146,14 @@
         new(0, area.Y, area.X, area.Height), new(area.Right, area.Y, Width - area.Right, area.Height),
     }.Concat(Boxes).Where(r => r is { Width: > 0, Height: > 0 });
 
+    private RenderFragment Whole(RectMm p) =>
+        @<image href="@Picture" x="@S(p.X)" y="@S(p.Y)" width="@S(p.Width)" height="@S(p.Height)" preserveAspectRatio="none" />;
+
+    private static string LineOf(BrushStroke stroke, RectMm picture) =>
+        stroke.PointsOn(picture) is [var first, ..] points ? $"M{S(first.X)} {S(first.Y)}L{string.Join(' ', points.Select(p => $"{S(p.X)} {S(p.Y)}"))}" : "";
+
     private RenderFragment Ghost(RectMm p) => @<text>
-        <image href="@Picture" x="@S(p.X)" y="@S(p.Y)" width="@S(p.Width)" height="@S(p.Height)" preserveAspectRatio="none" />
+        @Whole(p)
         <rect fill="url(#cc-hatch)" x="@S(p.X)" y="@S(p.Y)" width="@S(p.Width)" height="@S(p.Height)" />
     </text>;
 
@@ -124,7 +161,22 @@
     {
         if (firstRender)
             _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/Features/Creator/ArtLayer.razor.js");
+        var hasBoard = Brush is not null && Art is not null && Picture is not null;
+        if (hasBoard && !_isBoardReady && _script is not null)
+        {
+            _isBoardReady = true; // before waiting, as other renders happen meanwhile
+            await _script.InvokeVoidAsync("paint", _board, _self ??= DotNetObjectReference.Create(this));
+        }
+        else if (!hasBoard)
+        {
+            _isBoardReady = false;
+        }
     }
+
+    /// <param name="points">Across, then down, in millimetres.</param>
+    [JSInvokable]
+    public Task Painted(double[] points) => Brush is { } brush && Art is { } art && points.Length > 1
+        ? OnPainted.InvokeAsync(BrushStroke.Over(art.Picture, points, brush.Size, brush.IsErasing)) : Task.CompletedTask;
 
     // Only during a drag, or every movement over the art would redraw the window.
     private EventCallback<PointerEventArgs> WhileDragging =>
@@ -187,6 +239,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        _self?.Dispose();
         try
         {
             if (_script is not null) await _script.DisposeAsync();

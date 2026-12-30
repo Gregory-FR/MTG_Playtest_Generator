@@ -3,6 +3,7 @@
 @implements IAsyncDisposable
 
 <ArtLayer @ref="_card" Pictures="Pictures" Words="@Words" Picture="@ArtPicture" Art="@(Face.ArtKey is null ? null : Drawn?.Art)" Crop="Face.Crop" CropChanged="crop => FaceChanged.InvokeAsync(Face with { Crop = crop })"
+          Brush="Brush" Strokes="Face.InFront" OnPainted="OnPainted"
           Boxes="Regions.Where(r => r.Part is CardPart.Title or CardPart.TypeLine or CardPart.Text).Select(r => r.Area)">
     @if (Face.ArtKey is null && Drawn?.AreaOf(CardPart.Art) is { } art)
     {
@@ -70,6 +71,10 @@
     /// <summary>The whole art by itself.</summary>
     [Parameter] public string? ArtPicture { get; set; }
     [Parameter] public EventCallback<InputFileChangeEventArgs> OnArtFile { get; set; }
+
+    /// <summary>When set, the art is painted on, not moved.</summary>
+    [Parameter] public Brush? Brush { get; set; }
+    [Parameter] public EventCallback<BrushStroke> OnPainted { get; set; }
 
     private IEnumerable<CardRegion> Regions =>
         TabOrder.Select(p => Drawn?.Regions.FirstOrDefault(r => r.Part == p)).OfType<CardRegion>();

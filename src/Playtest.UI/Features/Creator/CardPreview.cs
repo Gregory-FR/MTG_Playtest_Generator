@@ -69,7 +69,7 @@ internal sealed class CardPreview(ICustomCardRenderer renderer, Action<DrawnCard
     {
         try
         {
-            var over = face with { ArtKey = null, ArtName = null, Crop = ArtCrop.Default };
+            var over = face with { ArtKey = null, ArtName = null, Crop = ArtCrop.Default, InFront = null };
             var isArtOnly = _over is { } had && had.For == over;
             var drawn = await renderer.DrawLayersAsync(face, Dpi, isArtOnly, isQuick, cancel);
             if (!isArtOnly) _over = (over, drawn.Frame, drawn.Words);
