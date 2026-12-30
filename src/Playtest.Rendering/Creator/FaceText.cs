@@ -76,7 +76,7 @@ internal sealed class FaceText
 
     public void Draw(SKCanvas canvas, FramePalette colours)
     {
-        if (_realName is { } tab && _face.HasNickname)
+        if (_realName is { } tab && _face.HasNickname && !_layout.HasNameStrip)
         {
             using var shape = Pen.Facet(tab, 0, 0, 1, 1);
             Pen.Shape(canvas, shape, colours.Deep);
@@ -133,6 +133,12 @@ internal sealed class FaceText
         const double size = 2.2;
         var name = _face.Name.Trim();
         var spot = _layout.RealName;
+        if (_layout.HasNameStrip)
+        {
+            _regions.Add(new(CardPart.RealName, spot));
+            AddLine(CardPart.RealName, "real name", _layout.Letters.Italic, name, spot, 2.05, true, SKColors.White, smallest: 1.5);
+            return spot;
+        }
         var widest = _layout.Title.Right - 3 - spot.X;
         var width = Math.Clamp(Pen.Measure(TextRole.Rules, name, size) + 3, 14, widest);
         var tab = spot with { Width = width, X = _layout.CentreTitle ? _layout.Title.CentreX - width / 2 : spot.X };

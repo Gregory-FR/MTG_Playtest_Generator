@@ -31,6 +31,9 @@ internal sealed record FrameLayout
     // Boxes as drawn. Text is kept a little way inside them.
     public required RectMm Title { get; init; }
     public required RectMm RealName { get; init; }
+
+    // The frame has a real place for the card's own name, so none is drawn for it.
+    public bool HasNameStrip { get; init; }
     public required RectMm Type { get; init; }
     public required RectMm Text { get; init; }
     public required RectMm Stats { get; init; }

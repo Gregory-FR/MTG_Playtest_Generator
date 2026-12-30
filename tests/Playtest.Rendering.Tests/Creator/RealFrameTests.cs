@@ -38,6 +38,32 @@ public sealed class RealFrameTests
     }
 
     [Theory]
+    [InlineData("real-modern", "{G}", "Creature", "m15/nickname/m15NicknameTitleG.png")]
+    [InlineData("real-modern", "{U}{R}", "Creature", "m15/nickname/m15NicknameTitleU.png,m15/nickname/m15NicknameTitleR.png")]
+    [InlineData("real-modern", "{G}", "Legendary Creature", "m15/nickname/m15NicknameTitleG.png,m15/nickname/m15NicknameCrownG.png")]
+    [InlineData("real-universes", "{G}", "Legendary Creature", "m15/nickname/m15NicknameTitleG.png")]
+    [InlineData("real-planeswalker", "{U}", "Legendary Planeswalker", "planeswalker/nickname/planeswalkerNicknameFrameU.png")]
+    [InlineData("real-1993", "{G}", "Creature", "")]
+    public async Task A_nickname_uses_the_real_strip_for_the_cards_own_name(string style, string cost, string type, string files)
+    {
+        var face = Face(cost, type) with { Style = style };
+        await Renderer().DrawAsync(face, 60, Cancel);
+        Assert.DoesNotContain(_pack.Fetched, f => f.Contains("ickname", StringComparison.Ordinal));
+
+        await Renderer().DrawAsync(face with { Nickname = "Home" }, 60, Cancel);
+        Assert.Equal(files.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(f => "img/frames/" + f).Order(),
+            _pack.Fetched.Where(f => f.Contains("ickname", StringComparison.Ordinal)).Order());
+    }
+
+    [Fact]
+    public async Task Saga_chapters_start_below_the_strip()
+    {
+        var saga = Face("{R}", "Enchantment — Saga", "I, II — Draw.\nIII — Win.") with { Style = "real-saga", Nickname = "Home" };
+        var drawn = await Renderer().DrawAsync(saga, 60, Cancel);
+        Assert.True(drawn.AreaOf(CardPart.Text)!.Value.Y >= drawn.AreaOf(CardPart.RealName)!.Value.Bottom);
+    }
+
+    [Theory]
     [InlineData("{1}{U}{R}", "Creature", "", "ur", false)]
     [InlineData("{R}{W}", "Creature", "", "rw", false)]
     [InlineData("{W}{U}{B}", "Creature", "", "m", false)]

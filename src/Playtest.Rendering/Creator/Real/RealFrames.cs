@@ -42,11 +42,18 @@ internal static partial class RealFrames
         Letters = Modern,
     };
 
+    private static readonly NameStrip Strip = new(c => $"{M15}nickname/m15NicknameTitle{c.ToUpperInvariant()}.png",
+        new(3.11, 3.56, 56.79, 9.27), new(5.1, 9.2, 52.8, 3.7), new(8.8, 9.9, 45.4, 2.25));
+
+    private static readonly NameStrip WalkerStrip = new(c => $"{Folder}planeswalker/nickname/planeswalkerNicknameFrame{c.ToUpperInvariant()}.png",
+        new(0, 0, 63, 88), new(5.1, 8.05, 52.8, 3.8), new(8.8, 8.85, 45.4, 2.25));
+
     private static RealPlan M15Style(string id, string name, string folder) => new(id, name, c => $"{New}{folder}{c}.png", Standard)
     {
         Pinline = New + "pinline.png", Rules = New + "rules.png", Outer = New + "frame.png",
         Corner = c => $"{M15}regular/m15PT{c.ToUpperInvariant()}.png", CornerArea = new(47.86, 78.22, 11.82, 6.44),
         Crown = c => $"{M15}crowns/new/{c}.png", HasBlackBehindCrown = true, HasFlavorLine = true,
+        NameStrip = Strip, NameCrown = c => $"{M15}nickname/m15NicknameCrown{c.ToUpperInvariant()}.png",
     };
 
     private static readonly FrameLayout OnGround = Standard with
@@ -77,7 +84,7 @@ internal static partial class RealFrames
             Art = BehindTitle, ArtRunsTo = 83, BoxInk = White, StatsBox = (White, White, White),
         })
         {
-            Corner = c => $"{M15}borderless/pt/{c}.png", CornerArea = new(48.2, 78.3, 11.5, 5.87), HasFlavorLine = true, IsFullArt = true,
+            Corner = c => $"{M15}borderless/pt/{c}.png", CornerArea = new(48.2, 78.3, 11.5, 5.87), HasFlavorLine = true, IsFullArt = true, NameStrip = Strip,
         },
         M15Style("real-fullart", "Full art", "fullart/") with
         {
@@ -86,7 +93,7 @@ internal static partial class RealFrames
         },
         M15Style("real-universes", "Universes Beyond", "ub/") with
         {
-            Corner = c => $"{M15}ub/pt/{c}.png", CornerArea = new(47.8, 78.3, 11.85, 6.47), Crown = c => $"{M15}ub/crowns/new/{c}.png",
+            Corner = c => $"{M15}ub/pt/{c}.png", CornerArea = new(47.8, 78.3, 11.85, 6.47), Crown = c => $"{M15}ub/crowns/new/{c}.png", NameCrown = null,
         },
         M15Style("real-nyx", "Starfield (Nyx)", "nyx/"),
         M15Style("real-snow", "Snow", "snow/"),
@@ -96,7 +103,7 @@ internal static partial class RealFrames
             Text = new(5.2, 55.4, 52.6, 23.6), Type = new(4.25, 50, 54.6, 4.6), Title = new(4.05, 4.4, 54.9, 5.2),
         })
         {
-            Corner = c => $"{Folder}neo/neon/pt/{c}.png", CornerArea = new(48.4, 78, 12, 5.7),
+            Corner = c => $"{Folder}neo/neon/pt/{c}.png", CornerArea = new(48.4, 78, 12, 5.7), NameStrip = Strip,
         },
         new("real-2003", "2003", c => $"{Folder}8th/{(c is ['l', var colour] ? $"{colour}l" : c)}.png", Standard with
         {
@@ -139,7 +146,7 @@ internal static partial class RealFrames
             Letters = Modern with { BadgeWidth = 7.9, Inset = .7, TextInset = .3, RowGap = .7, BadgeHeight = 4.9 },
         })
         {
-            OnlyFor = FrameStyleIds.Planeswalker, Extras = [Plus, Minus, Zero], DrawRow = LoyaltyRow,
+            OnlyFor = FrameStyleIds.Planeswalker, NameStrip = WalkerStrip, Extras = [Plus, Minus, Zero], DrawRow = LoyaltyRow,
             DrawBand = LoyaltyBand, RowsMask = Folder + "planeswalker/planeswalkerMaskText.png",
         },
         new("real-saga", "Saga", c => $"{Folder}saga/regular/{(c == "l" ? "l" : $"sagaFrame{c.ToUpperInvariant()}")}.png", Standard with
@@ -153,7 +160,7 @@ internal static partial class RealFrames
             MaxTextSize = 2.6,
         })
         {
-            OnlyFor = FrameStyleIds.Saga, Extras = [Chapter, Divider], DrawRow = ChapterRow,
+            OnlyFor = FrameStyleIds.Saga, NameStrip = Strip, Extras = [Chapter, Divider], DrawRow = ChapterRow,
             Corner = c => $"{M15}regular/m15PT{c.ToUpperInvariant()}.png", CornerArea = new(47.86, 78.22, 11.82, 6.44),
         },
         new("real-token", "Token", c => $"{Folder}token/m15/regular/{c}.png", Standard with
@@ -167,7 +174,7 @@ internal static partial class RealFrames
             Letters = Modern with { Title = TextRole.BelerenCaps, TitleSize = 3.6 },
         })
         {
-            OnlyFor = FrameStyleIds.Token, HasFlavorLine = true,
+            OnlyFor = FrameStyleIds.Token, NameStrip = Strip, HasFlavorLine = true,
             Corner = c => $"{M15}regular/m15PT{c.ToUpperInvariant()}.png", CornerArea = new(47.86, 78.22, 11.82, 6.44),
         },
     ];

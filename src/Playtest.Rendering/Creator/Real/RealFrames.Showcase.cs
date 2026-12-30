@@ -15,7 +15,7 @@ internal static partial class RealFrames
     private static FrameLayout InWhite(FrameLayout layout) => layout with { BoxInk = White, StatsBox = (White, White, White) };
 
     private static RealPlan Showcase(string id, string name, string folder, FrameLayout? layout = null, TwoColours two = TwoColours.HalvesWithGoldBars) =>
-        new(id, name, c => $"{Folder}{folder}{c}.png", layout ?? Standard) { TwoColours = two, HasFlavorLine = true };
+        new(id, name, c => $"{Folder}{folder}{c}.png", layout ?? Standard) { TwoColours = two, HasFlavorLine = true, NameStrip = layout is null || layout.Title == Standard.Title ? Strip : null };
 
     private static IEnumerable<RealPlan> Showcases()
     {
@@ -31,7 +31,7 @@ internal static partial class RealFrames
         yield return Showcase("real-shifted", "Planar Chaos", "8th/colorshifted/", null, TwoColours.Gold) with
         {
             Layout = Usual.First(p => p.Id == "real-2003").Layout with { TitleInk = White, StatsBox = (White, White, White) },
-            Corner = c => $"{M15}colorshifted/{c}pt.png", CornerArea = new(44.9, 78.3, 13.52, 7.38), HasFlavorLine = false,
+            Corner = c => $"{M15}colorshifted/{c}pt.png", CornerArea = new(44.9, 78.3, 13.52, 7.38), HasFlavorLine = false, NameStrip = null,
         };
         yield return new("real-future", "Future Sight", c => $"{Folder}future/regular/futureFrame{Up(c)}.png", Standard with
         {
@@ -104,7 +104,7 @@ internal static partial class RealFrames
         yield return Showcase("real-theros", "Theros constellation", "m15/nyxShowcase/", veiled, TwoColours.Halves) with
         {
             Corner = c => $"{M15}borderless/pt/{c}.png", CornerArea = new(48.2, 78.3, 11.5, 5.87),
-            Crown = c => $"{M15}crowns/new/{c}.png", HasBlackBehindCrown = true,
+            Crown = c => $"{M15}crowns/new/{c}.png", HasBlackBehindCrown = true, NameCrown = Usual[0].NameCrown,
         };
         yield return Showcase("real-crystal", "Ikoria crystal", "crystal/", veiled with { Art = BehindTitle }, TwoColours.Halves) with
         {
@@ -152,9 +152,10 @@ internal static partial class RealFrames
             Corner = c => $"{Folder}neo/ninja/pt/{c}.png", CornerArea = new(48.4, 78.3, 12.35, 5.71),
             Crown = c => $"{Folder}neo/ninja/crown/{c}.png", CrownArea = Crown(1.7, 58.38, 2.86),
         };
-        yield return Showcase("real-samurai", "Neon Dynasty samurai", "neo/samurai/", InWhite(wide) with { Title = new(4.05, 5.6, 54.9, 5.2), RealName = new(5, 11.2, 30, 3) }) with
+        yield return Showcase("real-samurai", "Neon Dynasty samurai", "neo/samurai/", InWhite(wide) with { Title = new(4.05, 5.6, 54.9, 5.2) }) with
         {
             Corner = c => $"{Folder}neo/samurai/pt/{c}.png", CornerArea = new(48.2, 78.1, 12.31, 5.96),
+            NameStrip = Strip.Lower(1.43),
             Crown = c => $"{Folder}neo/samurai/crown/{c}.png", CrownArea = Crown(1.7, 59.35, 6.64),
         };
         yield return Showcase("real-gilded", "New Capenna gilded", "snc/gilded/colored/", InWhite(Standard)) with
@@ -285,7 +286,7 @@ internal static partial class RealFrames
         };
         yield return token with
         {
-            Id = "real-token-old", Name = "Old token", Frame = c => $"{Folder}token/old/{c}.png", Corner = null, HasFlavorLine = false,
+            Id = "real-token-old", Name = "Old token", NameStrip = null, Frame = c => $"{Folder}token/old/{c}.png", Corner = null, HasFlavorLine = false,
             Layout = OnGround with { CentreTitle = true, Title = new(5.9, 4, 51, 4.6), Art = new(7, 9.4, 49, 45.6), Type = new(5.9, 55.6, 51, 4), Text = new(8.2, 61.2, 46.6, 14) },
         };
     }

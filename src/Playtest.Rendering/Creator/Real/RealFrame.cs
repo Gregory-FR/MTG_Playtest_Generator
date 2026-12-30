@@ -55,6 +55,12 @@ internal sealed record RealPlan(string Id, string Name, Func<string, string> Fra
     public Func<string, string>? Crown { get; init; }
     public RectMm CrownArea { get; init; } = new(1.38, 1.657, 60.24, 15.42);
 
+    // The strip under the title for the card's own name, when it has a nickname. As on Ikoria's Godzilla cards.
+    public NameStrip? NameStrip { get; init; }
+
+    // Takes the place of the crown when the strip is there.
+    public Func<string, string>? NameCrown { get; init; }
+
     // A crown clear of the frame needs the black border put back behind it.
     public bool HasBlackBehindCrown { get; init; }
 
@@ -76,11 +82,24 @@ internal sealed record RealPlan(string Id, string Name, Func<string, string> Fra
     public bool HasFlavorLine { get; init; }
 }
 
+/// <param name="Picture">A whole title bar with the strip below it.</param>
+/// <param name="Area">Where that whole picture goes.</param>
+/// <param name="Strip">The only part of it to draw.</param>
+/// <param name="Name">Where the name is written.</param>
+internal sealed record NameStrip(Func<string, string> Picture, RectMm Area, RectMm Strip, RectMm Name)
+{
+    public NameStrip Lower(double by) => this with { Area = Down(Area, by), Strip = Down(Strip, by), Name = Down(Name, by) };
+
+    private static RectMm Down(RectMm area, double by) => area with { Y = area.Y + by };
+}
+
 // For a frame that draws its own badges.
 internal sealed record RowDrawing(SKCanvas Canvas, FrameParts Parts, FrameLayout Layout, int Index, bool IsLast, TextRow Row, RectMm Area);
 
 internal sealed record RealDetails(RealPlan Plan, FrameParts Parts, RealLook Look, SetSymbols.SetSymbol? SetSymbol)
 {
+    public bool HasNameStrip { get; init; }
+
     // What the type line has to leave free.
     public double SetSymbolRoom => SetSymbol is null || Plan.SymbolSpot is not null ? 0 : SetSymbol.WidthOnCard + 1;
 
@@ -133,7 +152,7 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
         var look = RealLook.For(face);
         var symbols = ManaText.Cost(face.ManaCost).Concat(ManaText.SymbolsIn(face.RulesText)).Concat(ManaText.SymbolsIn(face.FlavorText)).Select(parts.Symbols.FileFor);
         return [.. Layers(look).SelectMany(l => new[] { l.Picture, l.Mask })
-            .Append(CornerFor(plan, parts, look)).Concat(Crowns(look)).Append(MarginFor(look))
+            .Append(CornerFor(plan, parts, look)).Concat(Crowns(look, HasStrip(face))).Concat(HasStrip(face) ? StripPictures(look) : []).Append(MarginFor(look))
             .Append(plan.RowsMask).Append(parts.Sets.FileFor(face.SetSymbol)).Concat(plan.Extras).Concat(FrameParts.FontNames).Concat(symbols).OfType<string>().Distinct()];
     }
 
@@ -141,10 +160,17 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
     {
         var look = RealLook.For(face);
         var isWhite = plan.WhiteTitlesOn.Contains(Single(look, isPart: true), StringComparison.Ordinal);
-        return plan.Layout with
+        var layout = plan.Layout;
+        if (HasStrip(face))
+        {
+            var (strip, text) = (plan.NameStrip!, layout.Text);
+            var top = Math.Max(text.Y, strip.Strip.Bottom);
+            layout = layout with { HasNameStrip = true, RealName = strip.Name, Text = text with { Y = top, Height = text.Bottom - top } };
+        }
+        return layout with
         {
             Letters = plan.Layout.Letters with { Symbols = parts.Symbols },
-            Real = new RealDetails(plan, parts, look, parts.Sets.Open(face.SetSymbol)),
+            Real = new RealDetails(plan, parts, look, parts.Sets.Open(face.SetSymbol)) { HasNameStrip = HasStrip(face) },
             TitleInk = isWhite ? SKColors.White : plan.Layout.TitleInk,
             StatsBox = isWhite ? (SKColors.White, SKColors.White, SKColors.White) : plan.Layout.StatsBox,
             SmallPrintInk = plan.HasDarkSides(Single(look, isPart: true)) ? SKColors.White : plan.Layout.SmallPrintInk,
@@ -165,7 +191,27 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
         DrawLayers(canvas, look);
         if (MarginFor(look) is { } margin)
             DrawMargin(canvas, margin);
-        if (Crowns(look) is not { Count: > 0 } crowns) return;
+        DrawCrown(canvas, look, layout.Real.HasNameStrip);
+        if (layout.Real.HasNameStrip)
+            DrawNameStrip(canvas, plan.NameStrip!, look);
+    }
+
+    private bool HasStrip(CustomFace face) => face.HasNickname && plan.NameStrip is not null;
+
+    private void DrawNameStrip(SKCanvas canvas, NameStrip strip, RealLook look)
+    {
+        if (UsesNameCrown(look)) return; // it has the strip already
+        canvas.Save();
+        canvas.ClipRect(strip.Strip.ToSkia());
+        DrawHalves(canvas, StripPictures(look), strip.Area.ToSkia());
+        canvas.Restore();
+    }
+
+    private bool UsesNameCrown(RealLook look) => look.IsLegendary && plan.NameCrown is not null;
+
+    private void DrawCrown(SKCanvas canvas, RealLook look, bool hasStrip)
+    {
+        if (Crowns(look, hasStrip) is not { Count: > 0 } crowns) return;
         if (plan.HasBlackBehindCrown)
         {
             using (var black = Pen.Fill(SKColors.Black))
@@ -173,17 +219,32 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
             DrawTitleBar(canvas, look);
         }
         canvas.Save();
-        if (!plan.HasCrownLegs)
-            canvas.ClipRect(new RectMm(0, 0, Card.WidthMm, 10.1).ToSkia());
-        canvas.DrawImage(parts.Picture(crowns[0]), plan.CrownArea.ToSkia(), CustomCardRenderer.Shrinking);
-        if (crowns.Count > 1)
+        if (hasStrip && UsesNameCrown(look))
         {
-            var area = plan.CrownArea.ToSkia();
-            canvas.SaveLayer();
-            canvas.DrawImage(parts.Picture(crowns[1]), area, CustomCardRenderer.Shrinking);
-            KeepRightHalf(canvas, area);
-            canvas.Restore();
+            // Its title bar is see-through and dark, so the frame's own is kept.
+            using var bar = new SKRoundRect(NameCrownBar.ToSkia(), 1.5f, 2.6f);
+            canvas.ClipRoundRect(bar, SKClipOperation.Difference, antialias: true);
+            DrawHalves(canvas, crowns, NameCrownArea.ToSkia());
         }
+        else
+        {
+            if (!plan.HasCrownLegs)
+                canvas.ClipRect(new RectMm(0, 0, Card.WidthMm, 10.1).ToSkia());
+            DrawHalves(canvas, crowns, plan.CrownArea.ToSkia());
+        }
+        canvas.Restore();
+    }
+
+    private static readonly RectMm NameCrownArea = new(1.51, 1.51, 59.98, 11.32), NameCrownBar = new(3.85, 4.28, 55.3, 5);
+
+    // One picture, or the left of one and the right of another.
+    private void DrawHalves(SKCanvas canvas, IReadOnlyList<string> pictures, SKRect area)
+    {
+        canvas.DrawImage(parts.Picture(pictures[0]), area, CustomCardRenderer.Shrinking);
+        if (pictures.Count < 2) return;
+        canvas.SaveLayer();
+        canvas.DrawImage(parts.Picture(pictures[1]), area, CustomCardRenderer.Shrinking);
+        KeepRightHalf(canvas, area);
         canvas.Restore();
     }
 
@@ -202,12 +263,17 @@ internal sealed class RealFrame(RealPlan plan, FrameParts parts) : IFrameStyle
     internal static string? CornerFor(RealPlan plan, FrameParts parts, RealLook look) =>
         plan.Corner is { } corner ? FirstThere(parts, corner, look.IsVehicle && look.Colours.Length == 0 ? "v" : Single(look, isPart: true)) : null;
 
-    // One crown, or its left and right halves.
-    private IReadOnlyList<string> Crowns(RealLook look)
+    private IReadOnlyList<string> Crowns(RealLook look, bool hasStrip) =>
+        look.IsLegendary && (hasStrip ? plan.NameCrown ?? plan.Crown : plan.Crown) is { } crown ? Coloured(crown, look, IsHalved(look) && !look.IsLand) : [];
+
+    // It carries on the thin coloured lines, so it is split where they are.
+    private IReadOnlyList<string> StripPictures(RealLook look) =>
+        Coloured(plan.NameStrip!.Picture, look, IsHalved(look) || look.Colours.Length == 2 && plan.Pinline is not null);
+
+    private IReadOnlyList<string> Coloured(Func<string, string> picture, RealLook look, bool isHalved)
     {
-        if (plan.Crown is not { } crown || !look.IsLegendary) return [];
-        var letters = IsHalved(look) && !look.IsLand ? look.Colours.Select(c => $"{c}") : [Single(look, isPart: true)];
-        return [.. letters.Select(l => FirstThere(parts, crown, l)).OfType<string>()];
+        var letters = isHalved ? look.Colours.Select(c => $"{c}") : [Single(look, isPart: true)];
+        return [.. letters.Select(l => FirstThere(parts, picture, l)).OfType<string>()];
     }
 
     private string? MarginFor(RealLook look) => plan.Margin is { } margin ? FirstThere(parts, margin, Single(look)) : null;
