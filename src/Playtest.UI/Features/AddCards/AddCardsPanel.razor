@@ -1,6 +1,7 @@
 @using Playtest.Core.Cards
 @inject ICardDatabase Database
 @inject ICardNames Names
+@inject IJSRuntime JS
 @implements IDisposable
 
 <section class="add-panel" aria-label="Add cards">
@@ -87,7 +88,7 @@
     // More at once is far likelier to be a mistake than a deck.
     private const int MaxCardsPerList = 2000;
 
-    private const int MaxNames = 8;
+    private const int MaxNames = 60; // about eight show at once, and the rest scroll
 
     private const string Example = "4 Lightning Bolt\n1 Sol Ring\n2 Stomping Ground";
 
@@ -100,6 +101,7 @@
     private IReadOnlyList<string> _names = [];
     private string _namesAreFor = "";
     private int _at;
+    private bool _isMarkMoved;
     private bool _sideboard = true, _maybeboard;
     private string? _message, _listMessage;
 
@@ -115,9 +117,13 @@
     private readonly record struct Wanted(int? Line, string Name, int Copies);
 
     // Fetches the names, so the first letters typed already find something.
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender) _ = SuggestAsync();
+        if (!_isMarkMoved || _names.Count == 0) return;
+        _isMarkMoved = false;
+        await using var script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Playtest.UI/Features/AddCards/AddCardsPanel.razor.js");
+        if (script is not null) await script.InvokeVoidAsync("showMarked", _input);
     }
 
     public void Dispose()
@@ -154,7 +160,7 @@
                 if (_name.Length == 0) Hide();
                 return;
             }
-            (_names, _namesAreFor, _at) = (names, typed, 0);
+            (_names, _namesAreFor, _at, _isMarkMoved) = (names, typed, 0, true);
         }
         catch (OperationCanceledException) { }
     }
@@ -175,6 +181,7 @@
             "ArrowUp" => (_at + _names.Count - 1) % _names.Count,
             _ => _at,
         };
+        _isMarkMoved = e.Key is "ArrowDown" or "ArrowUp";
     }
 
     // With no suggestion, such as for a card of one's own, it adds what was typed.

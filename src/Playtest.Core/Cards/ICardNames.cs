@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Playtest.Core.Cards;
 
 public interface ICardNames
@@ -6,22 +8,79 @@ public interface ICardNames
     Task<IReadOnlyList<string>> SuggestAsync(string typed, int most, CancellationToken cancel = default);
 }
 
-public sealed class CardNameIndex(IEnumerable<string> names)
+/// <param name="names">Every name there is.</param>
+/// <param name="popular">The most played first. Needn't hold every name.</param>
+public sealed partial class CardNameIndex(IEnumerable<string> names, IEnumerable<string>? popular = null)
 {
     private const int FewestLetters = 2;
 
-    private readonly (string Name, string Key)[] _names = [.. names.Select(n => (n, CardNames.Key(n))).OrderBy(n => n.n, StringComparer.OrdinalIgnoreCase)];
+    // Shorter ones are mostly unfinished: "for" is likelier to become Forest than to be the "for" in Go for the Throat.
+    private const int FewestInAWholeWord = 4;
 
-    /// <summary>Best first: the exact name, then ones that start like it, then ones with such a word, then the rest. If there are none, ones spelt nearly like it.</summary>
+    // In the order equally good ones are given: the most played, then by the alphabet.
+    private readonly Entry[] _names = InOrder(names, popular ?? []);
+
+    private sealed record Entry(string Name, string Key, string[] Words);
+
+    // Later ones are worse.
+    private enum Match { Exact, WholeWords, WordStart, WordsInAnyOrder, InsideAWord, None }
+
+    /// <summary>Best first, wherever in the name it is. If there are none, ones spelt nearly like it.</summary>
     public IReadOnlyList<string> Best(string typed, int most)
     {
         if (string.IsNullOrWhiteSpace(typed)) return [];
         var key = CardNames.Key(typed);
         if (key.Length < FewestLetters) return [];
-        string[] found = [.. _names.Where(n => n.Key.Contains(key, StringComparison.Ordinal))
-            .Select(n => (n.Name, Rank: Rank(n.Name, n.Key, key)))
-            .OrderBy(n => n.Rank).Take(most).Select(n => n.Name)]; // a stable sort, so each rank stays alphabetical
+        var words = WordsOf(typed);
+        string[] found = [.. _names.Select(n => (n.Name, Match: MatchOf(n, key, words)))
+            .Where(n => n.Match != Match.None)
+            .OrderBy(n => n.Match).Take(most).Select(n => n.Name)]; // a stable sort, so the order above is kept
         return found.Length > 0 ? found : Nearly(key, most);
+    }
+
+    private static Entry[] InOrder(IEnumerable<string> names, IEnumerable<string> popular)
+    {
+        var places = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in popular) places.TryAdd(name, places.Count);
+        return [.. names.OrderBy(n => places.GetValueOrDefault(n, int.MaxValue)).ThenBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .Select(n => new Entry(n, CardNames.Key(n), WordsOf(n)))];
+    }
+
+    // "Ashnod's" is one word, and "Lim-Dûl's" two.
+    private static string[] WordsOf(string name) =>
+        [.. NotInAWord().Split(name).Where(w => w.Any(char.IsLetterOrDigit)).Select(CardNames.Key)];
+
+    private static Match MatchOf(Entry name, string key, string[] words)
+    {
+        if (name.Key == key) return Match.Exact;
+        var isInside = name.Key.Contains(key, StringComparison.Ordinal);
+        var best = isInside ? Match.InsideAWord : Match.None;
+        if (isInside)
+        {
+            var start = 0;
+            foreach (var word in name.Words)
+            {
+                if (string.CompareOrdinal(name.Key, start, key, 0, key.Length) == 0)
+                {
+                    if (key.Length >= FewestInAWholeWord && EndsAWord(name.Words, start + key.Length)) return Match.WholeWords;
+                    best = Match.WordStart;
+                }
+                start += word.Length;
+            }
+        }
+        return best > Match.WordsInAnyOrder && words.Length > 1 && words.All(w => name.Words.Any(n => n.StartsWith(w, StringComparison.Ordinal)))
+            ? Match.WordsInAnyOrder
+            : best;
+    }
+
+    private static bool EndsAWord(string[] words, int at)
+    {
+        foreach (var word in words)
+        {
+            at -= word.Length;
+            if (at <= 0) return at == 0;
+        }
+        return false;
     }
 
     private string[] Nearly(string key, int most)
@@ -63,15 +122,6 @@ public sealed class CardNameIndex(IEnumerable<string> names)
         return (length == name.Length ? last[length] : beyond, start);
     }
 
-    private static int Rank(string name, string whole, string key)
-    {
-        if (whole == key) return 0;
-        if (whole.StartsWith(key, StringComparison.Ordinal)) return 1;
-        for (var i = 1; i < name.Length; i++)
-        {
-            if (!char.IsLetterOrDigit(name[i - 1]) && name[i - 1] != '\'' && CardNames.Key(name[i..]).StartsWith(key, StringComparison.Ordinal))
-                return 2;
-        }
-        return 3;
-    }
+    [GeneratedRegex(@"[^\p{L}\p{M}\p{N}'\u2019]+")]
+    private static partial Regex NotInAWord();
 }

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <EmbeddedResource Include="Frames/FramePack.txt" LogicalName="FramePack.txt" />
+    <EmbeddedResource Include="Scryfall/PopularCards.txt" LogicalName="PopularCards.txt" />
     <InternalsVisibleTo Include="Playtest.Services.Tests" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <ProjectReference Include="../Playtest.Rendering/Playtest.Rendering.csproj" />

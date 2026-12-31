@@ -45,8 +45,14 @@ public sealed class ScryfallNames(ScryfallApi api, string cacheFile, TimeProvide
             _failedAt = now;
             return;
         }
-        (_index, _at) = (new CardNameIndex(names), now);
+        (_index, _at) = (IndexOf(names), now);
         await VersionedJson.RememberAsync(cacheFile, new Saved(now, names), cancel);
+    }
+
+    private static CardNameIndex IndexOf(IEnumerable<string> names)
+    {
+        using var list = new StreamReader(typeof(ScryfallNames).Assembly.GetManifestResourceStream("PopularCards.txt")!);
+        return new CardNameIndex(names, list.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(n => n[0] != '#'));
     }
 
     private static ImmutableList<string> ReadNames(JsonElement answer) =>
@@ -55,7 +61,7 @@ public sealed class ScryfallNames(ScryfallApi api, string cacheFile, TimeProvide
     private async Task LoadAsync(CancellationToken cancel)
     {
         if (await VersionedJson.RecallAsync<Saved>(cacheFile, cancel) is { } saved)
-            (_index, _at) = (new CardNameIndex(saved.Names.Where(n => n is not null)), saved.At);
+            (_index, _at) = (IndexOf(saved.Names.Where(n => n is not null)), saved.At);
         _isLoaded = true;
     }
 }

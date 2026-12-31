@@ -208,6 +208,19 @@ public sealed class AddCardsPanelTests : BunitContext
     }
 
     [Fact]
+    public void A_long_list_scrolls_to_the_marked_name()
+    {
+        JSInterop.SetupModule("./_content/Playtest.UI/Features/AddCards/AddCardsPanel.razor.js").Mode = JSRuntimeMode.Loose;
+        _names.Index = new(Enumerable.Range(10, 40).Select(n => $"Engine {n}"));
+        var panel = Open();
+        panel.Find("#add-card").Input("engine");
+        Assert.Equal(40, Offered(panel).Length);
+        panel.Find("#add-card").KeyDown("ArrowUp");
+        Assert.Equal("add-card-39", panel.Find("#add-card").GetAttribute("aria-activedescendant"));
+        Assert.Equal(2, JSInterop.Invocations["showMarked"].Count); // once typed, once moved
+    }
+
+    [Fact]
     public void The_arrows_go_round_and_bring_a_closed_list_back()
     {
         _names.Index = new(["Sol Ring", "Solemn Simulacrum"]);
