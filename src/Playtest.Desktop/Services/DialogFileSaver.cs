@@ -8,13 +8,13 @@ namespace Playtest.Desktop.Services;
 
 internal sealed class DialogFileSaver(Window owner) : IFileSaver
 {
-    public async Task<bool> SaveAsync(string suggestedName, Func<Stream, CancellationToken, Task> write, CancellationToken cancel = default)
+    public async Task<SavedCopy?> SaveAsync(string suggestedName, Func<Stream, CancellationToken, Task> write, CancellationToken cancel = default)
     {
         // Queued, because the page is still handling the click.
         if (await owner.Dispatcher.InvokeAsync(() => ChoosePath(suggestedName)) is not { } path)
-            return false;
+            return null;
         await Task.Run(() => WholeFile.WriteAsync(path, write, cancel), cancel);
-        return true;
+        return new SavedCopy(path);
     }
 
     private string? ChoosePath(string suggestedName)

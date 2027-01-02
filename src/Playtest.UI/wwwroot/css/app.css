@@ -29,20 +29,22 @@ h2 { margin: 0; font-size: 1.15rem; }
 .grow { flex: 1; }
 .hint { color: var(--quiet); font-size: .87rem; }
 .warning { color: var(--warning); }
+.path { display: block; margin-top: .2rem; padding: .4rem .6rem; background: var(--ground); border-radius: 6px; overflow-wrap: anywhere; user-select: all; }
 
-button, input, select, textarea {
+button, .button, input, select, textarea {
     font: inherit; color: inherit; background: var(--field);
     border: 1px solid var(--edge); border-radius: 10px; padding: .45rem .9rem; min-height: 2.5rem;
 }
-button {
+button, .button {
     display: inline-flex; align-items: center; justify-content: center; gap: .45rem; font-weight: 550; cursor: pointer; white-space: nowrap;
     background: linear-gradient(180deg, var(--raised), var(--raised-low)); box-shadow: var(--press); transition: background-color .12s, border-color .12s, transform .08s;
 }
-button:hover:not(:disabled) { border-color: var(--accent); }
+button:hover:not(:disabled), .button:hover { border-color: var(--accent); }
 button:active:not(:disabled) { transform: scale(.98); box-shadow: none; }
 button:disabled { opacity: .45; cursor: default; }
-button.primary { background: linear-gradient(180deg, var(--accent), var(--accent-low)); border-color: var(--accent-low); color: var(--on-accent); }
-button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+button.primary, .button.primary { background: linear-gradient(180deg, var(--accent), var(--accent-low)); border-color: var(--accent-low); color: var(--on-accent); }
+button.primary:hover:not(:disabled), .button.primary:hover { filter: brightness(1.08); }
+.button { text-decoration: none; }
 button.danger { color: var(--danger); }
 button.icon { border: 0; background: none; box-shadow: none; font-size: 1.3rem; padding: 0 .5rem; }
 button.icon:hover { background: var(--hover); }

@@ -22,6 +22,16 @@
         {
             <p class="@(_failed ? "warning" : "")" role="status">@_message</p>
         }
+        @if (_saved is not null)
+        {
+            <div class="saved">
+                <p>It's here: <code class="path">@_saved.Path</code></p>
+                @if (_saved.Link is { } link)
+                {
+                    <a class="button primary" href="@link" target="_blank" rel="noopener">Open the PDF to print it</a>
+                }
+            </div>
+        }
         <form @onsubmit="SaveSheets">
             <p>@Text.Cards(Project.Cards.Count) on @(Project.SheetCount == 1 ? "1 sheet" : $"{Project.SheetCount} sheets") of @Project.Paper.Name, with @Project.Cutter.BleedMm mm bleed. Marks: @Marks().</p>
             @if (_warnings.Count > 0)
@@ -52,7 +62,7 @@
             <p><strong>When you print, choose “Actual size” or 100%, not “Fit to page”.</strong> Otherwise the cards won't match your cutter.</p>
             <div class="actions compact">
                 <button type="button" @onclick="OnClose">Close</button>
-                <button type="submit" class="primary">@(_warnings.Count > 0 ? "Save PDF anyway" : "Save PDF")</button>
+                <button type="submit" class="@(_saved?.Link is null ? "primary" : null)">@(_warnings.Count > 0 ? "Save PDF anyway" : "Save PDF")</button>
             </div>
         </form>
 
@@ -85,6 +95,7 @@
     private SheetProgress _progress;
     private IReadOnlyList<PrintWarning> _warnings = [];
     private string? _message, _measureMessage;
+    private SavedCopy? _saved;
     private bool _failed, _measureFailed, _backs;
     private double _offsetX, _offsetY;
     private double? _across, _down;
@@ -144,7 +155,7 @@
     {
         if (_working is not null) return;
         using var working = _working = new CancellationTokenSource();
-        (_progress, _message, _failed) = (default, null, false);
+        (_progress, _message, _failed, _saved) = (default, null, false, null);
         var progress = new Progress<SheetProgress>(p =>
         {
             if (p.Drawn < _progress.Drawn) return; // reports can arrive out of order
@@ -153,8 +164,8 @@
         });
         try
         {
-            _message = await Files.SaveAsync(name, (file, cancel) => write(file, progress, cancel), working.Token)
-                ? $"Saved {name}." : null;
+            _saved = await Files.SaveAsync(name, (file, cancel) => write(file, progress, cancel), working.Token);
+            if (_saved is not null) _message = $"Saved {Path.GetFileName(_saved.Path)}."; // the person may have named it
         }
         catch (OperationCanceledException)
         {
@@ -170,7 +181,7 @@
         }
     }
 
-    private void Fail(string message) => (_message, _failed) = (message, true);
+    private void Fail(string message) => (_message, _failed, _saved) = (message, true, null);
 
     private string Progress() => _progress switch
     {

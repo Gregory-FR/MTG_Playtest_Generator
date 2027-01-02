@@ -40,6 +40,7 @@ builder.Services.AddSingleton<IFolderPicker>(new ExportsFolderPicker(exports));
 builder.Services.AddSingleton<IFileSaver>(new ExportsFolderSaver(exports));
 
 var app = builder.Build();
+ExportsFolderSaver.Serve(app, exports);
 app.Use((context, next) =>
 {
     context.Response.Headers.ContentSecurityPolicy =

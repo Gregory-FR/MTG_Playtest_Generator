@@ -184,16 +184,35 @@ public sealed class PrintWindowTests : BunitContext
         }
     }
 
+    [Fact]
+    public async Task A_saved_PDF_says_where_it_is_and_in_a_browser_can_be_opened()
+    {
+        var window = await Open();
+        window.Find("form").Submit();
+        window.WaitForAssertion(() => Assert.Equal(Path.Combine("Exports", "Deck- one.pdf"), window.Find(".saved .path").TextContent));
+        Assert.Empty(window.FindAll(".saved a"));
+
+        _saver.Link = "/exports/Deck-%20one.pdf";
+        window.Find("form").Submit();
+        window.WaitForAssertion(() => Assert.Equal("/exports/Deck-%20one.pdf", window.Find(".saved a").GetAttribute("href")));
+
+        _saver.Problem = new IOException("In use");
+        window.Find("form").Submit();
+        window.WaitForAssertion(() => Assert.Contains("couldn't be saved", window.Find("[role=status]").TextContent));
+        Assert.Empty(window.FindAll(".saved"));
+    }
+
     private sealed class FakeSaver : IFileSaver
     {
         public Exception? Problem { get; set; }
         public bool ChangesMind { get; set; }
+        public string? Link { get; set; }
 
-        public async Task<bool> SaveAsync(string suggestedName, Func<Stream, CancellationToken, Task> write, CancellationToken cancel = default)
+        public async Task<SavedCopy?> SaveAsync(string suggestedName, Func<Stream, CancellationToken, Task> write, CancellationToken cancel = default)
         {
-            if (ChangesMind) return false;
+            if (ChangesMind) return null;
             await write(new MemoryStream(), cancel);
-            return Problem is null ? true : throw Problem;
+            return Problem is null ? new SavedCopy(Path.Combine("Exports", suggestedName), Link) : throw Problem;
         }
     }
 }
